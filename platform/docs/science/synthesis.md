@@ -1164,6 +1164,20 @@ Every line belongs on the public science page from the first day, in both langua
 
 ## Appendix
 
+### z.0 Decided while it was built
+
+What stands above is the state of the research on 31 December 2026, 09:11 UTC, and is left as it was written. Where the platform differs, this list says so and why. The sheets in `docs/places/` win over sections (c) and (d) for the rules of their place.
+
+| Where | Decided | Why |
+| --- | --- | --- |
+| e.6, step 4 | A further place has to earn its minutes: ten more minutes must bring a tenth of weighed certainty (`MINUTE` in `src/quests/assemble.ts`). Minutes of places that open quests use already count half. | Taking the fewest minutes only when everything else is equal makes every quest as long as allowed. Over the 68 job profiles the price saves every fifth third place and costs a hundredth of certainty. People give this time for nothing. |
+| c.3 | "Seen in one place only." stands on every card with one place, whatever the skill, not only for `SEEN_ONCE`. The list itself lives in `tests/coverage.test.ts`. | It is true of the person, not of our list. |
+| e.5 | `CAUTION` ends where 300 people stand behind every number a skill was read with, skill by skill. Skills without a band have the state `facts`. | That is what stage 2 means, and it needs no switch that somebody could forget. |
+| d.2.1 | `cistern.harder` is left out. The agreed step is a beam across each gate. | The garden is long enough, and the last piece would have come after the finale. |
+| d.2.3 | The watch tells of two hundred sleeping pack animals and a beast with a lantern. Goats, jackals and the gate rope are gone; ids, loads and numbers stay. | One spot with one lever is a console, and signs of a few pixels measure screens. |
+| d.2.5 | The carpet has ten cups of tea a ford, no bell and no `treaty.know`; loads, levels and minutes are those of its sheet. | A cup set down is the question, the thing somebody stays with is the answer. Laying cushions to say what one has understood was a form to fill in. |
+| d.4 | The canyon has no flare. | One shot says nothing about one person, and nobody has to be fetched from there. |
+
 ### z.1 What has to change in the platform, in this order
 
 State of the code: 09:11 UTC, read only. Nothing in the platform was changed by this work.

@@ -16,6 +16,7 @@ export const MOVEMENT = Object.freeze({
   laden: 3.1,
   jump: 6.4,
   gravity: 17.5,
+  /** The cloak pulls a fall towards this speed while the weight goes on pulling down: in the end the body sinks at 4.7 m/s. */
   glideFall: 2.3,
   glideSpeed: 9.5,
   coyote: 0.12,
