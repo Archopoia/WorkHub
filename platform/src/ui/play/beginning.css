@@ -1,0 +1,84 @@
+.beginning > :first-child {
+  margin-top: auto;
+}
+
+.beginning > :last-child {
+  margin-bottom: auto;
+}
+
+.beginning-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+}
+
+/* The picture is the answer: all of it is the button. */
+.beginning-answers > button {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: var(--paper);
+  text-align: left;
+}
+
+.beginning-picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: var(--line) solid var(--ink);
+}
+
+.beginning-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 58vh;
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+
+/* Beside the head, as it stands in the world. */
+.beginning-picture .words {
+  position: absolute;
+  top: 4%;
+  right: 3%;
+  max-width: 62%;
+  text-wrap: balance;
+}
+
+.beginning-name {
+  padding: 0.7rem 1rem 0.8rem;
+  font-size: var(--type-lead);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.beginning-answers > button:hover .beginning-name {
+  background-image: var(--hatch);
+}
+
+.beginning footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--line-hair) solid var(--ink-far);
+}
+
+.beginning footer p {
+  flex: 1 1 20rem;
+  font-size: var(--type-note);
+}
+
+@media (max-width: 40rem) and (orientation: portrait) {
+  .beginning-answers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .beginning-picture img {
+    max-height: 30vh;
+  }
+}

@@ -98,7 +98,8 @@ export class Storyteller implements Story {
       setHud({ curtain: from + (to - from) * Math.min(1, (clock.time - start) / seconds) })
       await clock.wait(1 / 30, this.signal)
     }
-    setHud({ curtain: to })
+    // Behind a closed curtain time has passed: nothing is left standing of what was said before.
+    setHud(closed ? { curtain: to, words: [] } : { curtain: to })
   }
 
   aside(play: (step: Step) => Promise<void>): Aside {

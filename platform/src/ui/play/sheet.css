@@ -1,0 +1,16 @@
+/* A page of the album that fills the window where the world would be. */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: max(var(--space-5), env(safe-area-inset-top)) max(var(--margin), calc((100% - var(--width-page)) / 2)) max(var(--space-5), env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}

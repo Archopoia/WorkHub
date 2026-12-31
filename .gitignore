@@ -49,3 +49,4 @@ yarn.lock
 !platform/package-lock.json
 platform/node_modules/
 platform/dist/
+platform/.vitest/

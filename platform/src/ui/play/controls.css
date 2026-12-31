@@ -1,0 +1,37 @@
+/* A key, as it lies on the keyboard. */
+.key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  margin-bottom: 5px;
+  padding: 0 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 5px 0 var(--ink);
+  font: 700 18px/1 var(--body);
+}
+
+.key[data-wide='true'] {
+  min-width: 92px;
+}
+
+/* A mouse, a gamepad, a thumb on the glass: drawn with the same pen, the part that is meant in red. */
+.control {
+  flex: none;
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.control [data-on='true'] {
+  fill: var(--red);
+}
+
+.control-side {
+  fill: var(--caption);
+}

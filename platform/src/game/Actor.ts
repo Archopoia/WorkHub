@@ -16,6 +16,9 @@ import { Rope, type Coil, type Post } from './hands/Rope'
 const BODY = 0.3
 /** Seconds without headway before somebody pushes through whatever holds them up. */
 const PATIENCE = 3
+/** Seconds it takes to leap onto something that rides away. */
+const LEAP = 0.45
+const SEATED = new THREE.Vector3()
 
 export interface ActorSpec {
   id: string
@@ -58,6 +61,8 @@ export class Actor implements Worker {
   private faceTo: (() => THREE.Vector3) | null = null
   private wantYaw: number | null = null
   private leader: { who: Leader; side: number; gap: number } | null = null
+  /** What carries them, where they leapt from, and how much of the leap is behind them, 0 to 1. */
+  private seat: { on: THREE.Object3D; from: THREE.Vector3; leap: number } | null = null
   private unblock: (() => void) | null = null
   private readonly velocity = new THREE.Vector3()
   private fall = 0
@@ -150,6 +155,32 @@ export class Actor implements Worker {
     if (this.figure.motion.mode === 'sit') this.figure.motion.mode = 'ground'
   }
 
+  /** Is seated somewhere at once, as after a cut in a film: on something so many metres above the land, even if one could also stand on it. */
+  place(x: number, z: number, yaw: number, high: number): void {
+    this.teleport(x, z, yaw)
+    this.sit(high - (this.position.y - this.world.heightAt(x, z)))
+  }
+
+  /** Leaps onto something that carries them and sits down there; null gets them off again. */
+  board(seat: THREE.Object3D | null): void {
+    if (seat === (this.seat?.on ?? null)) return
+    this.stop()
+    if (seat) {
+      this.free()
+      this.sit()
+      this.seat = { on: seat, from: this.position.clone(), leap: 0 }
+      return
+    }
+    this.seat = null
+    this.stand()
+    this.figure.object.rotation.set(0, -this.yaw, 0)
+    this.block()
+  }
+
+  get aboard(): boolean {
+    return this.seat !== null
+  }
+
   /** Turns the whole body to keep facing something; null lets go. */
   face(target: (() => THREE.Vector3) | THREE.Vector3 | null): void {
     this.faceTo = target === null ? null : typeof target === 'function' ? target : () => target
@@ -230,6 +261,10 @@ export class Actor implements Worker {
   tick(dt: number): void {
     this.busy?.advance?.(this, dt)
     this.velocity.set(0, 0, 0)
+    if (this.seat) {
+      this.seat.leap = Math.min(1, this.seat.leap + dt / LEAP)
+      return
+    }
     if (this.hold) {
       this.speed = 0
       this.yaw = stepInto(this.position, this.velocity, this.yaw, this.hold, dt)
@@ -257,6 +292,7 @@ export class Actor implements Worker {
   }
 
   frame(dt: number, player: THREE.Vector3, viewer: THREE.Vector3): void {
+    if (this.seat) this.carried(this.seat)
     const far = this.position.distanceToSquared(viewer)
     this.figure.object.visible = far < 260 * 260
     if (!this.figure.object.visible) return
@@ -265,7 +301,7 @@ export class Actor implements Worker {
     f.motion.velocity.copy(this.velocity)
     f.motion.back = goesBackwards(this.velocity, this.yaw)
     f.object.position.copy(this.position)
-    f.object.rotation.y = -this.yaw
+    if (!this.seat) f.object.rotation.y = -this.yaw
     if (this.curious) {
       const d = Math.hypot(player.x - this.position.x, player.z - this.position.z)
       f.gaze = d < 8 ? this.gazePoint.set(player.x, player.y + 1.6, player.z) : null
@@ -275,6 +311,18 @@ export class Actor implements Worker {
     f.update(dt)
   }
   private readonly gazePoint = new THREE.Vector3()
+
+  /** Goes wherever the seat goes, after a leap onto it. */
+  private carried({ on, from, leap }: { on: THREE.Object3D; from: THREE.Vector3; leap: number }): void {
+    on.getWorldPosition(this.position)
+    on.getWorldQuaternion(this.figure.object.quaternion)
+    const ahead = SEATED.set(0, 0, -1).applyQuaternion(this.figure.object.quaternion)
+    this.yaw = Math.atan2(ahead.x, -ahead.z)
+    if (leap >= 1) return
+    const u = leap * leap * (3 - 2 * leap)
+    this.position.lerpVectors(from, this.position, u)
+    this.position.y += Math.sin(leap * Math.PI) * 0.7
+  }
 
   /** Looks at a point until told otherwise. */
   watch(at: THREE.Vector3 | null): void {

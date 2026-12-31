@@ -1,0 +1,17 @@
+.lost {
+  padding-bottom: 0;
+}
+
+.lost > .lost-picture {
+  margin-top: auto;
+}
+
+.lost-picture {
+  flex: none;
+  height: clamp(7rem, 4rem + 12vw, 13rem);
+  overflow: hidden;
+}
+
+.lost-lead {
+  font-size: var(--type-lead);
+}

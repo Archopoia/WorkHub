@@ -1,0 +1,41 @@
+/* The picture lies behind a pane: a touch keeps the screen awake and reaches nothing in the world. */
+.bench-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--margin);
+}
+
+.bench-pane p {
+  padding: 0.6rem 1rem;
+  border: var(--line) solid var(--ink);
+  background: var(--paper);
+}
+
+.bench-asked {
+  max-width: var(--width-text);
+}
+
+/* As much of the table as possible has to fit on the screen of a phone. */
+.bench-table .k-table :is(th, td) {
+  padding: 0.45rem 0.7rem 0.45rem 0;
+}
+
+.bench-table .k-table tbody :is(th, td) {
+  white-space: nowrap;
+}
+
+.bench-text {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.bench-text textarea {
+  padding: 0.6rem;
+  border: var(--line) solid var(--ink);
+  background: #fff;
+}

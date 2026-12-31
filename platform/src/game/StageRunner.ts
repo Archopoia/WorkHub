@@ -21,9 +21,9 @@ import { Coil, coiled, Post, STAKE_TOP, stake } from './hands/Rope'
 import type { Herd } from './herd/Herd'
 import type { Recorder } from './Journal'
 import type { Looks } from './Looks'
-import type { Plume } from './Plume'
+import type { Pastime, Plume } from './Plume'
 import type { StageSound } from './sound'
-import type { Stage, StageBuilder, StageContext, Tale, Vista, Where } from './stage'
+import type { SceneContext, Stage, StageBuilder, StageContext, Tale, Vista, Where } from './stage'
 import { Storyteller, type StoryHost } from './Storyteller'
 
 /** Where a place stands. `yaw` turns local +z towards the road the player arrives by. */
@@ -56,6 +56,7 @@ export interface StationRecord {
   conditions: VisitConditions
 }
 
+/** Parts of the running game that scenes work with. */
 export interface StageServices {
   world: World
   player: Player
@@ -75,107 +76,49 @@ export interface StageServices {
 
 const V = new THREE.Vector3()
 
-/** Builds one station's place in the world and runs its challenge there. */
-export class StageRunner<F, S, A> {
+/** Adds to a list until the returned function is called. */
+function listed<T>(list: T[], item: T): () => void {
+  list.push(item)
+  return () => {
+    const i = list.indexOf(item)
+    if (i >= 0) list.splice(i, 1)
+  }
+}
+
+/** A piece of the world somebody has set up: things, people and what can be done with them. It ends when it is disposed of. */
+export class Scene {
   readonly story: Storyteller
-  private readonly leave = new AbortController()
+  protected readonly leave = new AbortController()
   private readonly undo: Array<() => void> = []
   private readonly frames: Array<(dt: number, time: number) => void> = []
   private readonly ticks: Array<(dt: number) => void> = []
   private readonly props: Placed[] = []
+  /** Scenery that stays as it is until the scene ends. */
+  private readonly still: Placed[] = []
   private readonly actors: Actor[] = []
   private readonly grips: Haul[] = []
   private readonly items: Item[] = []
   private readonly coils: Coil[] = []
-  private readonly perches: THREE.Vector3[] = []
   private readonly vistas: Array<{ spec: Vista; floor: number; view: Outlook }> = []
-  private perched: THREE.Vector3 | null = null
-  private readonly stage: Stage
-  private readonly form: F
-  private current: S
-  private readonly record: Timed<A>[] = []
-  private startedAt = 0
-  private endedAt: number | null = null
-  private beganAt = new Date().toISOString()
-  private beganWall = performance.now()
-  private endedWall: number | null = null
-  private terms = { familiar: 0, counts: false }
-  private proven: boolean | null = null
-  private running = false
   /** What matters next, for somebody who seems lost. */
   next: (() => THREE.Vector3) | null = null
-  /** Milliseconds it took to build, for the performance report. */
-  readonly buildTime: number
 
   constructor(
-    private readonly services: StageServices,
-    readonly station: Station<F, S, A>,
+    protected readonly services: StageServices,
+    /** Name of the scene in the journal. */
+    readonly id: string,
     readonly site: Site,
-    readonly deal: Deal,
-    tale: Tale,
-    /** The person has proven on an earlier visit that they know this set of rules. */
-    readonly known: boolean,
-    build: StageBuilder<F, S, A>,
+    build?: (ctx: SceneContext) => void,
   ) {
-    const from = performance.now()
-    this.form = station.rules.deal(deal)
-    this.current = station.rules.begin(this.form)
     this.story = new Storyteller(services.storyHost, this.leave.signal, (x, z, y) => this.at(x, z, y))
-    this.stage = build(this.context(tale, createRng(hashString(`${station.id}:${deal.seed}:looks`))))
-    this.buildTime = performance.now() - from
+    if (!build) return
+    build(this.toolbox(createRng(hashString(`${id}:looks`))))
+    this.stand()
   }
 
-  /** What there is to say about the visit so far, also after it was broken off. */
-  report(): { record: StationRecord; reading: Reading } {
-    const { rules, id, edition } = this.station
-    const seconds = (this.endedAt ?? this.services.clock.time) - this.startedAt
-    const grasp = graspOf(this.known, this.proven)
-    const away = Math.max(0, ((this.endedWall ?? performance.now()) - this.beganWall) / 1000 - seconds)
-    return {
-      record: {
-        station: id, edition, deal: this.deal, familiar: this.terms.familiar, counts: this.terms.counts && grasp !== 'missed', way: 'world', at: this.beganAt,
-        seconds: Math.round(seconds * 10) / 10,
-        finished: rules.over(this.form, this.current),
-        dose: rules.progress(this.form, this.current),
-        actions: this.record,
-        conditions: { ...this.services.conditions(), away: Math.round(away), ...(grasp ? { grasp } : {}) },
-      },
-      reading: withGrasp(rules.read(this.form, this.record), grasp),
-    }
-  }
-
-  /** Share of the visit that is behind the player. */
-  get progress(): number {
-    return this.station.rules.progress(this.form, this.current)
-  }
-
-  /** Plays the scene. Resolves with the record when the rules say it is over or the scene ends. */
-  async run(terms: { familiar: number; counts: boolean }): Promise<{ record: StationRecord; reading: Reading }> {
-    const { clock, recorder, plume } = this.services
-    if (this.perches.length === 0) throw new Error(`${this.station.id} takes notes without a perch for the scribe`)
-    this.terms = terms
-    this.startedAt = clock.time
-    this.beganAt = new Date().toISOString()
-    this.beganWall = performance.now()
-    this.running = true
-    plume.tear()
-    recorder.event('station', { id: this.station.id, deal: this.deal, ...terms })
-    try {
-      await this.stage.play()
-    } finally {
-      this.running = false
-      this.perched = null
-      this.next = null
-      plume.come()
-      this.endedAt = clock.time
-      this.endedWall = performance.now()
-      recorder.event('station-end', { id: this.station.id, finished: this.station.rules.over(this.form, this.current) })
-    }
-    return this.report()
-  }
-
-  awake(): void {
-    this.stage.awake()
+  /** Everything is built: scenery that never moves is joined, so that all of it costs hardly more to draw than one piece. */
+  protected stand(): void {
+    this.keep(this.services.world.weld(this.still.map((p) => p.object)))
   }
 
   tick(dt: number): void {
@@ -183,7 +126,6 @@ export class StageRunner<F, S, A> {
     for (const a of this.actors) a.tick(dt)
     for (const c of this.coils) c.tick(dt)
     for (const t of this.ticks) t(dt)
-    if (this.running) this.write()
   }
 
   frame(dt: number, time: number, player: THREE.Vector3, viewer: THREE.Vector3): void {
@@ -194,12 +136,25 @@ export class StageRunner<F, S, A> {
     for (const f of this.frames) f(dt, time)
   }
 
+  /** Things that were set and have been moved or hidden all the same. Nobody would see it, so there must be none; whoever plays a place as a test asks for this at the end. */
+  strays(): string[] {
+    const found: string[] = []
+    const now = new THREE.Matrix4()
+    for (const { object } of this.still) {
+      object.traverse((o) => {
+        if (!o.visible || (o.matrixAutoUpdate && !now.compose(o.position, o.quaternion, o.scale).equals(o.matrix))) found.push(o.name || object.name || o.type)
+      })
+    }
+    return found
+  }
+
   dispose(): void {
     this.leave.abort()
     for (const i of this.items) i.dispose()
     for (const c of this.coils) c.dispose()
     for (const a of this.actors) a.dispose()
     for (const p of this.props) p.remove()
+    for (const p of this.still) p.remove()
     for (const u of this.undo.splice(0).reverse()) u()
   }
 
@@ -214,31 +169,13 @@ export class StageRunner<F, S, A> {
     return null
   }
 
-  /** While notes are taken, the scribe sits on the perch nearest to the player and writes. */
-  private write(): void {
-    const { player, plume } = this.services
-    const p = player.mover.position
-    let best = this.perched
-    let least = best ? best.distanceTo(p) - 4 : Number.POSITIVE_INFINITY
-    for (const perch of this.perches) {
-      const d = perch.distanceTo(p)
-      if (d < least) {
-        least = d
-        best = perch
-      }
-    }
-    if (best === this.perched || !best) return
-    this.perched = best
-    plume.perch(best, 'write')
-  }
-
   /** World x, z of a local point. */
   world2(x: number, z: number): [number, number] {
     const { site } = this
     return toWorld(site.x, site.z, site.yaw, x, z)
   }
 
-  private at(x: number, z: number, y = 0): THREE.Vector3 {
+  protected at(x: number, z: number, y = 0): THREE.Vector3 {
     const [wx, wz] = this.world2(x, z)
     return new THREE.Vector3(wx, this.services.world.heightAt(wx, wz) + y, wz)
   }
@@ -272,8 +209,9 @@ export class StageRunner<F, S, A> {
     return undo
   }
 
-  private context(tale: Tale, rng: Rng): StageContext<F, S, A> {
-    const { world, player, hands, herd, company, looks, contact, clock, recorder, sound, plume, pigment } = this.services
+  /** The things a scene is made with; `rng` is for looks. */
+  protected toolbox(rng: Rng): SceneContext {
+    const { world, player, hands, herd, company, looks, contact, clock, recorder, sound, pigment } = this.services
     const { site } = this
     const { signal } = this.leave
     const keep = (undo: () => void): (() => void) => this.keep(undo)
@@ -290,22 +228,9 @@ export class StageRunner<F, S, A> {
       world.scene.add(object)
       return keep(() => world.scene.remove(object))
     }
-    const listed = <T>(list: T[], item: T): (() => void) => {
-      list.push(item)
-      return () => {
-        const i = list.indexOf(item)
-        if (i >= 0) list.splice(i, 1)
-      }
-    }
     const until = (test: () => boolean): Promise<void> => clock.until(test, signal)
-    signal.addEventListener('abort', () => recorder.event('stage-down', { id: this.station.id }), { once: true })
+    signal.addEventListener('abort', () => recorder.event('stage-down', { id: this.id }), { once: true })
     return {
-      form: this.form,
-      tale,
-      known: this.known,
-      proven: (ok) => {
-        this.proven ??= ok
-      },
       rng,
       world,
       player,
@@ -315,19 +240,6 @@ export class StageRunner<F, S, A> {
       mood: (act) => sound.mood(act),
       contact: (at, options) => contact.contact(at, options),
       hear: (name, at, strength) => contact.hear(name, at, strength),
-      state: () => this.current,
-      act: (action) => {
-        if (!this.running) return this.current
-        const t = Math.round((clock.time - this.startedAt) * 1000) / 1000
-        const next = this.station.rules.act(this.form, this.current, action, t)
-        if (next !== this.current) {
-          this.record.push({ t, a: action })
-          plume.note()
-        }
-        this.current = next
-        return next
-      },
-      clock: () => clock.time - this.startedAt,
       at: (x, z, y) => this.at(x, z, y),
       turn: (yaw) => site.yaw + yaw,
       put: (prop, x, z, yaw = 0, lift = 0) => {
@@ -342,6 +254,11 @@ export class StageRunner<F, S, A> {
             placed.remove()
           },
         }
+      },
+      set: (prop, x, z, yaw = 0, lift = 0) => {
+        if (prop.update) throw new Error(`${this.id} sets something that moves by itself; it has to be put`)
+        const [wx, wz] = this.world2(x, z)
+        this.still.push(place(world, prop, wx, wz, site.yaw + yaw, lift))
       },
       add,
       block: ({ x, z, yaw, ...rest }) => {
@@ -439,11 +356,7 @@ export class StageRunner<F, S, A> {
       },
       ask: (who, spec) => offer(askable(who, spec, contact)),
       receiver: (who, accepts, given) => open(receiver(who, accepts, given)),
-      examine: ({ x, z, y, at, ...thing }) => keep(looks.add({ ...thing, id: `${this.station.id}.${thing.id}`, at: at ?? this.point({ x: x as number, z: z as number, y: y ?? 0 }) })),
-      perch: (x, z, y) => {
-        const p = this.at(x, z, y)
-        return listed(this.perches, p)
-      },
+      examine: ({ x, z, y, at, ...thing }) => keep(looks.add({ ...thing, id: `${this.id}.${thing.id}`, at: at ?? this.point({ x: x as number, z: z as number, y: y ?? 0 }) })),
       lead: (where) => {
         this.next = where ? this.point(where) : null
       },
@@ -471,5 +384,152 @@ export class StageRunner<F, S, A> {
   private flat(x: number, z: number): { x: number; z: number } {
     const [wx, wz] = this.world2(x, z)
     return { x: wx, z: wz }
+  }
+}
+
+/** Builds one station's place in the world and runs its challenge there. */
+export class StageRunner<F, S, A> extends Scene {
+  private readonly perches: THREE.Vector3[] = []
+  private perched: THREE.Vector3 | null = null
+  private scribbling: Pastime | null = null
+  private readonly stage: Stage
+  private readonly form: F
+  private current: S
+  private readonly record: Timed<A>[] = []
+  private startedAt = 0
+  private endedAt: number | null = null
+  private beganAt = new Date().toISOString()
+  private beganWall = performance.now()
+  private endedWall: number | null = null
+  private terms = { familiar: 0, counts: false }
+  private proven: boolean | null = null
+  private running = false
+  /** Milliseconds it took to build, for the performance report. */
+  readonly buildTime: number
+
+  constructor(
+    services: StageServices,
+    readonly station: Station<F, S, A>,
+    site: Site,
+    readonly deal: Deal,
+    tale: Tale,
+    /** The person has proven on an earlier visit that they know this set of rules. */
+    readonly known: boolean,
+    build: StageBuilder<F, S, A>,
+  ) {
+    super(services, station.id, site)
+    const from = performance.now()
+    this.form = station.rules.deal(deal)
+    this.current = station.rules.begin(this.form)
+    this.stage = build(this.context(tale, createRng(hashString(`${station.id}:${deal.seed}:looks`))))
+    this.stand()
+    this.buildTime = performance.now() - from
+  }
+
+  /** What there is to say about the visit so far, also after it was broken off. */
+  report(): { record: StationRecord; reading: Reading } {
+    const { rules, id, edition } = this.station
+    const seconds = (this.endedAt ?? this.services.clock.time) - this.startedAt
+    const grasp = graspOf(this.known, this.proven)
+    const away = Math.max(0, ((this.endedWall ?? performance.now()) - this.beganWall) / 1000 - seconds)
+    return {
+      record: {
+        station: id, edition, deal: this.deal, familiar: this.terms.familiar, counts: this.terms.counts && grasp !== 'missed', way: 'world', at: this.beganAt,
+        seconds: Math.round(seconds * 10) / 10,
+        finished: rules.over(this.form, this.current),
+        dose: rules.progress(this.form, this.current),
+        actions: this.record,
+        conditions: { ...this.services.conditions(), away: Math.round(away), ...(grasp ? { grasp } : {}) },
+      },
+      reading: withGrasp(rules.read(this.form, this.record), grasp),
+    }
+  }
+
+  /** Share of the visit that is behind the player. */
+  get progress(): number {
+    return this.station.rules.progress(this.form, this.current)
+  }
+
+  /** Plays the scene. Resolves with the record when the rules say it is over or the scene ends. */
+  async run(terms: { familiar: number; counts: boolean }): Promise<{ record: StationRecord; reading: Reading }> {
+    const { clock, recorder, plume } = this.services
+    if (this.perches.length === 0) throw new Error(`${this.station.id} takes notes without a perch for the scribe`)
+    this.terms = terms
+    this.startedAt = clock.time
+    this.beganAt = new Date().toISOString()
+    this.beganWall = performance.now()
+    this.running = true
+    plume.tear()
+    recorder.event('station', { id: this.station.id, deal: this.deal, ...terms })
+    try {
+      await this.stage.play()
+    } finally {
+      this.running = false
+      this.perched = null
+      this.next = null
+      plume.come()
+      this.endedAt = clock.time
+      this.endedWall = performance.now()
+      recorder.event('station-end', { id: this.station.id, finished: this.station.rules.over(this.form, this.current) })
+    }
+    return this.report()
+  }
+
+  awake(): void {
+    this.stage.awake()
+  }
+
+  override tick(dt: number): void {
+    super.tick(dt)
+    if (this.running) this.scribe()
+  }
+
+  /** What is done now is being kept: practice is over, the place is not, and it is no free play. */
+  get noting(): boolean {
+    return this.running && !this.deal.free && (this.known || this.proven !== null) && !this.station.rules.over(this.form, this.current)
+  }
+
+  /** The scribe sits on the perch nearest to the player. It sleeps through everything that is only practice; while notes are taken its paper is out. */
+  private scribe(): void {
+    const { player, plume } = this.services
+    const p = player.mover.position
+    let best = this.perched
+    let least = best ? best.distanceTo(p) - 4 : Number.POSITIVE_INFINITY
+    for (const perch of this.perches) {
+      const d = perch.distanceTo(p)
+      if (d < least) {
+        least = d
+        best = perch
+      }
+    }
+    const doing = this.noting ? 'write' : 'sleep'
+    if (!best || (best === this.perched && doing === this.scribbling)) return
+    this.perched = best
+    this.scribbling = doing
+    plume.perch(best, doing)
+  }
+
+  private context(tale: Tale, rng: Rng): StageContext<F, S, A> {
+    const { clock } = this.services
+    return {
+      ...this.toolbox(rng),
+      form: this.form,
+      tale,
+      known: this.known,
+      proven: (ok) => {
+        this.proven ??= ok
+      },
+      state: () => this.current,
+      act: (action) => {
+        if (!this.running) return this.current
+        const t = Math.round((clock.time - this.startedAt) * 1000) / 1000
+        const next = this.station.rules.act(this.form, this.current, action, t)
+        if (next !== this.current) this.record.push({ t, a: action })
+        this.current = next
+        return next
+      },
+      clock: () => clock.time - this.startedAt,
+      perch: (x, z, y) => listed(this.perches, this.at(x, z, y)),
+    }
   }
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLSL_HASH, GLSL_PACK, GLSL_STROKES } from './glsl'
+import { GLSL_SUNLIT } from './SunShadow'
 
 /**
  * Surface drawings that a material can carry. They are inked in world or object space,
@@ -26,6 +27,10 @@ export interface InkOptions {
   sway?: number
   /** Direction and speed (m/s) in which drawn water moves, world x and z. */
   flow?: readonly [number, number]
+  /** Every copy in an instanced mesh brings a tint of its own. */
+  tinted?: boolean
+  /** All pieces count as one surface: no line runs where they meet. Water does so unless it is told otherwise. */
+  joined?: boolean
 }
 
 const PATTERNS: Record<InkPattern, number> = {
@@ -51,14 +56,39 @@ export const inkGlobals = {
   uWind: { value: new THREE.Vector2(0.86, 0.51) },
 }
 
-const VERTEX = /* glsl */ `
-#include <common>
-#include <skinning_pars_vertex>
-#include <shadowmap_pars_vertex>
+/** Texels that one piece of a bundle takes in its table, and pieces side by side in one row of it. */
+export const PIECE = { texels: 5, row: 128 }
+
+/** Vertex stage of a bundle: what the table says about the piece of this vertex. Texels 0 to 2 hold its place, 3 scale, hatch, line and glow, 4 flow, sway and two marks: 1 when it takes shadows, 2 when it is joined. */
+const GLSL_PIECE = /* glsl */ `
+uniform highp sampler2D tPieces;
+attribute vec2 tag;   /* part, piece */
+vec4 pieceTexel(int k){ int i = int(tag.y + .5); return texelFetch(tPieces, ivec2((i % ${PIECE.row}) * ${PIECE.texels} + k, i / ${PIECE.row}), 0); }
+`
+
+const GLSL_SWAY = /* glsl */ `
 uniform float uTime;
 uniform vec2 uWind;
-uniform float uSway;
-attribute float part;
+vec2 swayed(vec3 p, vec3 origin, float sway){
+  float lift = max(0., p.y - origin.y);
+  float ph = dot(origin.xz, vec2(.13, .17)) + uTime * 1.7;
+  return p.xz + uWind * sway * lift * (.55 + .45 * sin(ph) + .25 * sin(ph * 2.7 + 1.3));
+}
+`
+
+const VERTEX = /* glsl */ `
+#include <common>
+${GLSL_SWAY}
+#ifdef INK_BUNDLE
+  ${GLSL_PIECE}
+  varying vec4 vPen;
+  varying vec3 vMore;
+#else
+  #include <skinning_pars_vertex>
+  uniform float uSway;
+  uniform bool uJoined;
+  attribute float part;
+#endif
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vLocalPos;
@@ -72,38 +102,62 @@ varying float vInk;
 #endif
 ${GLSL_HASH}
 void main(){
-  #include <beginnormal_vertex>
-  #include <skinbase_vertex>
-  #include <skinnormal_vertex>
-  #include <defaultnormal_vertex>
-  #include <begin_vertex>
-  #include <skinning_vertex>
-  vec4 worldPosition = vec4(transformed, 1.);
-  vec3 origin = modelMatrix[3].xyz;
-  #ifdef USE_INSTANCING
-    worldPosition = instanceMatrix * worldPosition;
-    origin = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz;
+  #ifdef INK_BUNDLE
+    vec4 row0 = pieceTexel(0), row1 = pieceTexel(1), row2 = pieceTexel(2), more = pieceTexel(4);
+    vPen = pieceTexel(3);
+    vMore = vec3(more.xy, mod(more.w, 2.));
+    float part = tag.x, sway = more.z;
+    bool joined = more.w > 1.5;
+    vec3 origin = vec3(row0.w, row1.w, row2.w);
+    vec4 here = vec4(position, 1.);
+    vec4 worldPosition = vec4(dot(row0, here), dot(row1, here), dot(row2, here), 1.);
+    vec3 side0 = vec3(row0.x, row1.x, row2.x), side1 = vec3(row0.y, row1.y, row2.y), side2 = vec3(row0.z, row1.z, row2.z);
+    vec3 across = cross(side1, side2);
+    vWorldNormal = normalize(across * normal.x + cross(side2, side0) * normal.y + cross(side0, side1) * normal.z) * sign(dot(side0, across));
+  #else
+    #include <beginnormal_vertex>
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <defaultnormal_vertex>
+    #include <begin_vertex>
+    #include <skinning_vertex>
+    float sway = uSway;
+    bool joined = uJoined;
+    vec4 worldPosition = vec4(transformed, 1.);
+    vec3 origin = modelMatrix[3].xyz;
+    #ifdef USE_INSTANCING
+      worldPosition = instanceMatrix * worldPosition;
+      origin = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz;
+    #endif
+    worldPosition = modelMatrix * worldPosition;
+    vWorldNormal = normalize(transformNormalByInverseViewMatrix(transformedNormal, viewMatrix));
   #endif
-  worldPosition = modelMatrix * worldPosition;
-  #ifdef INK_SWAY
-    float lift = max(0., worldPosition.y - origin.y);
-    float ph = dot(origin.xz, vec2(.13, .17)) + uTime * 1.7;
-    worldPosition.xz += uWind * uSway * lift * (.55 + .45 * sin(ph) + .25 * sin(ph * 2.7 + 1.3));
-  #endif
-  vec4 mvPosition = viewMatrix * worldPosition;
-  gl_Position = projectionMatrix * mvPosition;
+  if(sway > 0.) worldPosition.xz = swayed(worldPosition.xyz, origin, sway);
+  gl_Position = projectionMatrix * viewMatrix * worldPosition;
   vWorldPos = worldPosition.xyz;
-  vWorldNormal = normalize(transformNormalByInverseViewMatrix(transformedNormal, viewMatrix));
   vLocalPos = position;
   vLocalNormal = normal;
-  vInk = hash13(floor(origin * 16.) * .37 + 3.1 + part * vec3(1.31, 2.17, .73));
+  vInk = joined ? .37 : hash13(floor(origin * 16.) * .37 + 3.1 + part * vec3(1.31, 2.17, .73));
   #ifdef USE_COLOR
     vTint = color.rgb;
   #endif
   #ifdef USE_INSTANCING_COLOR
     vInstTint = instanceColor.rgb;
   #endif
-  #include <shadowmap_vertex>
+}
+`
+
+/** Draws the pieces of a bundle into a shadow map. */
+const DEPTH_VERTEX = /* glsl */ `
+${GLSL_SWAY}
+${GLSL_PIECE}
+void main(){
+  vec4 row0 = pieceTexel(0), row1 = pieceTexel(1), row2 = pieceTexel(2);
+  vec4 here = vec4(position, 1.);
+  vec3 p = vec3(dot(row0, here), dot(row1, here), dot(row2, here));
+  float sway = pieceTexel(4).z;
+  if(sway > 0.) p.xz = swayed(p, vec3(row0.w, row1.w, row2.w), sway);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }
 `
 
@@ -114,16 +168,28 @@ layout(location = 2) out vec4 gLight;
 #include <common>
 #include <packing>
 #include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
-#include <shadowmask_pars_fragment>
-uniform vec3 uColor;
+${GLSL_SUNLIT}
 uniform vec3 uSunDir;
-uniform float uScale;
-uniform float uHatch;
-uniform float uLine;
-uniform float uGlow;
 uniform float uTime;
-uniform vec2 uFlow;
+#ifdef INK_BUNDLE
+  varying vec4 vPen;
+  varying vec3 vMore;
+  #define uColor vec3(1.)
+  #define uScale vPen.x
+  #define uHatch vPen.y
+  #define uLine vPen.z
+  #define uGlow vPen.w
+  #define uFlow vMore.xy
+  #define SHADED (vMore.z > .5)
+#else
+  uniform vec3 uColor;
+  uniform float uScale;
+  uniform float uHatch;
+  uniform float uLine;
+  uniform float uGlow;
+  uniform vec2 uFlow;
+  #define SHADED receiveShadow
+#endif
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vLocalPos;
@@ -232,7 +298,10 @@ vec2 drawPattern(vec3 p, vec3 n){
     ink = penLines(uv.x / s * 3.2 + vnoise(vec2(uv.x, drop_ * .25)) * .4, drop_ * .5, .24, 1.);
     tone = penLines(uv.x / s * 2.1 + 5., drop_ * .4 + 3., .40, 4.) * .4;
   #elif INK_PATTERN == 13
-    /* limewashed earth: bare, with a few hairline cracks and patches */
+    /* limewashed earth: bare, with a few hairline cracks and patches; they run out before a rounded corner, where the plane they lie on changes */
+    vec3 a = abs(n);
+    float most = max(a.x, max(a.y, a.z));
+    far *= smoothstep(.02, .20, most - max(min(a.x, a.y), min(max(a.x, a.y), a.z)));
     float ck = fbm(uv * .55 + 3.);
     ink = seam(ck - .5, .004) * step(.62, vnoise(uv * .33 + 7.)) ;
     float dots = step(.93, hash12(floor(uv * 2.3))) * seam(length(fract(uv * 2.3) - .5) - .07, .02);
@@ -257,23 +326,60 @@ void main(){
   #else
     vec2 pat = drawPattern(vWorldPos, n);
   #endif
-  float ndl = dot(n, uSunDir);
-  float sh = getShadowMask();
-  sh = smoothstep(.35, .65, sh);
-  float form = smoothstep(-.35, .75, ndl);
-  float lit = form * mix(.0, 1., sh);
+  float lit = smoothstep(-.35, .75, dot(n, uSunDir));
+  if(SHADED && lit > 0. && uGlow < 1.) lit *= smoothstep(.35, .65, sunlit(vWorldPos, n));
   lit = mix(lit, 1., uGlow);
-  vec3 idc = floor(col * 9.);
+  /* colours are told apart in ninths; the offset keeps a channel of exactly 1 off the step between two of them */
+  vec3 idc = floor(col * 9. + .05);
   gColor = vec4(clamp(col * (1. + pat.y), 0., 1.), pat.x * uLine);
   gNormal = vec4(octEncode(n), fract(vInk + hash13(idc) * .73), fract(vInk * 7.31 + hash13(idc + 5.) * .39));
   gLight = vec4(lit, uHatch * (1. - uGlow), uLine, uGlow);
 }
 `
 
-const cache = new Map<string, THREE.ShaderMaterial>()
-
 /** Sun direction shared by reference between all ink materials and the composite pass. */
 export const sunDirection = new THREE.Vector3(-0.72, 0.5, -0.3).normalize()
+
+/** What a material made by `ink` draws with; bundles read it to draw the same without the material. */
+export interface Paint extends Required<Omit<InkOptions, 'color'>> {
+  color: THREE.Color
+}
+
+const cache = new Map<string, THREE.ShaderMaterial>()
+const paints = new WeakMap<THREE.Material, Paint>()
+
+/** How a material was asked for; undefined for any that does not come from `ink`. */
+export function paintOf(material: THREE.Material): Paint | undefined {
+  return paints.get(material)
+}
+
+/** What decides which program draws a surface; everything else is a number the program reads. */
+type Surface = Pick<Paint, 'pattern' | 'local' | 'side'>
+
+function surface({ pattern, local, side }: Surface, vertexColors: boolean, defines: Record<string, string>, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  const material = new THREE.ShaderMaterial({
+    name: `ink:${pattern}`,
+    glslVersion: THREE.GLSL3,
+    lights: true,
+    vertexColors,
+    side,
+    defines: { INK_PATTERN: PATTERNS[pattern], ...(local ? { INK_LOCAL: '' } : {}), ...defines },
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      uTime: inkGlobals.uTime,
+      uWind: inkGlobals.uWind,
+      uSunDir: { value: sunDirection },
+      ...uniforms,
+    },
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+  })
+  // Colours are painted values (display sRGB) and must reach the page untouched.
+  material.toneMapped = false
+  // With their far sides alone in the shadow maps, light would creep in wherever two walls or a wall and a roof meet.
+  material.shadowSide = THREE.DoubleSide
+  return material
+}
 
 /**
  * Returns a flat-colour ink material. Materials with identical options are shared,
@@ -292,39 +398,40 @@ export function ink(options: InkOptions = {}): THREE.ShaderMaterial {
     local = false,
     sway = 0,
     flow = [0, 0],
+    tinted = false,
+    joined = pattern === 'water',
   } = options
   const c = new THREE.Color().setStyle(typeof color === 'string' ? color : `#${new THREE.Color(color).getHexString()}`, THREE.LinearSRGBColorSpace)
-  const key = [c.getHexString(THREE.LinearSRGBColorSpace), pattern, scale, hatch, line, glow, vertexColors, side, local, sway, flow[0], flow[1]].join('|')
+  const key = [c.getHexString(THREE.LinearSRGBColorSpace), pattern, scale, hatch, line, glow, vertexColors, side, local, sway, flow[0], flow[1], tinted, joined].join('|')
   const hit = cache.get(key)
   if (hit) return hit
-  const defines: Record<string, number | string> = { INK_PATTERN: PATTERNS[pattern] }
-  if (local) defines['INK_LOCAL'] = 1
-  if (sway > 0) defines['INK_SWAY'] = 1
-  const material = new THREE.ShaderMaterial({
-    name: `ink:${pattern}`,
-    glslVersion: THREE.GLSL3,
-    lights: true,
-    vertexColors,
-    side,
-    defines,
-    uniforms: {
-      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
-      uTime: inkGlobals.uTime,
-      uWind: inkGlobals.uWind,
-      uSunDir: { value: sunDirection },
-      uColor: { value: c },
-      uScale: { value: scale },
-      uHatch: { value: hatch },
-      uLine: { value: line },
-      uGlow: { value: glow },
-      uSway: { value: sway },
-      uFlow: { value: new THREE.Vector2(flow[0], flow[1]) },
-    },
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
+  // Three tells only the vertex stage about the colours of instances.
+  const material = surface({ pattern, local, side }, vertexColors, tinted ? { USE_INSTANCING_COLOR: '' } : {}, {
+    uColor: { value: c },
+    uScale: { value: scale },
+    uHatch: { value: hatch },
+    uLine: { value: line },
+    uGlow: { value: glow },
+    uSway: { value: sway },
+    uJoined: { value: joined },
+    uFlow: { value: new THREE.Vector2(flow[0], flow[1]) },
   })
-  // Colours are painted values (display sRGB) and must reach the page untouched.
-  material.toneMapped = false
   cache.set(key, material)
+  paints.set(material, { color: c, pattern, scale, hatch, line, glow, vertexColors, side, local, sway, flow, tinted, joined })
   return material
+}
+
+/** Draws all pieces of a bundle that carry the same surface; scale, hatching and so on come from its table, finished colours from its corners. */
+export function bundledInk(of: Surface, table: THREE.IUniform<THREE.Texture>): THREE.ShaderMaterial {
+  return surface(of, true, { INK_BUNDLE: '' }, { tPieces: table })
+}
+
+/** Draws the pieces of a bundle into shadow maps. */
+export function bundledShade(table: THREE.IUniform<THREE.Texture>): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'ink:shade',
+    vertexShader: DEPTH_VERTEX,
+    fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }',
+    uniforms: { uTime: inkGlobals.uTime, uWind: inkGlobals.uWind, tPieces: table },
+  })
 }

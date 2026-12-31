@@ -10,6 +10,8 @@ export interface Settings {
   calm: boolean | null
   /** Shows a key beside things whose use is still unknown. */
   keys: boolean
+  /** Puts the round buttons of touch screens on every picture, for people who play with a mouse alone, a pen or a pointer moved by the head. */
+  buttons: boolean
   sensitivity: number
   invertY: boolean
   /** Loudness, 0 to 1. */
@@ -17,7 +19,7 @@ export interface Settings {
   music: number
 }
 
-export const DEFAULT_SETTINGS: Settings = { words: false, latch: false, calm: null, keys: true, sensitivity: 1, invertY: false, volume: 0.8, music: 0.7 }
+export const DEFAULT_SETTINGS: Settings = { words: false, latch: false, calm: null, keys: true, buttons: false, sensitivity: 1, invertY: false, volume: 0.8, music: 0.7 }
 
 const KEY = 'workhub.settings'
 
@@ -47,4 +49,13 @@ export function change(patch: Partial<Settings>): void {
 /** Whether the camera should keep still, by choice or by the setting of the machine. */
 export function isCalm(): boolean {
   return settings.getState().calm ?? globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+}
+
+/** Nobody has chosen anything on this device yet. Where nothing can be kept, that is so every time. */
+export function untouched(): boolean {
+  try {
+    return localStorage.getItem(KEY) === null
+  } catch {
+    return true
+  }
 }

@@ -15,8 +15,8 @@ const HOPS = 12
 export class Loop {
   /** Seconds of world time since the start. */
   time = 0
-  /** Real seconds spent on the last frames, smoothed. */
-  frameTime = 1 / 60
+  /** Real seconds between the last two beats of the screen. */
+  gap = 0
   /** World time lost because the machine could not keep up, seconds. */
   slippage = 0
   private readonly ticks: Tick[] = []
@@ -43,14 +43,13 @@ export class Loop {
     const run = (now: number): void => {
       if (!this.running) return
       this.handle = requestAnimationFrame(run)
-      const raw = Math.max(0, (now - this.last) / 1000)
+      this.gap = Math.max(0, (now - this.last) / 1000)
       this.last = now
+      // Right after the start the screen can still show a time from before it, and some browsers round it: then there is nothing new to draw.
+      if (this.gap === 0) return
       // A tab that slept is not a slow machine.
-      if (raw < 1) {
-        this.frameTime += (raw - this.frameTime) * 0.06
-        this.slippage += Math.max(0, raw - MAX_FRAME)
-      }
-      void this.advance(Math.min(raw, MAX_FRAME))
+      if (this.gap < 1) this.slippage += Math.max(0, this.gap - MAX_FRAME)
+      void this.advance(Math.min(this.gap, MAX_FRAME))
     }
     this.handle = requestAnimationFrame(run)
   }

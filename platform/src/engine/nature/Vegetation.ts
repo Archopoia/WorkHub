@@ -6,7 +6,7 @@ import { noise2, smoothstep } from '@/world/noise'
 import * as flora from './flora'
 import { instanced, tintedInk } from './instancing'
 import { REGION_NATURE, regionAt } from './regions'
-import { Scatter, type Stand, type Stock } from './Scatter'
+import { BITE, Scatter, type Stand, type Stock } from './Scatter'
 import { blend } from './Sculpt'
 import { carpet, LAWN, rosy, THICKET, thicket } from './turf'
 
@@ -304,15 +304,13 @@ export class Vegetation {
    * from the camera to whoever it follows: low plants in between duck. 0 is first person, where all stand up.
    */
   update(viewerX: number, viewerZ: number, dt: number, boom?: number): void {
-    for (const l of this.layers) l.update(viewerX, viewerZ, dt, boom)
+    const until = performance.now() + BITE
+    for (const l of this.layers) l.update(viewerX, viewerZ, dt, boom, until)
   }
 
-  /** Thins everything out for slow machines, 0.3..1; trees are spared longest. */
+  /** Thins out whatever is there only to be looked at, 0..1; what blocks the way stays. */
   setDensity(share: number): void {
-    const [tree, bush, floor] = this.layers as readonly [Scatter, Scatter, Scatter]
-    tree.setDensity(0.5 + 0.5 * share)
-    bush.setDensity(0.25 + 0.75 * share)
-    floor.setDensity(share)
+    for (const l of this.layers) l.setDensity(share)
   }
 
   /** Clears plants out of the way after something was built, or brings them back after it is gone. */

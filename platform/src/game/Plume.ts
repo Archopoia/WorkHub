@@ -42,13 +42,16 @@ function template(): THREE.BufferGeometry {
 /** The strip of paper it writes on: metres per line, most lines kept in view, pieces the paper bends in. */
 const LINE = 0.06
 const MOST = 30
+/** Seconds it takes over a line, whatever happens around it: the paper says that notes are taken, never how many or how good. */
+const PACE = 2.8
 const ROWS = 30
 /** Half the width of the paper. */
 const HALF = 0.062
 
-/** The paper it writes on: it grows by a line whenever something has been noted. */
+/** The paper it writes on. It grows for as long as notes are taken, and is rolled up again afterwards. */
 class Strip {
   readonly mesh: THREE.Mesh
+  /** Lines written so far; the last one may be half finished. */
   lines = 0
   private shown = 0
   private readonly position: THREE.BufferAttribute
@@ -106,10 +109,11 @@ class Strip {
       }
     })
     const first = (ROWS + 1) * 2
+    const finished = Math.floor(this.lines)
     for (let l = 0; l < MOST; l++) {
-      const s = (l + 1.2) * LINE
-      const on = s < this.shown * LINE - LINE * 0.6
-      const width = HALF * (0.5 + 0.32 * Math.sin((this.lines - l) * 2.7 + 1))
+      const s = (l + 0.6 + this.lines - finished) * LINE
+      const on = l < finished && s < this.shown * LINE - LINE * 0.6
+      const width = HALF * (0.5 + 0.32 * Math.sin((finished - l) * 2.7 + 1))
       for (const [k, d] of [[0, 0], [2, 0.016]] as const) {
         const u = Math.min(ROWS - 1e-3, (s + d) / step)
         const r = Math.floor(u)
@@ -135,9 +139,9 @@ class Strip {
 const ASIDE = V(0.95, 2.25, 0.7)
 
 /**
- * Plume, the scribe. It flies along with the player, sits down where there is something to
- * do next, and writes whenever a place takes notes: as long as its strip of paper hangs
- * there, what one does is being recorded.
+ * Plume, the scribe. It flies along with the player and sits down where there is something to
+ * do next. Whenever a place takes notes it writes, evenly and without a sound: as long as its
+ * strip of paper hangs there, what one does is being recorded.
  */
 export class Plume {
   readonly position = new THREE.Vector3()
@@ -153,7 +157,6 @@ export class Plume {
   private time = 3
   private beat = 0
   private open = 1
-  private nib = 0
   private asleep = 0
   private hop = 0
   private readonly goal = new THREE.Vector3()
@@ -193,13 +196,6 @@ export class Plume {
 
   get pointing(): boolean {
     return this.showing !== null
-  }
-
-  /** One more line on the strip. */
-  note(): void {
-    this.strip.lines++
-    this.nib = 1
-    this.feel.hear('quill', this.position, 0.5)
   }
 
   /** Starts a fresh strip. */
@@ -281,7 +277,6 @@ export class Plume {
     const flying = this.seated ? 0 : 1
     this.open += (flying - this.open) * (1 - Math.exp(-11 * dt))
     this.asleep += ((this.seated && doing === 'sleep' ? 1 : 0) - this.asleep) * (1 - Math.exp(-2.5 * dt))
-    this.nib = Math.max(0, this.nib - dt * 0.9)
     this.hop = Math.max(0, this.hop - dt * 2.2)
     // Beats when it climbs or hangs in the air, sails when it is fast.
     const effort = flying * clamp(0.35 + velocity.y * 0.3 + (1 - speed / 9), 0.12, 1)
@@ -291,6 +286,7 @@ export class Plume {
     if (this.hop > 0 && this.seated) this.matrix.elements[13] = position.y + Math.sin(this.hop * Math.PI) * 0.07
     const flap = Math.sin(this.beat) * lerp(0.16, 0.85, effort) * this.open + this.hop * Math.sin(this.time * 32) * 0.5
     const writing = this.seated && doing === 'write'
+    if (writing) this.strip.lines += dt / PACE
     this.troupe.pose(0, this.matrix, (p, n, part) => this.bend(p, n, part, flap, writing, doing))
     this.troupe.commit()
     this.strip.frame(dt, position, this.heading, this.world.heightAt(position.x, position.z), this.time, writing)
@@ -321,14 +317,15 @@ export class Plume {
       return
     }
     if (part >= PART.crest && part < PART.crest + 3) {
-      const up = clamp(this.nib + this.hop + (doing === 'look' ? 0.6 : 0), 0, 1)
+      const up = clamp(this.hop + (doing === 'look' ? 0.6 : 0), 0, 1)
       pitch(p, n, 0.435, 0.085, 0.35 * (1 - up) + Math.sin(time * 2.3 + part) * 0.05 - open * 0.45)
     }
     // Head, eyes, beak and crest move as one.
     let down = 0
     let side = Math.sin(time * 0.9) * 0.25 * (1 - open)
     if (writing) {
-      const stroke = this.nib > 0 ? 1 : 0.35 + 0.35 * Math.sin(time * 0.6)
+      // Four fifths of the time it writes, then it lifts the pen and begins another line.
+      const stroke = 1 - 0.8 * smoothstep(0.74, 0.86, this.strip.lines % 1)
       down = 0.95 + Math.sin(time * 15) * 0.07 * stroke
       side = Math.sin(time * 5.2) * 0.26 * stroke
     } else if (doing === 'look' && this.seated) down = Math.sin(time * 6) * 0.18

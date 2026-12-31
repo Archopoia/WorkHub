@@ -140,33 +140,15 @@ export interface Vista {
   enabled?(): boolean
 }
 
-/** Everything a station's place can use. Coordinates are local: the road arrives from +z, the place opens towards -z. */
-export interface StageContext<Form, State, Action> extends Feel {
-  readonly form: Form
-  readonly tale: Tale
-  /** This person has shown on an earlier visit that they know this set of rules; then nothing is practised. */
-  readonly known: boolean
-  /** Randomness for looks only; the challenge itself comes from the form. */
+/** Everything a scene can use, whether or not anything is measured in it. Coordinates are local: the road arrives from +z, the place opens towards -z. */
+export interface SceneContext extends Feel {
+  /** Randomness for looks only. */
   readonly rng: Rng
   readonly world: World
   readonly player: Player
   readonly herd: Herd
   readonly story: Story
   readonly signal: AbortSignal
-
-  // The rules -----------------------------------------------------------------------------
-
-  /** Current state of the rules. */
-  state(): State
-  /** Takes an action: records it, applies the rules, returns the new state. */
-  act(action: Action): State
-  /** Seconds since the station began. */
-  clock(): number
-  /**
-   * The practice is over: whether the person showed that they know what is asked here. Called once, before
-   * the first action is recorded. A visit without it counts for nothing, but nobody is told so on the spot.
-   */
-  proven(ok: boolean): void
 
   // Building ------------------------------------------------------------------------------
 
@@ -175,6 +157,11 @@ export interface StageContext<Form, State, Action> extends Feel {
   /** World rotation.y of a local one. */
   turn(yaw: number): number
   put<P extends Prop>(prop: P, x: number, z: number, yaw?: number, lift?: number): Placed<P>
+  /**
+   * Like `put`, for scenery that never moves, changes or vanishes as long as the place stands: all of it is
+   * drawn together. Belongs into the building of a place, before anything happens there.
+   */
+  set(prop: Prop, x: number, z: number, yaw?: number, lift?: number): void
   /** Adds a bare object at a local position. */
   add(object: THREE.Object3D, x: number, z: number, lift?: number): () => void
   block(solid: Omit<Solid, 'x' | 'z'> & { x: number; z: number }): () => void
@@ -210,8 +197,6 @@ export interface StageContext<Form, State, Action> extends Feel {
 
   // Guidance ------------------------------------------------------------------------------
 
-  /** Where Plume may sit and write while this place takes notes. Every place needs at least one, within sight of where the player works. */
-  perch(x: number, z: number, y: number): () => void
   /** The next thing that matters. Plume sits down there when somebody seems lost; it never points at a solution. */
   lead(where: Where | null): void
   /** Has the camera step back while the player stands on a certain piece of ground. */
@@ -227,6 +212,27 @@ export interface StageContext<Form, State, Action> extends Feel {
   /** Collects a pigment at a local point: a small reward, never tied to how well it went. */
   pigment(x: number, z: number, y?: number): void
   mood(act: 'calm' | 'travel' | 'work' | 'tension' | 'wonder' | 'rest'): void
+}
+
+/** What the place of a station can use besides: its rules, and the scribe who takes notes. */
+export interface StageContext<Form, State, Action> extends SceneContext {
+  readonly form: Form
+  readonly tale: Tale
+  /** This person has shown on an earlier visit that they know this set of rules; then nothing is practised. */
+  readonly known: boolean
+  /** Current state of the rules. */
+  state(): State
+  /** Takes an action: records it, applies the rules, returns the new state. */
+  act(action: Action): State
+  /** Seconds since the station began. */
+  clock(): number
+  /**
+   * The practice is over: whether the person showed that they know what is asked here. Called once, before
+   * the first action is recorded. A visit without it counts for nothing, but nobody is told so on the spot.
+   */
+  proven(ok: boolean): void
+  /** Where Plume may sit and write while this place takes notes. Every place needs at least one, within sight of where the player works. */
+  perch(x: number, z: number, y: number): () => void
 }
 
 /** A place that has been built. */

@@ -1,23 +1,9 @@
 import * as THREE from 'three'
 import { ink, type InkOptions } from '@/engine/render/InkMaterial'
 
-const variants = new WeakMap<THREE.ShaderMaterial, THREE.ShaderMaterial>()
-
-/**
- * Ink for instanced meshes whose copies carry their own tint. Three only announces instance
- * colours to the vertex stage, so the fragment stage has to be told through a define; the
- * variant shares every uniform (time, wind, sun) with the plain material.
- */
+/** Ink for instanced meshes whose copies carry their own tint. */
 export function tintedInk(options: InkOptions): THREE.ShaderMaterial {
-  const base = ink(options)
-  const known = variants.get(base)
-  if (known) return known
-  const variant = base.clone()
-  variant.uniforms = base.uniforms
-  variant.defines = { ...base.defines, USE_INSTANCING_COLOR: '' }
-  variant.toneMapped = false
-  variants.set(base, variant)
-  return variant
+  return ink({ ...options, tinted: true })
 }
 
 /** An empty instanced mesh with tints, ready to be filled slot by slot. */

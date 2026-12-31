@@ -1,0 +1,48 @@
+.waiting {
+  justify-content: center;
+}
+
+.waiting-picture {
+  position: relative;
+  height: clamp(9rem, 34vh, 17rem);
+  overflow: hidden;
+  background: var(--paint-bone);
+}
+
+.waiting-picture > div {
+  position: absolute;
+  inset: 0;
+}
+
+.waiting-pencil {
+  color: var(--ink-far);
+  opacity: 0.5;
+}
+
+/*
+ * The finished drawing stands still while the opening in front of it moves on. Both only move, so it
+ * goes on smoothly while the machine is busy building. The last 48 pixels of the opening are pen
+ * strokes that end at different lengths; when all is done they lie beyond the frame.
+ */
+.waiting-picture > .waiting-ink {
+  right: -48px;
+  overflow: hidden;
+  transform: translateX(calc((var(--done) - 1) * 100%));
+  mask: linear-gradient(#000 0 0) left / calc(100% - 47px) 100% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='96'%3E%3Cpath d='M0 3h31M0 11h44M0 19h22M0 27h38M0 35h47M0 43h27M0 51h41M0 59h18M0 67h35M0 75h46M0 83h25M0 91h39' stroke='%23000' stroke-width='8.5' stroke-linecap='round'/%3E%3C/svg%3E") right / 48px 96px repeat-y;
+}
+
+.waiting-ink > div {
+  width: calc(100% - 48px);
+  height: 100%;
+  transform: translateX(calc((1 - var(--done)) * (100% + 48px)));
+}
+
+.waiting-ink,
+.waiting-ink > div {
+  transition: transform 0.5s linear;
+  will-change: transform;
+}
+
+.waiting p {
+  font-size: var(--type-lead);
+}

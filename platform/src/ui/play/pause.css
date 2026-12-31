@@ -1,0 +1,287 @@
+/*
+ * A sheet of the album over the whole window. Between its head and the rest there is no paper:
+ * one looks through at the world, which stands still.
+ */
+.pause {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Whatever takes the focus is not left behind the bar at the lower edge. */
+  scroll-padding: var(--space-5) 0 6rem;
+  background: none;
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pause::backdrop {
+  background: none;
+}
+
+.pause-paper {
+  background: var(--paper);
+}
+
+.pause-in {
+  max-width: var(--width-page);
+  margin: 0 auto;
+  padding: 0 var(--margin);
+}
+
+.pause header .pause-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-6);
+  padding-block: var(--space-4) var(--space-3);
+}
+
+.pause header p {
+  max-width: none;
+  font-size: var(--type-lead);
+  line-height: 1.4;
+}
+
+.pause-window {
+  display: grid;
+  grid-template-columns: minmax(var(--margin), 1fr) minmax(0, calc(var(--width-page) - 2 * var(--margin))) minmax(var(--margin), 1fr);
+  height: clamp(7rem, 30vh, 17rem);
+}
+
+/* The paper to both sides of the window. It reaches a little under its neighbours, so that no light gets through. */
+.pause-window::before,
+.pause-window::after {
+  content: '';
+  margin-block: -1px;
+  background: var(--paper);
+}
+
+.pause-window > .k-frame {
+  margin: 0 -1px;
+}
+
+/*
+ * The world moves up behind the paper: the window shows who stands there, and not the sky above
+ * them. The body is a little below the middle of a wide picture; the head of the page is 6 or 8rem.
+ */
+.play:has(.pause[open]) > canvas {
+  translate: 0 calc(6.4rem + clamp(7rem, 30vh, 17rem) / 2 - 64vh);
+}
+
+@media (max-width: 44rem) {
+  .play:has(.pause[open]) > canvas {
+    translate: 0 calc(8rem + clamp(7rem, 30vh, 17rem) / 2 - 64vh);
+  }
+}
+
+@media (orientation: portrait) {
+  .play:has(.pause[open]) > canvas {
+    translate: 0 calc(8rem - 33vh);
+  }
+}
+
+.pause-rest .pause-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-height: 100%;
+  padding-top: var(--space-5);
+}
+
+.pause-rest .k-table caption,
+.pause-rest .k-ticks legend {
+  font-family: var(--title);
+  font-size: var(--type-heading);
+  font-weight: 800;
+  line-height: 1.12;
+}
+
+.pause .k-actions {
+  position: sticky;
+}
+
+.pause-more {
+  display: flex;
+  flex-direction: column;
+}
+
+.pause-more > summary {
+  width: fit-content;
+  padding: 0.65rem 1.1rem;
+  border: var(--line) solid var(--ink);
+  background: var(--paper);
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.pause-more > summary:hover {
+  background-image: var(--hatch);
+}
+
+.pause-more[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+.pause-more > .k-caption + .k-caption {
+  margin-top: var(--space-2);
+}
+
+.pause-plain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* What the hands do: a drawing, and words beside it. */
+.way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.75rem;
+  font-size: var(--type-note);
+  line-height: 1.35;
+}
+
+/* Beside the drawing as long as a few words fit on a line, otherwise below it. */
+.way > span:last-child:not(.round, .visually-hidden) {
+  flex: 1 1 7.5rem;
+}
+
+.way .key {
+  min-width: 2.1rem;
+  height: 1.9rem;
+  font-size: 1rem;
+}
+
+.way .key[data-wide='true'] {
+  min-width: 6rem;
+}
+
+.way .round {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--paper);
+  border-color: var(--ink);
+}
+
+.way .round::before {
+  content: none;
+}
+
+.four {
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: repeat(3, 2.1rem);
+  gap: 1px 3px;
+}
+
+/* The column gives them their width, so that a W stands in the middle too. */
+.way .four .key {
+  min-width: 0;
+  padding: 0;
+}
+
+.four .key:first-child {
+  grid-column: 2;
+}
+
+.four .key:nth-child(2) {
+  grid-column: 1;
+}
+
+.adjust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.adjust-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  font-weight: 700;
+}
+
+.slider output {
+  font-weight: 480;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--red);
+}
+
+.tongues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tongues > span {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.tongues > [aria-pressed='true'] {
+  background-color: var(--caption);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+@media (max-width: 40rem) {
+  .way {
+    align-items: flex-start;
+  }
+}
+
+/* A phone on its side: the head on one line, a low window and a low bar. */
+@media (max-height: 30rem) {
+  .pause header .pause-in {
+    padding-block: var(--space-2);
+  }
+
+  .pause .k-actions {
+    padding-block: var(--space-2);
+  }
+}
+
+/* So low that the bar would cover half of what is read: it waits at the end of the page. */
+@media (max-height: 20rem) {
+  .pause .k-actions {
+    position: static;
+  }
+}
+
+/* The narrowest pages: the three columns of the table still stand side by side. */
+@media (max-width: 22rem) {
+  .pause-rest .k-table :is(th, td) {
+    padding-right: 0.4rem;
+  }
+
+  .way .key {
+    min-width: 1.75rem;
+    padding: 0 0.35rem;
+  }
+
+  .four {
+    grid-template-columns: repeat(3, 1.75rem);
+  }
+}

@@ -3,8 +3,11 @@ import { SunLight } from 'three/addons/lights/SunLight.js'
 import type { BakedWorld } from '@/world/bake'
 import { LIFE_EXTENT, LIFE_SIZE, LifeField } from '@/world/LifeField'
 import { SolidIndex, type Ground, type Solid } from './player/Mover'
+import { Bundle } from './render/Bundle'
+import type { Quality } from './render/Governor'
 import { sunDirection } from './render/InkMaterial'
 import type { Palette } from './render/palette'
+import { SunShadow } from './render/SunShadow'
 import { landNormalTexture, Terrain } from './render/Terrain'
 
 /** The stage everything stands on: ground, sun, life, and what blocks the way. */
@@ -13,8 +16,14 @@ export class World implements Ground {
   readonly solids = new SolidIndex()
   readonly life = new LifeField()
   readonly terrain: Terrain
-  readonly sun: InstanceType<typeof SunLight>
+  readonly sun = new SunLight(0xffffff, 1)
+  /** Share of the plants and stones that are there only to be looked at, 0 to 1. Whatever strews them reads it. */
+  plenty = 1
+  private readonly shadow = SunShadow.of(this.sun)
+  private readonly bundle = new Bundle()
   private readonly lifeTexture: THREE.DataTexture
+  /** The graphics card has the whole field, so that from now on only rows that change have to be sent. */
+  private lifeSent = false
   private growth = 0
 
   constructor(
@@ -24,6 +33,9 @@ export class World implements Ground {
     this.lifeTexture = new THREE.DataTexture(this.life.now, LIFE_SIZE, LIFE_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType)
     this.lifeTexture.minFilter = THREE.LinearFilter
     this.lifeTexture.magFilter = THREE.LinearFilter
+    this.lifeTexture.onUpdate = () => {
+      this.lifeSent = true
+    }
     this.lifeTexture.needsUpdate = true
     this.terrain = new Terrain({
       land: baked.land,
@@ -34,14 +46,13 @@ export class World implements Ground {
       regionTints,
     })
     this.scene.add(this.terrain.mesh)
-    this.sun = new SunLight(0xffffff, 1)
     this.sun.position.copy(sunDirection)
     this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(2048, 2048)
-    this.sun.shadow.camera.far = 260
-    this.sun.shadow.bias = -0.0008
-    this.sun.shadow.normalBias = 0.12
-    this.scene.add(this.sun)
+    this.shadow.ground = (x, z) => this.heightAt(x, z)
+    this.scene.add(this.sun, this.bundle.group)
+    this.scene.onBeforeRender = (_renderer, scene, camera) => this.bundle.gather(scene, camera)
+    this.scene.onAfterRender = () => this.bundle.release()
+    LifeField.rehearse()
   }
 
   heightAt(x: number, z: number): number {
@@ -61,36 +72,53 @@ export class World implements Ground {
     return this.solids.add(solid)
   }
 
-  /** Uploads life changes made outside the growth animation. */
+  /** Takes things out of the scene that never move, change or vanish, and draws them for nearly nothing. Returns what takes them away. */
+  weld(objects: readonly THREE.Object3D[]): () => void {
+    return this.bundle.weld(objects)
+  }
+
+  /** Shows changes of life that did not grow, such as a world that is made as it has become since the last visit. */
   refreshLife(): void {
+    this.life.takeChanges((start, count) => {
+      if (this.lifeSent) this.lifeTexture.addUpdateRange(start, count)
+      this.lifeTexture.needsUpdate = true
+    })
+  }
+
+  /** Hands the graphics card everything again that it was only sent once or in parts, after it has lost it. */
+  resend(): void {
+    this.shadow.renew()
+    this.bundle.resend()
+    this.lifeSent = false
+    this.lifeTexture.clearUpdateRanges()
     this.lifeTexture.needsUpdate = true
   }
 
-  setShadows(size: number, reach: number): void {
-    const { shadow } = this.sun
-    if (shadow.mapSize.x !== size) {
-      shadow.mapSize.set(size, size)
-      shadow.map?.dispose()
-      shadow.map = null
-    }
-    shadow.camera.far = reach
+  /** How finely the land, its shadows and its plants are drawn. Nothing moves or stands elsewhere because of it. */
+  setQuality({ shadow, reach, every, ground, plants }: Quality): void {
+    this.shadow.mapSize.set(shadow, shadow)
+    this.shadow.camera.far = reach
+    this.shadow.every = every
+    this.shadow.renew()
+    this.terrain.refine(ground)
+    this.plenty = plants
   }
 
   setPalette(palette: Palette): void {
     this.terrain.setPalette(palette)
   }
 
-  /** Grows the land a little; the texture is refreshed ten times a second while it does. */
-  tick(dt: number): boolean {
+  /** Grows the land a little, ten times a second. */
+  tick(dt: number): void {
     this.growth += dt
-    if (this.growth < 0.1) return false
-    const changed = this.life.advance(this.growth)
+    if (this.growth < 0.1) return
+    this.life.advance(this.growth)
     this.growth = 0
-    if (changed) this.lifeTexture.needsUpdate = true
-    return changed
+    this.refreshLife()
   }
 
   dispose(): void {
+    this.bundle.dispose()
     this.terrain.dispose()
     this.lifeTexture.dispose()
     this.sun.dispose()

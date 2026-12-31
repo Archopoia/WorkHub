@@ -6,6 +6,7 @@ import { Guide, type Waypoint } from '@/engine/player/Guide'
 import { covers, floorUnder, MOVEMENT, topAt } from '@/engine/player/Mover'
 import { skirt } from '@/engine/player/skirt'
 import { Player, type PlayerLook } from '@/engine/player/Player'
+import { firstPace, Governor, keepPace, QUALITIES, type Pace, type Quality } from '@/engine/render/Governor'
 import { inkGlobals, sunDirection } from '@/engine/render/InkMaterial'
 import { InkPipeline } from '@/engine/render/InkPipeline'
 import type { World } from '@/engine/World'
@@ -26,8 +27,8 @@ import { Looks } from './Looks'
 import { Plume } from './Plume'
 import { isCalm, settings } from './settings'
 import { silence, type GameSound, type Surface } from './sound'
-import type { Tale } from './stage'
-import { StageRunner, type Site, type StageServices } from './StageRunner'
+import type { SceneContext, Tale } from './stage'
+import { Scene, StageRunner, type Site, type StageServices } from './StageRunner'
 import type { StoryHost } from './Storyteller'
 
 export interface GameOptions {
@@ -47,10 +48,7 @@ export interface Resident {
   dispose?(): void
 }
 
-type AnyStage = StageRunner<never, never, never>
-
 const RAY = new THREE.Vector3()
-const SCALES = [1, 0.85, 0.7, 0.55]
 /** A key held longer than this is a whistle for the whole herd, shorter sends one animal, seconds. */
 const WHISTLE = 0.45
 /** Without a sign of progress for this long, the scribe shows what comes next, seconds. */
@@ -70,6 +68,15 @@ export class Game {
   readonly recorder = new Recorder()
   readonly anchors = new AnchorLayer()
   readonly pipeline: InkPipeline
+  /** Chooses how finely the world is drawn. Whoever times something calls `steady` for as long as it lasts, and nothing about the picture changes meanwhile. */
+  readonly governor = new Governor(
+    QUALITIES.length,
+    (pace) => {
+      this.setQuality(pace)
+      this.recorder.event('quality', { level: pace.level, half: pace.half })
+    },
+    keepPace,
+  )
   readonly contact: Contact
   readonly hands: Hands
   readonly herd: Herd
@@ -79,6 +86,8 @@ export class Game {
   sound: GameSound
   /** The pause page is asked for; the shell shows it. */
   onPause: () => void = () => {}
+  /** The browser has taken the graphics card away (true), or given it back (false). The world stands still in between; the shell says so. */
+  onLost: (lost: boolean) => void = () => {}
   /** Road to the current goal, for walking it without steering. */
   road: () => readonly Waypoint[] | null = () => null
   /** What comes next on the journey, for somebody who seems lost between places. */
@@ -87,8 +96,12 @@ export class Game {
   paused = false
   /** Extra darkness or dust asked for by a scene. */
   storm = 0
+  /** What lies on the ground at a point, where it is neither sand nor grass. */
+  underfoot: (x: number, z: number) => Surface | null = () => null
+  /** Ground that is entered on foot: whoever rides (`riding`) has the skiff folded there, whoever walks cannot unfold it. The second may begin further out. */
+  footOnly: (x: number, z: number, riding: boolean) => boolean = () => false
   private readonly residents = new Set<Resident>()
-  private readonly stages = new Set<AnyStage>()
+  private readonly scenes = new Set<Scene>()
   private frameInput: InputFrame = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0 }
   private jumpQueued = false
   private handsDown = false
@@ -103,9 +116,8 @@ export class Game {
   private readonly subject: { position: THREE.Vector3; yaw: number; speed: number; skiffing: boolean }
   private cssWidth = 1
   private cssHeight = 1
-  private quality = 0
-  private slowFor = 0
-  private fastFor = 0
+  /** The picture that stands still under a page has the right size. */
+  private still = false
   private stepLeft = 0
   private lensOn = false
   private drawing = true
@@ -123,6 +135,7 @@ export class Game {
     this.input = new Input(canvas)
     this.rig = new CameraRig(world, world.solids)
     this.sound = options.sound ?? silence
+    this.setQuality(this.governor)
     this.air = this.airFrom = this.airTo = atmosphereOf(options.hour ?? 'noon', null)
     this.applyAir()
     this.subject = { position: this.player.shown, yaw: 0, speed: 0, skiffing: false }
@@ -136,9 +149,22 @@ export class Game {
     this.input.onClick((x, y) => this.click(x, y))
     this.loop.onTick((dt) => this.tick(dt))
     this.loop.onFrame((dt, alpha) => this.frame(dt, alpha))
+    let running = false
+    this.pipeline.onLost = (lost) => {
+      if (lost) {
+        running = this.loop.isRunning
+        this.loop.stop()
+        this.sound.pause(true)
+      } else {
+        world.resend()
+        this.still = false
+        if (running) this.loop.start()
+      }
+      this.onLost(lost)
+    }
   }
 
-  // Residents and stages ----------------------------------------------------------------
+  // Residents and scenes ----------------------------------------------------------------
 
   settle(resident: Resident): () => void {
     this.residents.add(resident)
@@ -154,23 +180,39 @@ export class Game {
    */
   async raise<F, S, A>(station: Station<F, S, A>, site: Site, deal: Deal, tale: Tale, { known = false, pigment = () => {} }: { known?: boolean; pigment?: (x: number, y: number, z: number) => void } = {}): Promise<StageRunner<F, S, A>> {
     const build = await station.stage()
+    const runner = new StageRunner(this.services(pigment), station, site, deal, tale, known, build)
+    this.scenes.add(runner)
+    return runner
+  }
+
+  /** Sets up a scene in which nothing is measured: the hub, a camp, a night by the fire. */
+  open(id: string, site: Site, build: (ctx: SceneContext) => void): Scene {
+    const scene = new Scene(this.services(() => {}), id, site, build)
+    this.scenes.add(scene)
+    return scene
+  }
+
+  /** Takes a scene or a place down; whatever is still being told there is left. */
+  lower(scene: Scene): void {
+    this.scenes.delete(scene)
+    scene.dispose()
+  }
+
+  private services(pigment: StageServices['pigment']): StageServices {
     const { world, player, clock, hands, herd, company, plume, looks, contact, recorder } = this
-    const services: StageServices = {
+    return {
       world, player, clock, hands, herd, company, plume, looks, contact, recorder,
-      sound: { play: (n, o) => this.sound.play(n, o), mood: (m) => this.sound.mood(m) },
+      sound: {
+        play: (n, o) => this.sound.play(n, o),
+        mood: (m) => this.sound.mood(m),
+        waters: { add: (w) => this.sound.waters.add(w) },
+        fires: { add: (f) => this.sound.fires.add(f) },
+        rooms: { add: (r) => this.sound.rooms.add(r) },
+      },
       storyHost: this.storyHost(),
       conditions: () => this.conditions(),
       pigment,
     }
-    const runner = new StageRunner(services, station, site, deal, tale, known, build)
-    this.stages.add(runner as unknown as AnyStage)
-    return runner
-  }
-
-  /** Takes a place down; its scene, if one is running, is left. */
-  lower(runner: { dispose(): void }): void {
-    this.stages.delete(runner as AnyStage)
-    runner.dispose()
   }
 
   storyHost(): StoryHost {
@@ -183,7 +225,7 @@ export class Game {
   }
 
   conditions(): Omit<VisitConditions, 'away'> {
-    return { frameTime: Math.round(this.loop.frameTime * 1e4) / 1e4, device: this.input.device, lang: lang() }
+    return { frameTime: Math.round(this.governor.pace * 1e4) / 1e4, device: this.input.device, lang: lang() }
   }
 
   // Air -----------------------------------------------------------------------------------
@@ -256,7 +298,7 @@ export class Game {
         this.calling = this.clock.time
         break
       case 'skiff':
-        if (!this.hands.hauling) this.player.mover.toggleSkiff()
+        if (!this.hands.hauling) this.ride()
         break
       case 'jump':
         this.jumpQueued = true
@@ -267,6 +309,12 @@ export class Game {
       default:
         break
     }
+  }
+
+  /** Unfolds the skiff or folds it again. */
+  private ride(): void {
+    const m = this.player.mover
+    if (m.mode === 'skiff' || !this.footOnly(m.position.x, m.position.z, false)) m.toggleSkiff()
   }
 
   /** A short press leaves the nearest animal where one stands; a long one whistles for all of them. */
@@ -351,13 +399,14 @@ export class Game {
     const intent = { x: hauling ? 0 : x, z: hauling ? 0 : z, run: input.isHeld('run'), jump: this.jumpQueued && !hauling, jumpHeld: input.isHeld('jump') && !hauling }
     this.jumpQueued = false
     if (this.guide) this.steer(intent, dt)
+    if (m.mode === 'skiff' && this.footOnly(m.position.x, m.position.z, true)) m.toggleSkiff()
     const wasUp = m.mode === 'air' || m.mode === 'glide'
     if (intent.jump && m.grounded) this.sound.jump()
     player.tick(intent, dt)
     if (wasUp && m.grounded) this.sound.land(m.landed, this.surface())
     this.footsteps(dt)
     for (const r of this.residents) r.tick?.(dt)
-    for (const g of this.stages) g.tick(dt)
+    for (const g of this.scenes) g.tick(dt)
     this.herd.tick(dt)
     this.world.tick(dt)
     this.comfort(dt)
@@ -373,7 +422,7 @@ export class Game {
     }
     const m = this.player.mover
     const step = guide.path.step(m.position.x, m.position.z, m.speed, dt)
-    if (guide.ride && step.left > 55 && m.mode === 'foot' && m.grounded) m.toggleSkiff()
+    if (guide.ride && step.left > 55 && m.mode === 'foot' && m.grounded) this.ride()
     if (m.mode === 'skiff' && (step.left < 14 || step.done)) m.toggleSkiff()
     if (step.done) {
       guide.done()
@@ -388,7 +437,7 @@ export class Game {
   /** What one can do next, as far as the place one is in or the journey knows. */
   get ahead(): (() => THREE.Vector3) | null {
     let next = this.next
-    for (const g of this.stages) next = g.next ?? next
+    for (const g of this.scenes) next = g.next ?? next
     return next
   }
 
@@ -414,6 +463,8 @@ export class Game {
   private surface(): Surface {
     const { x, y, z } = this.player.mover.position
     if (y > this.world.heightAt(x, z) + 0.06) return 'stone'
+    const there = this.underfoot(x, z)
+    if (there) return there
     return this.world.life.at(x, z, GRASS) > 0.45 ? 'grass' : 'sand'
   }
 
@@ -437,11 +488,14 @@ export class Game {
     input.sensitivity = wish.sensitivity
     input.invertY = wish.invertY
     this.frameInput = input.poll(dt)
+    this.sound.pause(this.paused)
     if (this.paused) {
-      if (this.drawing) this.pipeline.render(this.world.scene, rig.camera)
+      if (this.drawing && !this.still) this.pipeline.render(this.world.scene, rig.camera)
+      this.still = this.drawing
       input.endFrame()
       return
     }
+    this.still = false
     if (this.airTime < 1) {
       this.airTime = Math.min(1, this.airTime + dt / this.airLength)
       this.air = mixAtmospheres(this.airFrom, this.airTo, this.airTime)
@@ -459,7 +513,7 @@ export class Game {
     rig.calm = isCalm()
     rig.brace = this.hands.hauling ? player.yaw : null
     rig.outlook = null
-    for (const g of this.stages) rig.outlook ??= g.outlook()
+    for (const g of this.scenes) rig.outlook ??= g.outlook()
     player.frame(dt, alpha)
     subject.yaw = player.shownYaw
     subject.speed = player.mover.speed
@@ -470,25 +524,28 @@ export class Game {
     player.figure.object.visible = !(close || (!rig.inShot && (lens || rig.firstPerson)))
     const time = this.clock.time
     for (const r of this.residents) r.frame?.(dt, time, player.shown, eye)
-    for (const g of this.stages) g.frame(dt, time, player.shown, eye)
+    for (const g of this.scenes) g.frame(dt, time, player.shown, eye)
     this.herd.frame(dt, eye)
     this.plume.frame(dt, player.shown, player.shownYaw, player.mover.speed)
     this.contact.frame(dt)
     this.looks.update(rig.camera, lens, time)
     this.updateHud()
-    this.sound.ride(subject.skiffing ? subject.speed : null)
+    this.sound.ride(subject.skiffing ? subject.speed : null, this.surface())
     this.sound.glide(player.mover.mode === 'glide')
-    this.sound.frame(dt, { x: eye.x, y: eye.y, z: eye.z, yaw: rig.yaw }, { life: this.world.life.at(player.shown.x, player.shown.z, GRASS), height: eye.y - this.world.heightAt(eye.x, eye.z), speed: player.mover.speed, night: this.air.night, storm: this.storm })
+    // The ears stay with the body, however far away the picture is taken from; left is what is left in the picture.
+    const { x, y, z } = player.shown
+    rig.camera.getWorldDirection(RAY)
+    this.sound.frame(dt, { x, y: y + 1.6, z, yaw: Math.atan2(RAY.x, -RAY.z) }, { life: this.world.life.at(x, z, GRASS), height: y - this.world.heightAt(x, z), speed: player.mover.speed, night: this.air.night, storm: this.storm })
     this.world.terrain.follow(eye.x, eye.z)
     inkGlobals.uTime.value = time
     this.pipeline.setUniform('uTime', time)
     this.pipeline.setUniform('uStorm', this.storm)
-    if (this.drawing) {
+    // The world has moved on in any case; only the picture may wait for the next beat of the screen.
+    if (this.drawing && (!this.loop.isRunning || this.governor.beat(this.loop.gap * 1000))) {
       this.pipeline.render(this.world.scene, rig.camera)
       this.anchors.update(rig.camera)
     }
     input.endFrame()
-    if (this.loop.isRunning) this.adapt(dt)
   }
 
   private updateHud(): void {
@@ -502,29 +559,19 @@ export class Game {
     if (now.device !== input.device || now.ready !== hands.ready) setHud({ device: input.device, ready: hands.ready })
   }
 
-  /** Lowers the drawing resolution on slow machines; never touches the speed of the world. */
-  private adapt(dt: number): void {
-    const ms = this.loop.frameTime * 1000
-    this.slowFor = ms > 24 ? this.slowFor + dt : 0
-    this.fastFor = ms < 12 ? this.fastFor + dt : 0
-    if (this.slowFor > 0.9 && this.quality < SCALES.length - 1) this.setQuality(this.quality + 1)
-    else if (this.fastFor > 20 && this.quality > 0) this.setQuality(this.quality - 1)
-  }
-
-  private setQuality(level: number): void {
-    this.quality = level
-    this.slowFor = 0
-    this.fastFor = 0
-    this.pipeline.setQuality({ scale: SCALES[level] as number, fxaa: level < 3 })
-    this.world.setShadows(level < 2 ? 2048 : 1024, level < 3 ? 260 : 140)
+  /** Draws finer or coarser. Never touches the speed of the world, nor what is in it. */
+  private setQuality({ level }: Pace): void {
+    const quality = QUALITIES[level] as Quality
+    this.pipeline.scale = quality.scale
+    this.world.setQuality(quality)
     this.resize(this.cssWidth, this.cssHeight)
-    this.recorder.event('quality', { level })
   }
 
   resize(cssWidth: number, cssHeight: number): void {
     this.cssWidth = cssWidth
     this.cssHeight = cssHeight
     this.pipeline.resize(cssWidth, cssHeight, globalThis.devicePixelRatio ?? 1)
+    this.still = false
     this.rig.resize(cssWidth, cssHeight)
     this.anchors.resize(cssWidth, cssHeight)
   }
@@ -538,7 +585,17 @@ export class Game {
     this.rig.snap(this.subject)
   }
 
+  /** The traveller sits somewhere, as after a cut in a film, on something so many metres high. The next step makes them get up. */
+  seat(x: number, z: number, yaw: number, high: number): void {
+    this.guide?.done()
+    if (this.player.mover.mode === 'skiff') this.player.mover.toggleSkiff()
+    this.player.place(x, z, yaw)
+    this.player.mover.position.y = this.world.heightAt(x, z)
+    this.player.seated = high
+  }
+
   start(): void {
+    this.governor.begin(firstPace(this.pipeline.renderer))
     this.loop.start()
   }
 
@@ -559,7 +616,7 @@ export class Game {
 
   dispose(): void {
     this.loop.stop()
-    for (const g of [...this.stages]) this.lower(g)
+    for (const g of [...this.scenes]) this.lower(g)
     for (const r of this.residents) r.dispose?.()
     this.residents.clear()
     this.herd.dispose()

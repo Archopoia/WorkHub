@@ -2,10 +2,11 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #111;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .play canvas {
@@ -16,6 +17,11 @@
   display: block;
   touch-action: none;
   outline: none;
+}
+
+/* While the world is open a finger never pulls the page, not even from its edge. */
+html:has(.play) {
+  overscroll-behavior: none;
 }
 
 .hud {
@@ -45,28 +51,21 @@
   transform: translate(-50%, -14px);
 }
 
-/* A key, as it looks on the keyboard, pressed down when it has to stay down. */
-.key {
-  display: grid;
-  place-items: center;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 8px;
-  border: 2.5px solid var(--ink);
-  border-radius: 8px;
-  background: var(--paper);
-  box-shadow: 0 5px 0 var(--ink);
-  font: 700 18px/1 var(--body);
+/* Something goes down for a moment, or stays down as long as it has to be held. */
+.hud .key {
   animation: tap 1.5s ease-in-out infinite;
 }
 
-.key[data-wide='true'] {
-  min-width: 92px;
+.hud .key[data-hold='true'] {
+  animation: hold 2.4s ease-in-out infinite;
 }
 
-.key[data-hold='true'] {
-  animation-name: hold;
-  animation-duration: 2.4s;
+.hud .control [data-on='true'] {
+  animation: tap-part 1.5s ease-in-out infinite;
+}
+
+.hud .control[data-hold='true'] [data-on='true'] {
+  animation: hold-part 2.4s ease-in-out infinite;
 }
 
 @keyframes tap {
@@ -96,14 +95,27 @@
   }
 }
 
-.padkey circle {
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 2;
+@keyframes tap-part {
+  0%,
+  62%,
+  100% {
+    fill: var(--gold);
+  }
+  74% {
+    fill: var(--red);
+  }
 }
 
-.padkey circle[data-on='true'] {
-  fill: var(--red);
+@keyframes hold-part {
+  0%,
+  22%,
+  100% {
+    fill: var(--gold);
+  }
+  32%,
+  86% {
+    fill: var(--red);
+  }
 }
 
 /* What somebody says, only for people who asked to read along. */
@@ -136,6 +148,14 @@
   touch-action: none;
 }
 
+/* A thumb that lands beside a button has still found it. */
+.round::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
 .round:active {
   background: var(--gold);
   transform: scale(0.94);
@@ -144,10 +164,21 @@
 .corner {
   top: max(14px, env(safe-area-inset-top));
   right: max(14px, env(safe-area-inset-right));
-  width: 42px;
-  height: 42px;
+  width: 48px;
+  height: 48px;
   opacity: 0;
   transition: opacity 0.25s;
+}
+
+/* A mouse that comes near the corner finds it. */
+.corner::before {
+  inset: -14px -14px -30px -30px;
+  border-radius: 0 0 0 60%;
+}
+
+.corner[data-always='true']::before {
+  inset: -7px;
+  border-radius: 50%;
 }
 
 .corner[data-always='true'],
@@ -198,6 +229,11 @@
   bottom: 34px;
 }
 
+.pad [data-verb='whistle'] {
+  right: 158px;
+  bottom: 106px;
+}
+
 .pad [data-wanted='true'] {
   animation: wanted 1.4s ease-in-out infinite;
 }
@@ -219,9 +255,10 @@
   background: #14101c;
 }
 
+/* Small screens have small buttons, but none under 48 pixels. */
 @media (max-width: 420px), (max-height: 380px) {
   .pad {
-    scale: 0.82;
+    scale: 0.86;
     transform-origin: bottom right;
   }
 }

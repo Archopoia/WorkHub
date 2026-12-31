@@ -4,6 +4,8 @@ import { sampleBaked } from '@/world/heightfield'
 import { GLSL_HASH, GLSL_PACK, GLSL_STROKES } from './glsl'
 import { inkGlobals, sunDirection } from './InkMaterial'
 import { NOON, paint, type Palette } from './palette'
+import { RangedMesh } from './RangedMesh'
+import { CASTER_LAYER, GLSL_SUNLIT } from './SunShadow'
 
 /**
  * Ground of the desert. Geometry is a set of nested square rings that follow the camera;
@@ -11,17 +13,11 @@ import { NOON, paint, type Palette } from './palette'
  */
 
 const VERTEX = /* glsl */ `
-#include <common>
-#include <shadowmap_pars_vertex>
 varying vec3 vWorldPos;
 void main(){
-  vec3 objectNormal = vec3(0., 1., 0.);
-  vec3 transformedNormal = normalMatrix * objectNormal;
   vec4 worldPosition = modelMatrix * vec4(position, 1.);
-  vec4 mvPosition = viewMatrix * worldPosition;
-  gl_Position = projectionMatrix * mvPosition;
   vWorldPos = worldPosition.xyz;
-  #include <shadowmap_vertex>
+  gl_Position = projectionMatrix * viewMatrix * worldPosition;
 }
 `
 
@@ -32,8 +28,7 @@ layout(location = 2) out vec4 gLight;
 #include <common>
 #include <packing>
 #include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
-#include <shadowmask_pars_fragment>
+${GLSL_SUNLIT}
 varying vec3 vWorldPos;
 uniform sampler2D tLandNormal;   /* rg: slope x,z  b: track  a: free */
 uniform sampler2D tLife;         /* r: grass  g: damp ground  b: flowers  a: worn stone */
@@ -147,10 +142,9 @@ void main(){
   float roadInk = 1. - smoothstep(.7, 1.7, abs(tr - .62) / max(fwidth(tr), 1e-4));
   ink = max(ink, roadInk * .55 * mid * step(.1, land.b) * smoothstep(.35, .5, vnoise(p / 4.)));
 
-  float sh = smoothstep(.35, .65, getShadowMask());
   float ndl = dot(n, uSunDir);
   float form = smoothstep(.02, .50, ndl);
-  float lit = form * sh;
+  float lit = form > 0. ? form * smoothstep(.35, .65, sunlit(vWorldPos, n)) : 0.;
   gColor = vec4(col, clamp(ink, 0., 1.));
   gNormal = vec4(octEncode(n), 0., 0.);
   gLight = vec4(lit, .85, .85, 0.);
@@ -185,14 +179,157 @@ export function landNormalTexture(land: BakedLand, track: Float32Array | null): 
   return texture
 }
 
+/** Cells along one side of a block of ground; blocks out of view are not drawn. */
+const BLOCK = 12
+
 interface Ring {
   cell: number
   /** Index range of this ring's vertices in the shared buffer. */
   start: number
   offsets: Int16Array
-  lastX: number
-  lastZ: number
+  x: number
+  z: number
   skirt: Uint8Array
+  /** Lowest and highest ground in it. */
+  low: number
+  high: number
+}
+
+/** A stretch of the index list, and the cells it covers, counted from the middle of its ring. */
+interface Block {
+  ring: Ring
+  start: number
+  count: number
+  i: number
+  j: number
+}
+
+const BOX = new THREE.Box3()
+const VIEW = new THREE.Frustum()
+const SEEN = new THREE.Matrix4()
+
+/** Most rings recentred in one go while the viewer moves on. More of them fall due together now and then, but none is in a hurry. */
+const AT_ONCE = 2
+/** A ring overlaps the one inside it by so many of its cells: two for their different steps, one for a ring that is still waiting. */
+const OVERLAP = 2
+
+/** Nested square rings of cells around the viewer, each twice as coarse as the one inside it. */
+class Rings {
+  readonly geometry = new THREE.BufferGeometry()
+  readonly blocks: Block[] = []
+  private readonly rings: Ring[] = []
+  private readonly positions: Float32Array
+
+  /** `density`: cells per side of each ring, a multiple of 8. `sink`: metres below the true ground. */
+  constructor(
+    density: number,
+    count: number,
+    cell: number,
+    private readonly sink = 0,
+  ) {
+    const index: number[] = []
+    const half = density / 2
+    const hole = density / 4 - OVERLAP
+    const across = Math.ceil(density / BLOCK)
+    let total = 0
+    for (let r = 0; r < count; r++) {
+      const coords: number[] = []
+      const skirts: number[] = []
+      const ids = new Int32Array((density + 1) ** 2 * 2).fill(-1)
+      const parts: number[][] = Array.from({ length: across * across }, () => [])
+      const vertex = (i: number, j: number, skirt: number): number => {
+        const key = ((j + half) * (density + 1) + i + half) * 2 + skirt
+        const known = ids[key] as number
+        if (known >= 0) return known
+        const id = total + skirts.length
+        coords.push(i, j)
+        skirts.push(skirt)
+        ids[key] = id
+        return id
+      }
+      const partOf = (i: number, j: number): number[] => parts[Math.floor((j + half) / BLOCK) * across + Math.floor((i + half) / BLOCK)] as number[]
+      for (let j = -half; j < half; j++) {
+        for (let i = -half; i < half; i++) {
+          if (r > 0 && i >= -hole && i < hole && j >= -hole && j < hole) continue
+          const a = vertex(i, j, 0)
+          const b = vertex(i + 1, j, 0)
+          const c = vertex(i, j + 1, 0)
+          const d = vertex(i + 1, j + 1, 0)
+          if ((i + j) & 1) partOf(i, j).push(a, c, b, b, c, d)
+          else partOf(i, j).push(a, c, d, a, d, b)
+        }
+      }
+      for (let k = -half; k < half; k++) {
+        const edge = (i0: number, j0: number, i1: number, j1: number): void => {
+          const a = vertex(i0, j0, 0)
+          const b = vertex(i1, j1, 0)
+          const a2 = vertex(i0, j0, 1)
+          const b2 = vertex(i1, j1, 1)
+          partOf(Math.min(i0, half - 1), Math.min(j0, half - 1)).push(a, b, a2, b, b2, a2, a, a2, b, b, a2, b2)
+        }
+        edge(k, -half, k + 1, -half)
+        edge(k, half, k + 1, half)
+        edge(-half, k, -half, k + 1)
+        edge(half, k, half, k + 1)
+      }
+      const ring: Ring = { cell: cell * 2 ** r, start: total, offsets: Int16Array.from(coords), x: Number.NaN, z: Number.NaN, skirt: Uint8Array.from(skirts), low: 0, high: 0 }
+      this.rings.push(ring)
+      parts.forEach((list, k) => {
+        if (list.length === 0) return
+        this.blocks.push({ ring, start: index.length, count: list.length, i: (k % across) * BLOCK - half, j: Math.floor(k / across) * BLOCK - half })
+        for (const id of list) index.push(id)
+      })
+      total += skirts.length
+    }
+    this.positions = new Float32Array(total * 3)
+    const attribute = new THREE.BufferAttribute(this.positions, 3)
+    attribute.setUsage(THREE.DynamicDrawUsage)
+    this.geometry.setAttribute('position', attribute)
+    this.geometry.setIndex(index)
+    this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), cell * 2 ** count * density)
+  }
+
+  /** Recentres the rings on the viewer, inner ones first. Those that have been left far behind all move at once. */
+  follow(x: number, z: number, heightAt: (x: number, z: number) => number): void {
+    let moved = 0
+    this.rings.forEach((ring, r) => {
+      const snap = ring.cell * 2
+      const cx = Math.round(x / snap) * snap
+      const cz = Math.round(z / snap) * snap
+      if (cx === ring.x && cz === ring.z) return
+      const near = Math.abs(cx - ring.x) <= snap && Math.abs(cz - ring.z) <= snap
+      if (near && moved >= AT_ONCE) return
+      moved++
+      this.centre(ring, r, cx, cz, heightAt)
+    })
+  }
+
+  private centre(ring: Ring, r: number, cx: number, cz: number, heightAt: (x: number, z: number) => number): void {
+    const { positions } = this
+    const { offsets, start, cell, skirt } = ring
+    const drop = r === 0 ? 0.35 : cell * 0.35
+    const sink = this.sink + (r === 0 ? 0 : cell * 0.012)
+    let low = Number.POSITIVE_INFINITY
+    let high = Number.NEGATIVE_INFINITY
+    for (let k = 0; k < skirt.length; k++) {
+      const wx = cx + (offsets[k * 2] as number) * cell
+      const wz = cz + (offsets[k * 2 + 1] as number) * cell
+      const y = heightAt(wx, wz) - (skirt[k] === 1 ? drop : 0) - sink
+      const o = (start + k) * 3
+      positions[o] = wx
+      positions[o + 1] = y
+      positions[o + 2] = wz
+      if (y < low) low = y
+      if (y > high) high = y
+    }
+    ring.x = cx
+    ring.z = cz
+    ring.low = low
+    ring.high = high
+    const attribute = this.geometry.getAttribute('position') as THREE.BufferAttribute
+    attribute.addUpdateRange(start * 3, skirt.length * 3)
+    attribute.needsUpdate = true
+  }
 }
 
 export interface TerrainOptions {
@@ -202,77 +339,30 @@ export interface TerrainOptions {
   life: THREE.Texture
   /** Metres covered by the life texture, centred on the hub. */
   lifeExtent: number
-  /** Cells per side of each ring; multiple of 4. */
-  density?: number
-  rings?: number
   regionTints: readonly string[]
 }
 
+/** The ground one sees reaches at least this far to every side, metres: as far as the eye. */
+const HORIZON = 5200
+/** Cells per side, number of rings and size of the smallest cell in cells of the land, of the ground that throws its shadow. */
+const CASTING_GROUND = { density: 32, rings: 4, cell: 2 }
+
 export class Terrain {
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-  private readonly rings: Ring[] = []
-  private readonly positions: Float32Array
+  readonly mesh: RangedMesh<THREE.ShaderMaterial>
+  private ground: Rings
+  /** The ground at every fineness that has been asked for, so that going back to one costs nothing. */
+  private readonly grounds = new Map<number, Rings>()
+  private readonly shade: Rings
+  private readonly middle = { x: 0, z: 0 }
   private readonly land: BakedLand
   private readonly far: BakedLand
 
   constructor(options: TerrainOptions) {
-    const { land, far, normals, life, lifeExtent, density = 96, rings = 7, regionTints } = options
+    const { land, far, normals, life, lifeExtent, regionTints } = options
     this.land = land
     this.far = far
-    const index: number[] = []
-    const offsets: Int16Array[] = []
-    let total = 0
-    for (let r = 0; r < rings; r++) {
-      const n = density
-      const half = n / 2
-      const quarter = n / 4
-      const coords: number[] = []
-      const skirts: number[] = []
-      const ids = new Map<number, number>()
-      const vertex = (i: number, j: number, skirt: number): number => {
-        const key = (j + n * 2) * 8192 + (i + n * 2) * 2 + skirt
-        const known = ids.get(key)
-        if (known !== undefined) return known
-        const id = total + coords.length / 2
-        coords.push(i, j)
-        skirts.push(skirt)
-        ids.set(key, id)
-        return id
-      }
-      for (let j = -half; j < half; j++) {
-        for (let i = -half; i < half; i++) {
-          if (r > 0 && i >= -quarter + 1 && i < quarter - 1 && j >= -quarter + 1 && j < quarter - 1) continue
-          const a = vertex(i, j, 0)
-          const b = vertex(i + 1, j, 0)
-          const c = vertex(i, j + 1, 0)
-          const d = vertex(i + 1, j + 1, 0)
-          if ((i + j) & 1) index.push(a, c, b, b, c, d)
-          else index.push(a, c, d, a, d, b)
-        }
-      }
-      for (let k = -half; k < half; k++) {
-        const edge = (i0: number, j0: number, i1: number, j1: number): void => {
-          const a = vertex(i0, j0, 0)
-          const b = vertex(i1, j1, 0)
-          const a2 = vertex(i0, j0, 1)
-          const b2 = vertex(i1, j1, 1)
-          index.push(a, b, a2, b, b2, a2, a, a2, b, b, a2, b2)
-        }
-        edge(k, -half, k + 1, -half)
-        edge(k, half, k + 1, half)
-        edge(-half, k, -half, k + 1)
-        edge(half, k, half, k + 1)
-      }
-      offsets.push(Int16Array.from(coords))
-      this.rings.push({ cell: land.cell * 2 ** r, start: total, offsets: offsets[r] as Int16Array, lastX: Number.NaN, lastZ: Number.NaN, skirt: Uint8Array.from(skirts) })
-      total += coords.length / 2
-    }
-    this.positions = new Float32Array(total * 3)
-    const geometry = new THREE.BufferGeometry()
-    const attribute = new THREE.BufferAttribute(this.positions, 3)
-    attribute.setUsage(THREE.DynamicDrawUsage)
-    geometry.setAttribute('position', attribute)
-    geometry.setIndex(index)
+    this.ground = this.groundOf(96)
+    this.shade = new Rings(CASTING_GROUND.density, CASTING_GROUND.rings, land.cell * CASTING_GROUND.cell, 0.06)
 
     const extent = (land.size - 1) * land.cell
     const material = new THREE.ShaderMaterial({
@@ -297,12 +387,52 @@ export class Terrain {
         uRegion: { value: regionTints.map((t) => paint(t)) },
       },
     })
-    this.mesh = new THREE.Mesh(geometry, material)
-    this.mesh.frustumCulled = false
+    this.mesh = new RangedMesh(this.ground.geometry, material)
     this.mesh.receiveShadow = true
-    this.mesh.castShadow = true
     this.mesh.name = 'terrain'
+    // The ground is the dearest surface of all and mostly hidden by what stands on it.
+    this.mesh.renderOrder = 10
+    this.mesh.onBeforeRender = (_renderer, _scene, camera) => this.pick(camera)
+    // The shadow of the dunes may be far coarser: only slopes that lie in shade anyway throw one.
+    const caster = new THREE.Mesh(this.shade.geometry)
+    caster.name = 'terrain-shade'
+    caster.frustumCulled = false
+    caster.castShadow = true
+    caster.layers.set(CASTER_LAYER)
+    this.mesh.add(caster)
     this.setPalette(NOON)
+  }
+
+  /** Draws the ground with so many cells along each side of a ring, a multiple of 8. How high it is anywhere does not change. */
+  refine(density: number): void {
+    const ground = this.groundOf(density)
+    if (ground === this.ground) return
+    this.ground.geometry.dispose()
+    this.ground = ground
+    this.mesh.geometry = ground.geometry
+    this.follow(this.middle.x, this.middle.z)
+  }
+
+  private groundOf(density: number): Rings {
+    const known = this.grounds.get(density)
+    if (known) return known
+    const { cell } = this.land
+    const made = new Rings(density, Math.ceil(Math.log2(HORIZON / ((density / 2) * cell))) + 1, cell)
+    this.grounds.set(density, made)
+    return made
+  }
+
+  /** Chooses the blocks of ground a camera can see. */
+  private pick(camera: THREE.Camera): void {
+    const { mesh } = this
+    VIEW.setFromProjectionMatrix(SEEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    mesh.begin()
+    for (const { ring, start, count, i, j } of this.ground.blocks) {
+      const { x, z, cell, low, high } = ring
+      BOX.min.set(x + i * cell, low, z + j * cell)
+      BOX.max.set(x + (i + BLOCK) * cell, high, z + (j + BLOCK) * cell)
+      if (VIEW.intersectsBox(BOX)) mesh.stretch(start, count)
+    }
   }
 
   setPalette(p: Palette): void {
@@ -324,35 +454,18 @@ export class Terrain {
     return sampleBaked(this.land, x, z) * (1 - t) + sampleBaked(this.far, x, z) * t
   }
 
-  /** Recentres the rings on the viewer. Cheap when nothing moved far enough. */
+  /** Recentres the ground on the viewer. */
   follow(x: number, z: number): void {
-    const attribute = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute
-    let dirty = false
-    this.rings.forEach((ring, r) => {
-      const snap = ring.cell * 2
-      const cx = Math.round(x / snap) * snap
-      const cz = Math.round(z / snap) * snap
-      if (cx === ring.lastX && cz === ring.lastZ) return
-      ring.lastX = cx
-      ring.lastZ = cz
-      const { offsets, start, cell, skirt } = ring
-      const drop = r === 0 ? 0.35 : cell * 0.35
-      for (let k = 0; k < skirt.length; k++) {
-        const wx = cx + (offsets[k * 2] as number) * cell
-        const wz = cz + (offsets[k * 2 + 1] as number) * cell
-        const o = (start + k) * 3
-        this.positions[o] = wx
-        this.positions[o + 1] = this.heightAt(wx, wz) - (skirt[k] === 1 ? drop : 0) - (r === 0 ? 0 : cell * 0.012)
-        this.positions[o + 2] = wz
-      }
-      attribute.addUpdateRange(start * 3, skirt.length * 3)
-      dirty = true
-    })
-    if (dirty) attribute.needsUpdate = true
+    this.middle.x = x
+    this.middle.z = z
+    const heightAt = (px: number, pz: number): number => this.heightAt(px, pz)
+    this.ground.follow(x, z, heightAt)
+    this.shade.follow(x, z, heightAt)
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
+    for (const { geometry } of this.grounds.values()) geometry.dispose()
+    this.shade.geometry.dispose()
     this.mesh.material.dispose()
   }
 }

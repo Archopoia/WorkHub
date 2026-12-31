@@ -3,7 +3,6 @@ import { TRAVELLER } from '@/engine/figure/look'
 import { basin, sluice } from '@/engine/kit/works'
 import { jar } from '@/engine/kit/furnishing'
 import { PAINT } from '@/engine/kit/paint'
-import type { Prop } from '@/engine/kit/prop'
 import { ink } from '@/engine/render/InkMaterial'
 import type { Item } from '@/game/hands/Item'
 import type { Stage, StageContext } from '@/game/stage'
@@ -108,7 +107,7 @@ function build(ctx: StageContext<Form, State, Step>): Stage {
     return ctx.item({ id: `jar${i}`, kind: 'jar', object: p.object, carry: 'front', radius: 0.26, height: 0.62, stuff: 'clay', x: 7 + i * 0.9, z: -3 })
   })
   for (const i of [0, 1]) {
-    ctx.put({ object: mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.4, 16).translate(0, 0.2, 0), PAINT.bone), solids: [{ x: 0, z: 0, radius: 0.5, top: 0.4, walkable: true }] } satisfies Prop, 9 + i * 1.6, -9)
+    ctx.set({ object: mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.4, 16).translate(0, 0.2, 0), PAINT.bone), solids: [{ x: 0, z: 0, radius: 0.5, top: 0.4, walkable: true }] }, 9 + i * 1.6, -9)
     ctx.socket({ id: `stone${i}`, x: 9 + i * 1.6, z: -9, y: 0.4, accepts: (it) => it.kind === 'jar', placed: (_, by) => by === ctx.player && did('jar') })
   }
 
@@ -116,7 +115,7 @@ function build(ctx: StageContext<Form, State, Step>): Stage {
   const ring = new THREE.Group()
   ring.add(mesh(new THREE.TorusGeometry(0.44, 0.13, 10, 26).rotateY(Math.PI / 2), PAINT.bone, 0.8))
   ctx.item({ id: 'ring', kind: 'ring', object: ring, carry: 'roll', radius: 0.57, height: 1.14, stuff: 'stone', weight: 0.9, x: 5, z: 4 })
-  ctx.put({ object: mesh(new THREE.CylinderGeometry(0.9, 1, 0.12, 20).translate(0, 0.06, 0), PAINT.azure), solids: [] }, 11, 3)
+  ctx.set({ object: mesh(new THREE.CylinderGeometry(0.9, 1, 0.12, 20).translate(0, 0.06, 0), PAINT.azure), solids: [] }, 11, 3)
   ctx.socket({ id: 'spring', x: 11, z: 3, accepts: (it) => it.kind === 'ring', placed: (_, by) => by === ctx.player && did('ring') })
 
   // Ropes between a coil and two posts.
@@ -132,14 +131,14 @@ function build(ctx: StageContext<Form, State, Step>): Stage {
   const ada = ctx.cast({ id: 'ada', name: { en: 'Ada', fr: 'Ada' }, look: { ...TRAVELLER, garmentColor: PAINT.leaf, headwear: 'turban', cape: null }, x: 1, z: 2, face: [1, 9] })
   ctx.companion(ada)
   ctx.watch({ id: 'lookout', x: -2, z: -14, spots: [{ x: -2, z: -14, face: [-2, -30] }], changed: (p) => p.length > 0 && did('lead') })
-  ctx.put({ object: mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.2, 9).translate(0, 0.1, 0), PAINT.terracotta), solids: [] }, -2, -14)
+  ctx.set({ object: mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.2, 9).translate(0, 0.1, 0), PAINT.terracotta), solids: [] }, -2, -14)
   const bo = ctx.cast({ id: 'bo', name: { en: 'Bo', fr: 'Bo' }, look: { ...TRAVELLER, garment: 'robe', garmentColor: PAINT.rose, headwear: 'brim', cape: null }, x: 6, z: -12, face: [6, 0] })
   ctx.receiver(bo, (it) => it.kind === 'jar', () => {
     bo.gesture('bow')
     did('give')
   })
   ctx.perch(-4, -4, 1.7)
-  ctx.put({ object: mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.7, 8).translate(0, 0.85, 0), PAINT.bone), solids: [{ x: 0, z: 0, radius: 0.14, top: 1.7 }] }, -4, -4)
+  ctx.set({ object: mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.7, 8).translate(0, 0.85, 0), PAINT.bone), solids: [{ x: 0, z: 0, radius: 0.14, top: 1.7 }] }, -4, -4)
   ctx.herd.scent = ctx.at(0, -80, 1)
 
   return {
@@ -167,6 +166,7 @@ export const yard: Station<Form, State, Step> = {
   memory: 'hand',
   families: [{ en: 'Only one', fr: 'Une seule' }],
   rule: [{ en: 'Try everything.', fr: 'Essayez tout.' }],
+  echo: { line: { en: 'Nothing.', fr: 'Rien.' }, values: [], plain: { en: 'Nothing.', fr: 'Rien.' }, seen: { en: 'A yard.', fr: 'Une cour.' }, of: () => null },
   minutes: [3, 3, 3],
   observables: [],
   yields: () => [],

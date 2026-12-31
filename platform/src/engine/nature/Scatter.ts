@@ -84,10 +84,12 @@ interface ScatterOptions {
 }
 
 const EMPTY = -0x7fffffff
-/** Cells refilled per frame while somebody travels. */
-const FILLS = 3
-/** Frames until every cell has been asked again how alive it is. */
-const ROUND = 20
+/** Milliseconds one picture may spend on settling new ground while somebody travels; the rest waits for the next one. */
+export const BITE = 1
+/** Ground this near to the viewer never waits, metres: what blocks the way has to be there in time on every machine. */
+const NIGH = 36
+/** Seconds until every cell has been asked again how alive it is. */
+const ROUND = 1 / 3
 /** Metres the viewer moves before distances are measured again; a longer stride shows as a jerk in whatever ducks close by. */
 const STRIDE = 0.05
 /** Metres from the viewer within which trunks block the way; further than low plants reach, so that these settle around them. */
@@ -251,7 +253,11 @@ export class Scatter {
   private middleX = EMPTY
   private middleZ = EMPTY
   private cursor = 0
+  /** Cells that are due to be asked. */
+  private due = 0
   private density = 1
+  /** Something in here blocks the way. */
+  private firm = false
   /** How far plants duck, as a share of what they were given. */
   private clearance = 1
   private blocked = false
@@ -318,7 +324,7 @@ export class Scatter {
     this.solids = Array.from({ length: total }, () => undefined)
   }
 
-  /** Share of the sites that may be used, 0..1. */
+  /** Share of the sites that may be used, 0..1. Whatever blocks the way stands all the same. */
   setDensity(share: number): void {
     this.density = share
     for (let c = 0; c < this.cellX.length; c++) this.ask(c)
@@ -326,19 +332,19 @@ export class Scatter {
 
   /** Looks again at the ground after something was built or removed there. */
   refresh(x: number, z: number, radius: number): void {
-    const { cell } = this.options
     for (let c = 0; c < this.cellX.length; c++) {
       const cx = this.cellX[c] as number
-      if (cx === EMPTY) continue
-      const dx = Math.max(0, Math.abs((cx + 0.5) * cell - x) - cell / 2)
-      const dz = Math.max(0, Math.abs(((this.cellZ[c] as number) + 0.5) * cell - z) - cell / 2)
-      if (dx * dx + dz * dz <= radius * radius) this.fill(c, cx, this.cellZ[c] as number)
+      const cz = this.cellZ[c] as number
+      if (cx !== EMPTY && this.gap(cx, cz, x, z) <= radius) this.fill(c, cx, cz)
     }
     for (const p of this.piles) p.flush()
   }
 
-  /** `boom` is the distance over ground from the viewer to whoever must stay in sight; 0 looks through their own eyes. */
-  update(x: number, z: number, dt: number, boom = BOOM): void {
+  /**
+   * `boom` is the distance over ground from the viewer to whoever must stay in sight; 0 looks through their own eyes.
+   * `until` is the moment, on the clock of the page, after which new ground has to wait.
+   */
+  update(x: number, z: number, dt: number, boom = BOOM, until = performance.now() + BITE): void {
     const { cell } = this.options
     const jump = Math.hypot(x - this.viewX, z - this.viewZ)
     const clearance = Math.max(EYES, boom / BOOM)
@@ -349,17 +355,19 @@ export class Scatter {
     const mx = Math.floor(x / cell)
     const mz = Math.floor(z / cell)
     if (mx !== this.middleX || mz !== this.middleZ) this.recentre(mx, mz)
-    let budget = jump < cell ? FILLS : Number.POSITIVE_INFINITY
-    while (this.taken < this.queued && budget-- > 0) {
+    // After a jump the whole picture is new, so all of it is settled at once.
+    const jumped = !(jump < cell)
+    while (this.taken < this.queued) {
       const cx = this.queue[this.taken * 2] as number
       const cz = this.queue[this.taken * 2 + 1] as number
+      if (!jumped && performance.now() > until && !(this.firm && this.gap(cx, cz, x, z) < NIGH)) break
       this.taken++
       this.fill(this.home(cx, cz), cx, cz)
     }
-    const share = Math.ceil(this.cellX.length / ROUND)
-    for (let k = 0; k < share; k++) {
+    const cells = this.cellX.length
+    for (this.due = Math.min(cells, this.due + (cells * dt) / ROUND); this.due >= 1; this.due--) {
       this.ask(this.cursor)
-      this.cursor = (this.cursor + 1) % this.cellX.length
+      this.cursor = (this.cursor + 1) % cells
     }
     if (this.movingCount > 0) this.grow(dt)
     if (zoomed || !(Math.hypot(x - this.seenX, z - this.seenZ) < STRIDE)) {
@@ -376,6 +384,14 @@ export class Scatter {
       p.mesh.geometry.dispose()
       p.mesh.dispose()
     }
+  }
+
+  /** Metres between a point and the nearest ground of a cell. */
+  private gap(cx: number, cz: number, x: number, z: number): number {
+    const { cell } = this.options
+    const dx = Math.max(0, Math.abs((cx + 0.5) * cell - x) - cell / 2)
+    const dz = Math.max(0, Math.abs((cz + 0.5) * cell - z) - cell / 2)
+    return Math.hypot(dx, dz)
   }
 
   private home(cx: number, cz: number): number {
@@ -523,6 +539,7 @@ export class Scatter {
       this.pace[s] = 1 / stand.pace
       this.split[s] = stand.split
       this.trunk[s] = stand.trunk
+      if (stand.trunk > 0) this.firm = true
       this.top[s] = stand.top
       this.duck[s] = stand.duck
       this.near[s] = stand.near
@@ -544,8 +561,8 @@ export class Scatter {
   }
 
   private lives(s: number): boolean {
-    if ((this.rank[s] as number) >= this.density) return false
-    const { life } = this.world
+    const { life, plenty } = this.world
+    if ((this.trunk[s] as number) === 0 && (this.rank[s] as number) >= this.density * plenty) return false
     const x = this.px[s] as number
     const z = this.pz[s] as number
     const grass = life.at(x, z, GRASS)
