@@ -1,8 +1,8 @@
 import type { Text } from '@/i18n/text'
 import type { FacetId } from '@/science/taxonomy'
 
-/** How much is known about a skill of the person who plays. Only 'range' and 'point' have a band to draw. */
-export type SkillState = 'not-visited' | 'too-early' | 'range' | 'point'
+/** How much is known about a skill of the person who plays. Only 'range' and 'point' have a band to draw; 'facts' never gets one. */
+export type SkillState = 'not-visited' | 'facts' | 'too-early' | 'range' | 'point'
 
 /** One skill as the compass and the tree show it. A skill that is left out counts as not visited. */
 export interface SkillSeen {
@@ -39,6 +39,7 @@ function part(value: number): 'less' | 'same' | 'more' {
 /** What is known about a skill, in one sentence. */
 export function knownAbout(skill: SkillSeen | undefined): Text {
   if (!skill || skill.state === 'not-visited') return { en: 'Not visited', fr: 'Pas visité' }
+  if (skill.state === 'facts') return { en: 'Told in counts, without a band', fr: 'Dit en chiffres, sans bande' }
   if (skill.state === 'too-early' || !skill.band) return { en: 'Too early to say', fr: 'Trop tôt pour le dire' }
   return bandInWords(skill.band)
 }

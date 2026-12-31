@@ -21,8 +21,11 @@ import { dated, together } from './words'
  * compares nobody with anybody, adds nothing up, and keeps its own record of how well it expects.
  */
 
-/** 'too-early' has facts and no band, 'range' a band, 'point' a band with a line in the middle. */
-export type SheetState = 'not-visited' | 'too-early' | 'range' | 'point'
+/**
+ * 'facts' tells what was counted and never more, because the skill gets no band. 'too-early' has no band yet,
+ * 'range' has one, 'point' has one with a line in the middle.
+ */
+export type SheetState = 'not-visited' | 'facts' | 'too-early' | 'range' | 'point'
 
 /** What is known about a skill, or about a direction of the compass. */
 export interface SheetEntry {
@@ -87,6 +90,11 @@ export const GATES = Object.freeze({
   /** How much of the difference between people in the estimate has to be real. */
   band: 0.5,
   line: 0.7,
+  /**
+   * What is taken for real of a certainty while nobody has checked on people how strongly the places speak
+   * of a skill. In a world harsher than we assume, this much of it still holds (docs/science/synthesis.md, e.5).
+   */
+  caution: 0.8,
   /** People behind the numbers of a place: until its usual result is known, and until it is known how strongly it speaks of a skill. */
   usual: 100,
   strength: 300,
@@ -153,8 +161,9 @@ export interface Look {
 /** What may be shown of a skill at which a person was looked at like this. `certainty` is that of `facetStanding`. */
 export function stateOf(looks: readonly Look[], certainty: number): SheetState {
   if (looks.length === 0) return 'not-visited'
-  if (!varied(looks.filter((l) => l.people >= GATES.usual)) || certainty < GATES.band) return 'too-early'
-  return certainty >= GATES.line && looks.every((l) => l.people >= GATES.strength) && new Set(looks.map((l) => l.day)).size >= GATES.days ? 'point' : 'range'
+  const checked = looks.every((l) => l.people >= GATES.strength)
+  if (!varied(looks.filter((l) => l.people >= GATES.usual)) || (checked ? 1 : GATES.caution) * certainty < GATES.band) return 'too-early'
+  return checked && certainty >= GATES.line && new Set(looks.map((l) => l.day)).size >= GATES.days ? 'point' : 'range'
 }
 
 function varied(looks: readonly Look[]): boolean {
@@ -192,7 +201,7 @@ export function playerSheet(journey: Journey, places: readonly PlaceCard[] = cat
       return { ...entry(reached, looks.map((l) => l.station), says), band }
     }
     if (been.length === 0) return entry('not-visited', been, [more.length > 0 ? T.unseen : T.nowhere])
-    return entry('too-early', been, looks.length === 0 && unread ? [unread] : [T.early, ...whyEarly(looks)])
+    return looks.length === 0 && unread ? entry('facts', been, [unread]) : entry('too-early', been, [T.early, ...whyEarly(looks)])
   }
 
   const facets = FACETS.map(({ id, report, name }): SkillEntry => {

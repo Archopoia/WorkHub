@@ -20,7 +20,7 @@ import type { SkillSeen } from '@/ui/kit/compass/known'
 import { Compass } from '@/ui/kit/compass/Compass'
 import { SkillTree, type SkillWithPlaces } from '@/ui/kit/compass/SkillTree'
 import { cisternVisit } from './fixtures/dairy'
-import { PLACES } from './fixtures/places'
+import { PLACES } from './fixtures/plainLand'
 
 const base = newJourney('2027-01-01T08:00:00.000Z')
 const PLANNED = PLACES.flatMap((p) => p.yields(2).map((y) => y.observable))
@@ -81,16 +81,18 @@ function played(person: Person, plan: ReadonlyArray<readonly [StationId, number,
 }
 
 describe('what may be told of a skill', () => {
-  /** The rule as it stands in the research on measurement, section 7.1. */
-  const written = (tasks: number, places: number, days: number, certainty: number): SheetState =>
-    places === 0 ? 'not-visited' : tasks < 3 || places < 2 || certainty < 0.5 ? 'too-early' : certainty >= 0.7 && days >= 2 ? 'point' : 'range'
+  /** The rule as it stands in docs/science/synthesis.md, e.5. Until 300 people have shown how strongly a place speaks, only .8 of what the model claims is taken for real, and there is no line. */
+  const written = (tasks: number, places: number, days: number, certainty: number, checked: boolean): SheetState =>
+    places === 0 ? 'not-visited' : tasks < 3 || places < 2 || certainty < (checked ? 0.5 : 0.625) ? 'too-early' : checked && certainty >= 0.7 && days >= 2 ? 'point' : 'range'
 
   it('follows the written rule for every set of visits there can be', () => {
-    const all: Look[] = (['oasis', 'cistern'] as const).flatMap((station) => [0, 1].flatMap((family) => [10, 11].map((day) => ({ station, family, day, people: 5000 }))))
-    for (let set = 0; set < 2 ** all.length; set++) {
-      const looks = all.filter((_, i) => set & (1 << i))
-      const kinds = new Set(looks.map((l) => `${l.station} ${l.family}`)).size
-      for (const certainty of [0, 0.49, 0.5, 0.69, 0.7, 1]) expect(stateOf(looks, certainty)).toBe(written(kinds, new Set(looks.map((l) => l.station)).size, new Set(looks.map((l) => l.day)).size, certainty))
+    for (const people of [5000, 299]) {
+      const all: Look[] = (['oasis', 'cistern'] as const).flatMap((station) => [0, 1].flatMap((family) => [10, 11].map((day) => ({ station, family, day, people }))))
+      for (let set = 0; set < 2 ** all.length; set++) {
+        const looks = all.filter((_, i) => set & (1 << i))
+        const kinds = new Set(looks.map((l) => `${l.station} ${l.family}`)).size
+        for (const certainty of [0, 0.49, 0.5, 0.62, 0.63, 0.69, 0.7, 1]) expect(stateOf(looks, certainty)).toBe(written(kinds, new Set(looks.map((l) => l.station)).size, new Set(looks.map((l) => l.day)).size, certainty, people === 5000))
+      }
     }
   })
 
@@ -169,7 +171,7 @@ describe('a sheet', () => {
   })
 
   it('draws a band after three different visits in two places, and never earlier', () => {
-    peopleBehind(100)
+    peopleBehind(300)
     const visits = [visitTo('watch', 0, share(0.7)), visitTo('aqueduct', 0, share(0.7)), visitTo('aqueduct', 30, share(0.7)), visitTo('aqueduct', 60, share(0.7), { family: 1 })]
     // The third visit brings tasks that were there already; only the fourth is different again.
     expect([1, 2, 3, 4].map((n) => skill(sheetOf(visits.slice(0, n)), 'precision').state)).toEqual(['too-early', 'too-early', 'too-early', 'range'])
@@ -177,10 +179,13 @@ describe('a sheet', () => {
     expect(entry.places).toBe(2)
     expect(entry.says.en).toBe('The band shows where this lies, as far as 4 visits can tell. Of ten such bands, eight hold the right value.')
     expect(skill(sheetOf(visits.slice(0, 2)), 'precision').says.en).toBe('Too early to say more than what was counted. That takes 3 visits with different tasks, in at least 2 places.')
+    // With 100 people behind the numbers it is known what is usual, but not how strongly the places speak. Then the same visits are not enough.
+    peopleBehind(100)
+    expect(skill(sheetOf(visits), 'precision')).toMatchObject({ state: 'too-early', band: null, says: { en: 'Too early to say more than what was counted. What was counted so far could still mean many things.' } })
   })
 
   it('shows the band of the measurement model and nothing of its own', () => {
-    peopleBehind(100)
+    peopleBehind(300)
     const visits = [visitTo('watch', 0, share(0.9)), visitTo('aqueduct', 3, share(0.8)), visitTo('aqueduct', 40, share(0.95), { family: 1, familiar: 0.3 }), visitTo('storm', 41, share(0.6)), visitTo('caravan', 80, share(0.7)), visitTo('storm', 90, share(0.5), { family: 1, familiar: 0.27 }), visitTo('caravan', 120, share(0.6), { family: 2, familiar: 0.25 }), visitTo('oasis', 130, share(0.4)), visitTo('oasis', 170, share(0.6), { family: 1, familiar: 0.27 })]
     const { profile } = profileOf(visits.map(({ station, startedOn, familiar, reading }): Visit => ({ station, day: dayOf(startedOn), familiar, evidence: reading.evidence })))
     const sheet = sheetOf(visits)
@@ -239,11 +244,11 @@ describe('a sheet', () => {
       if (entry.state !== 'not-visited') expect(entry.says.en).toBe('For this skill we only tell what was counted. It gets no band.')
     }
     // A direction with nothing but such skills has none either, and says why.
-    expect(sheet.domains.find((d) => d.domain === 'tenacity')).toMatchObject({ band: null, state: 'too-early', skills: [], says: { en: 'What was seen in this direction is told skill by skill. It gets no band.' } })
+    expect(sheet.domains.find((d) => d.domain === 'tenacity')).toMatchObject({ band: null, state: 'facts', skills: [], says: { en: 'What was seen in this direction is told skill by skill. It gets no band.' } })
   })
 
   it('lets two skills that cannot be told apart share one band, and says so', () => {
-    peopleBehind(100)
+    peopleBehind(300)
     const visits = [visitTo('cistern', 0, share(0.8)), visitTo('oasis', 1, share(0.8)), visitTo('oasis', 50, share(0.8), { family: 1 }), visitTo('cistern', 90, share(0.8), { family: 1 })]
     const sheet = sheetOf(visits)
     const [cause, systems] = [skill(sheet, 'cause'), skill(sheet, 'systems')]
@@ -614,7 +619,7 @@ describe('the words of a sheet', () => {
   })
 
   it('know the gates by their real numbers', () => {
-    expect(GATES).toEqual({ tasks: 3, places: 2, band: 0.5, line: 0.7, usual: 100, strength: 300, days: 2 })
+    expect(GATES).toEqual({ tasks: 3, places: 2, band: 0.5, line: 0.7, caution: 0.8, usual: 100, strength: 300, days: 2 })
     expect(Object.isFrozen(GATES)).toBe(true)
   })
 
