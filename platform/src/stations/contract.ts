@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { Hour } from '@/world/atmosphere'
 import type { Rng } from '@/core/rng'
 import type { Pilot } from '@/game/pilot'
 import type { StageBuilder, Tale } from '@/game/stage'
@@ -6,7 +7,7 @@ import type { Text } from '@/i18n/text'
 import type { Observable, Reading, StationId } from '@/science/evidence'
 import type { Presence } from '@/science/people'
 import type { Memory } from '@/science/practice'
-import type { Needs } from '@/science/taxonomy'
+import type { FacetId, Needs } from '@/science/taxonomy'
 
 /** An action with the second at which it was taken, counted from the start of the station. */
 export interface Timed<A> {
@@ -26,6 +27,16 @@ export interface Deal {
   family: number
   /** Free play: nothing counts, and tasks kept for applications are left out. */
   free: boolean
+  /**
+   * Skills the quest asks this place about. Only parts that exist for one of them look at it: the harder last
+   * piece for `challenge`, a clock for `pressure`. Free play knows no question and offers everything.
+   */
+  about?: FacetId[] | undefined
+}
+
+/** Whether a part that exists for one skill alone belongs into this visit. */
+export function asksFor(deal: Deal, id: FacetId): boolean {
+  return deal.free || (deal.about?.includes(id) ?? false)
 }
 
 /**
@@ -63,6 +74,23 @@ export interface PlainProps<Form, State, Action> {
   proven(ok: boolean): void
 }
 
+/**
+ * What Plume, the scribe, may mention of a visit once the last counted place of the road is behind:
+ * one small choice without a right answer, out of a short list written beforehand. Never how
+ * anything went. `plain` is for whoever left nothing of the kind; all lines are about equally long,
+ * so that no drawn letter looks emptier than another.
+ */
+export interface Echo<Action> {
+  /** The line, with {x} for the thing remembered. */
+  line: Text
+  values: readonly Text[]
+  plain: Text
+  /** The place as it is drawn: the morning after, the same for everybody. */
+  seen: Text
+  /** Finds the remembered thing in a record: an index into `values`, or null when there is none or it cannot be told. */
+  of(actions: readonly Action[]): number | null
+}
+
 /** A place of the world where something is observed. */
 export interface Station<Form = unknown, State = unknown, Action = unknown> {
   id: StationId
@@ -91,8 +119,11 @@ export interface Station<Form = unknown, State = unknown, Action = unknown> {
    * without a single hint beyond it. It waits on the pause page for whoever would rather read.
    */
   rule: readonly Text[]
-  /** Usual length in minutes for bands 1, 2, 3. */
+  echo: Echo<Action>
+  /** Usual length in minutes for bands 1, 2, 3, practice and ending included. */
   minutes: readonly [number, number, number]
+  /** Hour of the light in which it is played, the same for everybody: noon unless the task itself asks for another. */
+  hour?: Hour
   observables: readonly Observable[]
   /** Typical chances offered per observable and band, for planning quests. */
   yields(band: Band): Array<{ observable: string; level: number; of: number }>

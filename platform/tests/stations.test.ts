@@ -1,22 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { createRng } from '@/core/rng'
-import { observable } from '@/science/calibration'
-import { TALLY_IDS, type Reading } from '@/science/evidence'
+import { declareObservables, observable } from '@/science/calibration'
+import { MOMENTS, STATION_IDS, type Reading } from '@/science/evidence'
 import { averagePerson, drawPerson, present } from '@/science/people'
 import { isFacetId, type FacetId } from '@/science/taxonomy'
-import { STATIONS } from '@/stations'
 import { replay, type Band, type Deal, type Station } from '@/stations/contract'
 import type { Text } from '@/i18n/text'
 
 /**
- * What every station has to live up to, whoever builds it. A new station is covered as soon as
- * it is listed in src/stations/index.ts. Run one with: npx vitest run tests/stations.test.ts -t cistern
+ * What every station has to live up to, whoever builds it. A new station is covered as soon as it is
+ * listed in src/stations/index.ts. One that is not listed yet, or whose neighbours are being built, is
+ * tried on its own with: PLACE=cistern npx vitest run tests/stations.test.ts
  */
+const list: Station[] = await (async () => {
+  const one = STATION_IDS.find((id) => id === process.env.PLACE)
+  if (!one) return Object.values((await import('@/stations')).STATIONS)
+  const found = ((await import(`../src/stations/${one}/index.ts`)) as Record<string, Station>)[one]
+  if (!found) throw new Error(`src/stations/${one}/index.ts exports no ${one}`)
+  declareObservables(found.observables)
+  return [found]
+})()
+
 const BANDS: readonly Band[] = [1, 2, 3]
 
 /** Words that promise what a game cannot know, or that turn an observation into a verdict. */
 const NEVER_EN = /\b(honest|honesty|integrity|personality|intelligen\w*|IQ|resilien\w*|gritty|grit|agile|stress[- ]resistant|talent(ed)?|potential|weak(ness)?|poor|bad|fail(ed|ure)?|excellent|brilliant|cheat\w*|suspicious|anxious|emotion\w*)\b/i
 const NEVER_FR = /(honnête|honnêteté|intégrité|personnalité|intelligen\w*|\bQI\b|résilien\w*|agile|résistan\w* au stress|talent\w*|potentiel|faible|mauvais|échec|échou\w*|excellent|brillant|trich\w*|suspect|anxieu\w*|émotion\w*)/i
+/** Words of praise and blame, which have no business in what the scribe remembers. */
+const JUDGES_EN = /\b(well done|good|better|best|perfect|correct|wrong|mistakes?|errors?|missed|succeed\w*|points?|win|won|lost|slow|fast|quick\w*|clever)\b/i
+const JUDGES_FR = /(?<!\p{L})(bravo|parfait\w*|mieux|meilleure?s?|erreurs?|fautes?|raté\w*|réussi\w*|manqué\w*|gagné\w*|perdu\w*|lent\w*|vite|rapide\w*|malin)(?!\p{L})/iu
 
 function texts(value: unknown, path = ''): Array<{ path: string; text: Text }> {
   if (value === null || typeof value !== 'object') return []
@@ -48,6 +60,14 @@ function checkReading(station: Station, reading: Reading, where: string): void {
   }
   for (const f of reading.facts) {
     expect(isFacetId(f.facet), f.facet).toBe(true)
+    expect(station.observables.find((o) => o.id === f.id)?.use, `${where}: ${f.id} is told, so it has to be something this place scores`).toBe('scored')
+    expect(f.count, `${f.id}: a fact carries the count behind it`).toBeDefined()
+    if (f.count) {
+      expect(f.count.of, f.id).toBeGreaterThan(0)
+      expect(f.count.hits, f.id).toBeLessThanOrEqual(f.count.of)
+      expect(Number.isInteger(f.count.hits) && Number.isInteger(f.count.of), `${f.id}: things that were counted come in whole numbers`).toBe(true)
+    }
+    if (f.moment) checkText({ path: `${where} moment ${f.id}`, text: f.moment })
     checkText({ path: `${where} fact ${f.id}`, text: f.text })
     expect(f.text.en, `${f.id}: a fact is a number, never a verdict`).not.toMatch(NEVER_EN)
     expect(f.text.fr, `${f.id}: a fact is a number, never a verdict`).not.toMatch(NEVER_FR)
@@ -58,14 +78,10 @@ function checkReading(station: Station, reading: Reading, where: string): void {
     expect(c.p).toBeGreaterThanOrEqual(0)
     expect(c.p).toBeLessThanOrEqual(1)
   }
-  for (const [id, t] of Object.entries(reading.tallies ?? {})) {
-    expect(TALLY_IDS as readonly string[]).toContain(id)
-    expect(t.hits).toBeLessThanOrEqual(t.of)
-  }
   for (const [k, v] of Object.entries(reading.measures)) expect(Number.isFinite(v), `${where}: measure ${k}`).toBe(true)
 }
 
-for (const station of Object.values(STATIONS)) {
+for (const station of list) {
   const deals: Deal[] = BANDS.flatMap((band) => station.families.flatMap((_, family) => [false, true].map((free) => ({ seed: 100 + band * 10 + family, band, family, free }))))
 
   describe(station.id, () => {
@@ -76,6 +92,11 @@ for (const station of Object.values(STATIONS)) {
       for (const o of station.observables) {
         expect(o.id.startsWith(`${station.id}.`), o.id).toBe(true)
         expect(Object.keys(o.loads).every(isFacetId), o.id).toBe(true)
+        expect(Object.keys(o.moments ?? {}).every((m) => (MOMENTS as readonly string[]).includes(m)), o.id).toBe(true)
+        expect(Object.values(o.moments ?? {}).every((loads) => Object.keys(loads).every(isFacetId)), o.id).toBe(true)
+        expect(o.share ?? 1, `${o.id}: a share is a part of one chance`).toBeGreaterThan(0)
+        expect(o.share ?? 1).toBeLessThanOrEqual(1)
+        expect(o.sources.length, `${o.id} rests on nothing`).toBeGreaterThan(0)
         expect(o.start.difficulty.length, o.id).toBeGreaterThan(0)
         expect(o.guess).toBeLessThan(0.6)
       }
@@ -178,9 +199,31 @@ for (const station of Object.values(STATIONS)) {
       }
     })
 
-    it('has a world, a plain page and a pilot', async () => {
+    it('lets the scribe remember one small choice, in lines of equal length, without praise or blame', () => {
+      const { line, plain, seen, values, of } = station.echo
+      for (const t of [line, plain, seen, ...values]) {
+        checkText({ path: 'echo', text: t })
+        expect(t.en).not.toMatch(JUDGES_EN)
+        expect(t.fr).not.toMatch(JUDGES_FR)
+      }
+      expect(values.length, 'a short list, and never a single value').not.toBe(1)
+      expect(values.length).toBeLessThanOrEqual(5)
+      if (values.length > 0) expect(line.en.includes('{x}') && line.fr.includes('{x}')).toBe(true)
+      for (const x of values) for (const lang of ['en', 'fr'] as const) expect(Math.abs(line[lang].replace('{x}', x[lang]).length / plain[lang].length - 1), line[lang]).toBeLessThan(0.15)
+      expect(of([])).toBeNull()
+      const found = Array.from({ length: 20 }, (_, i) => {
+        const rng = createRng(700 + i)
+        const form = station.rules.deal({ seed: 700 + i, band: 2, family: i % station.families.length, free: false })
+        return of(station.policy(form, present(averagePerson(), station.id, 0, rng.fork('day')), rng.fork('hands')).map(({ a }) => a))
+      })
+      for (const v of found) expect(v === null || (Number.isInteger(v) && v >= 0 && v < values.length), `${v}`).toBe(true)
+      if (values.length > 0) expect(new Set(found.filter((v) => v !== null)).size, 'everybody would be told the same').toBeGreaterThan(1)
+    })
+
+    it('has a plain page, and a pilot as soon as it has a landscape', async () => {
       expect(typeof (await station.plain())).toBe('function')
-      expect(typeof (await station.pilot()).act).toBe('function')
+      const there = await station.stage().then(() => true, (e: Error) => !e.message.includes('not built yet'))
+      if (there) expect(typeof (await station.pilot()).act).toBe('function')
     })
   })
 }
