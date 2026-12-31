@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { Rng } from '@/core/rng'
+import type { Act, Water } from '@/engine/audio'
 import type { World } from '@/engine/World'
 import type { Gesture } from '@/engine/figure/Figure'
 import type { FigureLook } from '@/engine/figure/look'
@@ -13,9 +14,12 @@ import type { AskSpec, CompanionSpec, StationedSpec, Watch } from './Company'
 import type { GripSpec, Haul } from './hands/Haul'
 import type { Item, ItemSpec, Socket, SocketSpec } from './hands/Item'
 import type { Coil, CoilSpec, Post, PostSpec } from './hands/Rope'
+import type { Strap, StrapSpec } from './hands/Strap'
 import type { Feel } from './hands/reach'
 import type { Fold, FoldSpec, Herd } from './herd/Herd'
 import type { Lookable } from './Looks'
+import type { Seat, SeatSpec } from './Seat'
+import type { Track } from './Track'
 
 /** How a voice sounds; words are never needed to understand it. */
 export type Tone = 'speech' | 'shout' | 'question' | 'joy' | 'worry' | 'refusal'
@@ -120,6 +124,39 @@ export type StageWatch = Omit<StationedSpec, 'at' | 'spots'> & {
   y?: number
   spots: ReadonlyArray<{ x: number; z: number; face: readonly [number, number] }>
 }
+/** On something that carries whoever sits there, or at a point of the place, facing `yaw`. */
+export type StageSeat = Omit<SeatSpec, 'on'> & ({ on: THREE.Object3D; x?: undefined; z?: undefined } | { on?: undefined; x: number; z: number; y?: number; yaw?: number })
+/** Feet and heading in local coordinates, as for a grip. */
+export type StageStrap = Omit<StrapSpec, 'stance'> & { stance(): Stance }
+
+/** Warm air that carries a spread cloak up. Heights count from the ground below it. */
+export interface StageAir {
+  x: number
+  z: number
+  radius: number
+  top: number
+  /** Metres per second. */
+  rise: number
+  /** Pace at which one drifts in it; that of a glide when absent. */
+  pace?: number
+}
+
+/** How something is moved along a way. */
+export interface Ferry {
+  /** It looks where it goes, front along -z; otherwise it keeps its heading. Yes when absent. */
+  turn?: boolean
+  /** Starts and stops gently (absent), or goes at one pace as part of something longer. */
+  even?: boolean
+}
+
+/** What can be heard for as long as it is there. Everything ends with the scene. */
+export interface Sounds {
+  /** Water that runs, falls or stands. Its size may change; `at` is one point or the points of its way. */
+  water(spec: Omit<Water, 'at'> & { at: Where | readonly Where[] }): () => void
+  fire(where: Where): () => void
+  /** Walls that answer: 0 open sky, 0.5 a chamber, 1 a great cistern. */
+  room(x: number, z: number, radius: number, depth: number): () => void
+}
 
 /** Ground from which one sees everything one works on: the camera steps back and up while the player stands there. */
 export interface Vista {
@@ -129,8 +166,8 @@ export interface Vista {
   half: readonly [number, number]
   /** Its height above the land, for terraces one above the other. */
   y?: number
-  /** Local point the view turns to. */
-  to: readonly [number, number]
+  /** Point the view turns to: local, or in world space when it moves. */
+  to: readonly [number, number] | (() => THREE.Vector3)
   /** Length of the camera's boom, metres. */
   back?: number
   /** How far the camera rises above the eyes, metres. */
@@ -188,12 +225,27 @@ export interface SceneContext extends Feel {
   companion(who: Actor, spec?: CompanionSpec): () => void
   /** Where companions can be left. */
   watch(spec: StageWatch): Watch
+  /** Sends somebody to such a place, or away from it, without the player. */
+  send(who: Actor, where: Watch | null): void
   /** Somebody who listens when they are beckoned: workers waiting for a word, an elder one turns to. */
   ask(who: Actor, spec: AskSpec): () => void
   /** Somebody who takes things out of the player's hands. */
   receiver(who: Actor, accepts: (item: Item) => boolean, given: (item: Item) => void): () => void
   /** Something worth a close look through the spyglass. */
   examine(thing: Omit<Lookable, 'at'> & Where): () => void
+  /** Somewhere to sit down: a wall, a cushion on a bench that sinks, the flank of an animal. The next step makes one get up. */
+  seat(spec: StageSeat): Seat
+  /** A strap that stays in the hand while the body walks where it leads; the key does something else meanwhile, and pulling back lets go. */
+  strap(spec: StageStrap): Strap
+  /** Warm air that rises, for everybody alike. */
+  updraft(spec: StageAir): () => void
+  /** Follows the player's feet from now on: metres, halts, pace. */
+  track(): Track
+  /**
+   * Moves something along a smooth way through local points (x, metres above the ground there, z) and resolves when it is there.
+   * Whoever has boarded it comes along: `player.board`, `actor.board`, `herd.board`.
+   */
+  ferry(object: THREE.Object3D, way: ReadonlyArray<readonly [number, number, number]>, seconds: number, how?: Ferry): Promise<void>
 
   // Guidance ------------------------------------------------------------------------------
 
@@ -211,7 +263,15 @@ export interface SceneContext extends Feel {
   bloom(x: number, z: number, radius: number, amount: number): void
   /** Collects a pigment at a local point: a small reward, never tied to how well it went. */
   pigment(x: number, z: number, y?: number): void
-  mood(act: 'calm' | 'travel' | 'work' | 'tension' | 'wonder' | 'rest'): void
+  mood(act: Act): void
+  readonly sounds: Sounds
+  /**
+   * Moves the light of the day: 0 dawn, 1 noon, 2 dusk, 3 night, 4 dawn again, and everything in between.
+   * It belongs to the tale, never to how somebody plays. The light from before comes back when the scene ends.
+   */
+  hour(time: number, seconds?: number): void
+  /** Dust in the air, 0 to 1, from this moment on. Whoever wants it to come and go says so every frame. */
+  dust(amount: number): void
 }
 
 /** What the place of a station can use besides: its rules, and the scribe who takes notes. */
@@ -231,8 +291,10 @@ export interface StageContext<Form, State, Action> extends SceneContext {
    * the first action is recorded. A visit without it counts for nothing, but nobody is told so on the spot.
    */
   proven(ok: boolean): void
+  /** Whether what is done now counts, for a place that lets people practise once more in the middle. While it does not, the scribe rolls up its paper. */
+  counting(on: boolean): void
   /** Where Plume may sit and write while this place takes notes. Every place needs at least one, within sight of where the player works. */
-  perch(x: number, z: number, y: number): () => void
+  perch(where: Where): () => void
 }
 
 /** A place that has been built. */

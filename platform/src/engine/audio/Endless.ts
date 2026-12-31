@@ -6,12 +6,12 @@ import type { Order } from './recipes'
 const CURVE = 33
 const RISE = Float32Array.from({ length: CURVE }, (_, i) => Math.sin((Math.PI / 2) * (i / (CURVE - 1))))
 const FALL = RISE.slice().reverse()
-/** Seconds in which the first slice opens: whoever starts it has a level of their own that comes in softly. */
-const OPENING = 0.04
+/** Seconds in which the first slice opens, also after a hole: what a held-up page has let fall silent must not burst in again. */
+const OPENING = 0.3
 /** Seconds of silence after which a layer is unplugged and costs nothing. */
 const REST = 6
-/** Slices are arranged this many seconds before they are heard. */
-const AHEAD = 1.2
+/** Slices are arranged this many seconds before they are heard; so long may the page be held up without a hole. */
+const AHEAD = 2.5
 /** Decibels by which a layer that is a resonance ('peaking') lifts its band. */
 const LIFT = 15
 
@@ -40,7 +40,8 @@ export class Endless {
   tick(now: number, wanted: boolean): void {
     if (!wanted) return
     if (!this.buffer) {
-      if (!this.asked) this.foundry.want(this.texture, now, { keep: true })
+      // It may set in a little later; a step or a word may not.
+      if (!this.asked) this.foundry.want(this.texture, now + 1, { keep: true })
       this.asked = true
       this.buffer = this.foundry.ready(this.texture, this.desk.context)
       if (!this.buffer) return

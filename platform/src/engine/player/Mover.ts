@@ -31,10 +31,23 @@ export const MOVEMENT = Object.freeze({
   skiffDrag: 0.022,
 })
 
+/** How quickly a spread cloak takes hold of a fall, per second. */
+const CLOAK = 7
+/** Pace at which one sinks in still air under a spread cloak, metres per second. */
+export const SINK = MOVEMENT.glideFall + MOVEMENT.gravity / CLOAK
+
 export type MoveMode = 'foot' | 'air' | 'glide' | 'skiff'
 
 export interface Ground {
   heightAt(x: number, z: number): number
+}
+
+/** Air that rises at a point: how fast it lifts a spread cloak, and at what pace one drifts in it, metres per second. */
+export interface Updraft {
+  rise: number
+  pace: number
+  /** How surely it carries, 0 at its rim to 1: that much of the drift is gone for whoever does not steer, who rises on the spot. */
+  hold: number
 }
 
 /** Upright cylinder or box that blocks the way. `top` lets the player stand on it. */
@@ -190,6 +203,8 @@ export class Mover {
   readonly normal = new THREE.Vector3(0, 1, 0)
   /** Arms are full: no running, jumping or riding, and the same pace for everybody. */
   laden = false
+  /** Where warm air rises. It belongs to the land and is the same for everybody. */
+  updraft: ((x: number, y: number, z: number) => Updraft | null) | null = null
   private airTime = 0
   private wish = 0
   /** Whether the last floor asked for was built rather than sand. */
@@ -210,6 +225,30 @@ export class Mover {
     this.yaw = yaw
     this.mode = 'foot'
     this.grounded = true
+  }
+
+  /** Is taken along by something: goes where it goes, and feet and cloth know how fast. */
+  carry(to: THREE.Vector3, yaw: number, dt: number): void {
+    if (this.mode === 'skiff') this.toggleSkiff()
+    this.velocity.copy(to).sub(this.position).divideScalar(dt)
+    this.position.copy(to)
+    this.yaw = yaw
+    this.mode = 'foot'
+    this.grounded = true
+    this.landed = 0
+  }
+
+  /** Is let go where it is: stands on what is under the feet, or falls with the speed it had. `up` throws it into the air, metres per second. */
+  release(up = 0): void {
+    const { position, velocity } = this
+    const floor = this.floorAt(position.x, position.z, position.y)
+    velocity.y = Math.max(velocity.y, up)
+    this.grounded = up <= 0 && position.y - floor < 0.65
+    this.mode = this.grounded ? 'foot' : 'air'
+    this.airTime = MOVEMENT.coyote
+    if (!this.grounded) return
+    position.y = floor
+    velocity.set(0, 0, 0)
   }
 
   /** Mounts or leaves the sand-skiff. */
@@ -250,7 +289,9 @@ export class Mover {
     if (len > 0.01) this.yaw = turnTowards(this.yaw, Math.atan2(dx, -dz), M.turn * dt)
     const air = !this.grounded
     const accel = (air ? M.airAccel : M.accel) * dt
-    const goal = this.mode === 'glide' ? Math.max(target, M.glideSpeed) : target
+    const lift = this.mode === 'glide' ? (this.updraft?.(this.position.x, this.position.y, this.position.z) ?? null) : null
+    const drift = lift ? lift.pace * (len > 0.01 ? 1 : 1 - lift.hold) : Math.max(target, M.glideSpeed)
+    const goal = this.mode === 'glide' ? drift : target
     const gx = this.mode === 'glide' ? Math.sin(this.yaw) * goal : dx * goal
     const gz = this.mode === 'glide' ? -Math.cos(this.yaw) * goal : dz * goal
     const ex = gx - this.velocity.x
@@ -270,10 +311,12 @@ export class Mover {
       this.mode = 'air'
     }
     if (!this.grounded) {
-      const gliding = intent.jumpHeld && !this.laden && this.velocity.y < -0.6 && this.airTime > 0.28
+      const gliding = intent.jumpHeld && !this.laden && (this.mode === 'glide' || (this.velocity.y < -0.6 && this.airTime > 0.28))
       this.mode = gliding ? 'glide' : 'air'
       this.velocity.y -= M.gravity * dt
-      if (gliding) this.velocity.y = Math.max(this.velocity.y, lerp(this.velocity.y, -M.glideFall, 1 - Math.exp(-7 * dt)))
+      // Air that rises carries the weight as well, so that one really climbs as fast as it says.
+      const pull = lift ? lift.rise + M.gravity / CLOAK : -M.glideFall
+      if (gliding) this.velocity.y = Math.max(this.velocity.y, lerp(this.velocity.y, pull, 1 - Math.exp(-CLOAK * dt)))
     }
 
     const nx = this.position.x + this.velocity.x * dt

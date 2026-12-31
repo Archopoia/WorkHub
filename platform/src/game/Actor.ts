@@ -5,7 +5,7 @@ import type { FigureLook } from '@/engine/figure/look'
 import { Guide, type Waypoint } from '@/engine/player/Guide'
 import { floorUnder, MOVEMENT, pushOut, turnTowards, wrap } from '@/engine/player/Mover'
 import { skirt } from '@/engine/player/skirt'
-import { freeHands, goesBackwards, stepInto, type HandsOn, type Stance, type Worker } from '@/engine/player/stance'
+import { Carried, freeHands, goesBackwards, SEAT, stepInto, type HandsOn, type Posture, type Stance, type Worker } from '@/engine/player/stance'
 import type { Text } from '@/i18n/text'
 import { clamp } from '@/world/noise'
 import { Haul } from './hands/Haul'
@@ -16,9 +16,6 @@ import { Rope, type Coil, type Post } from './hands/Rope'
 const BODY = 0.3
 /** Seconds without headway before somebody pushes through whatever holds them up. */
 const PATIENCE = 3
-/** Seconds it takes to leap onto something that rides away. */
-const LEAP = 0.45
-const SEATED = new THREE.Vector3()
 
 export interface ActorSpec {
   id: string
@@ -61,8 +58,10 @@ export class Actor implements Worker {
   private faceTo: (() => THREE.Vector3) | null = null
   private wantYaw: number | null = null
   private leader: { who: Leader; side: number; gap: number } | null = null
-  /** What carries them, where they leapt from, and how much of the leap is behind them, 0 to 1. */
-  private seat: { on: THREE.Object3D; from: THREE.Vector3; leap: number } | null = null
+  /** What carries them. */
+  private carrier: Carried | null = null
+  /** Their legs walk along with it. */
+  private walking = false
   private unblock: (() => void) | null = null
   private readonly velocity = new THREE.Vector3()
   private fall = 0
@@ -146,13 +145,15 @@ export class Actor implements Worker {
     this.block()
   }
 
-  sit(seat = 0.45): void {
+  sit(high = SEAT): void {
     this.figure.motion.mode = 'sit'
-    this.figure.motion.seat = seat
+    this.figure.motion.seat = high
   }
 
+  /** Gets up, and off whatever carries them. */
   stand(): void {
-    if (this.figure.motion.mode === 'sit') this.figure.motion.mode = 'ground'
+    if (this.carrier) this.board(null)
+    else this.figure.motion.mode = 'ground'
   }
 
   /** Is seated somewhere at once, as after a cut in a film: on something so many metres above the land, even if one could also stand on it. */
@@ -161,24 +162,29 @@ export class Actor implements Worker {
     this.sit(high - (this.position.y - this.world.heightAt(x, z)))
   }
 
-  /** Leaps onto something that carries them and sits down there; null gets them off again. */
-  board(seat: THREE.Object3D | null): void {
-    if (seat === (this.seat?.on ?? null)) return
+  /**
+   * Gets onto something that carries them, and sits down there unless told otherwise; null lets them off.
+   * Its origin is where the feet rest and its front looks along -z.
+   */
+  board(on: THREE.Object3D | null, { mode = 'sit', high = SEAT, walking = false }: Posture = {}): void {
+    if (on === (this.carrier?.on ?? null)) return
     this.stop()
-    if (seat) {
+    this.walking = walking
+    if (on) {
       this.free()
-      this.sit()
-      this.seat = { on: seat, from: this.position.clone(), leap: 0 }
+      this.figure.motion.mode = mode
+      this.figure.motion.seat = high
+      this.carrier = new Carried(on, this.position, this.yaw)
       return
     }
-    this.seat = null
+    this.carrier = null
     this.stand()
     this.figure.object.rotation.set(0, -this.yaw, 0)
     this.block()
   }
 
   get aboard(): boolean {
-    return this.seat !== null
+    return this.carrier !== null
   }
 
   /** Turns the whole body to keep facing something; null lets go. */
@@ -193,6 +199,7 @@ export class Actor implements Worker {
 
   /** Puts the actor somewhere at once; `lift` above the ground, for terraces. */
   teleport(x: number, z: number, yaw = this.yaw, lift = 0): void {
+    if (this.carrier) this.board(null)
     this.stop()
     this.yaw = yaw
     this.position.set(x, this.floor(x, z, this.world.heightAt(x, z) + lift), z)
@@ -261,8 +268,11 @@ export class Actor implements Worker {
   tick(dt: number): void {
     this.busy?.advance?.(this, dt)
     this.velocity.set(0, 0, 0)
-    if (this.seat) {
-      this.seat.leap = Math.min(1, this.seat.leap + dt / LEAP)
+    if (this.carrier) {
+      const { x, y, z } = this.position
+      this.carrier.follow(dt)
+      this.position.copy(this.carrier.position)
+      this.velocity.set(this.position.x - x, this.position.y - y, this.position.z - z).divideScalar(dt)
       return
     }
     if (this.hold) {
@@ -292,16 +302,22 @@ export class Actor implements Worker {
   }
 
   frame(dt: number, player: THREE.Vector3, viewer: THREE.Vector3): void {
-    if (this.seat) this.carried(this.seat)
+    const { carrier } = this
+    if (carrier) {
+      carrier.follow(0)
+      this.position.copy(carrier.position)
+      this.yaw = carrier.yaw
+      this.figure.object.quaternion.copy(carrier.turn)
+    }
     const far = this.position.distanceToSquared(viewer)
     this.figure.object.visible = far < 260 * 260
     if (!this.figure.object.visible) return
     const f = this.figure
-    f.motion.speed = Math.hypot(this.velocity.x, this.velocity.z)
+    f.motion.speed = carrier && !this.walking ? 0 : Math.hypot(this.velocity.x, this.velocity.z)
     f.motion.velocity.copy(this.velocity)
     f.motion.back = goesBackwards(this.velocity, this.yaw)
     f.object.position.copy(this.position)
-    if (!this.seat) f.object.rotation.y = -this.yaw
+    if (!carrier) f.object.rotation.y = -this.yaw
     if (this.curious) {
       const d = Math.hypot(player.x - this.position.x, player.z - this.position.z)
       f.gaze = d < 8 ? this.gazePoint.set(player.x, player.y + 1.6, player.z) : null
@@ -311,18 +327,6 @@ export class Actor implements Worker {
     f.update(dt)
   }
   private readonly gazePoint = new THREE.Vector3()
-
-  /** Goes wherever the seat goes, after a leap onto it. */
-  private carried({ on, from, leap }: { on: THREE.Object3D; from: THREE.Vector3; leap: number }): void {
-    on.getWorldPosition(this.position)
-    on.getWorldQuaternion(this.figure.object.quaternion)
-    const ahead = SEATED.set(0, 0, -1).applyQuaternion(this.figure.object.quaternion)
-    this.yaw = Math.atan2(ahead.x, -ahead.z)
-    if (leap >= 1) return
-    const u = leap * leap * (3 - 2 * leap)
-    this.position.lerpVectors(from, this.position, u)
-    this.position.y += Math.sin(leap * Math.PI) * 0.7
-  }
 
   /** Looks at a point until told otherwise. */
   watch(at: THREE.Vector3 | null): void {

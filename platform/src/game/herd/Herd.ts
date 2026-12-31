@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { createRng, type Rng } from '@/core/rng'
 import type { Player } from '@/engine/player/Player'
 import { floorUnder, MOVEMENT, pushOut, wrap } from '@/engine/player/Mover'
-import type { Worker } from '@/engine/player/stance'
+import { Carried, type Worker } from '@/engine/player/stance'
 import type { World } from '@/engine/World'
 import type { Feel, Held, Reachable } from '@/game/hands/reach'
 import { FLOCK } from '@/science/evidence'
@@ -22,6 +22,8 @@ export interface FoldSpec {
   /** How close the player has to be for an animal to be sent there. */
   reach?: number
   open?(): boolean
+  /** Whoever is there does not come when the player whistles or strokes them. */
+  keeps?(): boolean
   /** Told as soon as an animal is sent there or called away. */
   changed?(count: number): void
 }
@@ -78,6 +80,9 @@ export class Beast implements Reachable {
   readonly pose: BeastPose = calmPose()
   readonly goal = new THREE.Vector3()
   leap: Leap | null = null
+  /** What carries it, and whether it lies down there. */
+  carrier: Carried | null = null
+  lying = false
   stuck = 0
   /** Seconds of joy left. */
   glad = 0
@@ -98,7 +103,12 @@ export class Beast implements Reachable {
   }
 
   open(): boolean {
-    return this.speed < 0.6 && !this.leap
+    return this.speed < 0.6 && !this.leap && !this.carrier && !this.kept
+  }
+
+  /** It is in a place that does not let it go yet. */
+  get kept(): boolean {
+    return this.fold?.spec.keeps?.() ?? false
   }
 
   begin(by: Worker): Held | null {
@@ -113,6 +123,11 @@ const BESIDE: ReadonlyArray<readonly [number, number]> = [[1.25, 2.3], [-1.3, 2.
 
 /** Room kept free on both sides of the line of sight to the player, metres. */
 const SIGHT = 1.25
+
+/** In single file: metres from the player to the first and from each to the next, and between two marks of the trail. */
+const FIRST = 3.2
+const NEXT = 1.6
+const MARK = 0.5
 
 const V = new THREE.Vector3()
 const S = new THREE.Vector3()
@@ -132,6 +147,10 @@ export class Herd {
   bloom = 0
   /** False keeps them out of the world. */
   present = true
+  /** They walk one behind the other where the player has walked, through narrow ways, instead of beside them. */
+  inFile = false
+  /** Where the player has walked, the latest first. */
+  private readonly trail: THREE.Vector3[] = []
   private readonly folds = new Set<Fold>()
   private readonly rng: Rng
   private heading = 0
@@ -206,9 +225,20 @@ export class Herd {
     fold.spec.changed?.(fold.count)
   }
 
-  /** The whistle: everybody comes back. Returns how many were away. */
+  /**
+   * Has an animal carried by something: a basket on a rope, a raft. Its origin is where the feet stand and
+   * its front looks along -z. Null lets it down right there, and it goes on with what it was told before.
+   */
+  board(beast: Beast, on: THREE.Object3D | null, lying = false): void {
+    beast.leap = null
+    beast.speed = 0
+    beast.lying = lying
+    beast.carrier = on && new Carried(on, beast.position, Math.PI - beast.heading)
+  }
+
+  /** The whistle: everybody comes back who may. Returns how many were away. */
   call(): number {
-    const away = this.beasts.filter((b) => b.mode !== 'follow')
+    const away = this.beasts.filter((b) => b.mode !== 'follow' && !b.kept)
     for (const b of away) this.follow(b)
     for (const b of this.beasts) b.glad = Math.max(b.glad, 1.2)
     if (away.length > 0) this.feel.hear('bleat', (away[0] as Beast).position, 0.8)
@@ -230,6 +260,7 @@ export class Herd {
   /** Puts the whole herd around the player at once, after a journey or a cut. */
   gather(): void {
     this.heading = this.player.yaw
+    this.trail.length = 0
     for (const b of this.beasts) {
       if (b.mode !== 'follow') continue
       this.beside(b, V)
@@ -242,6 +273,7 @@ export class Herd {
     if (!this.present) return
     const { player } = this
     const moving = player.mover.speed
+    this.mark(player.position)
     this.heading = wrap(this.heading + wrap(player.yaw - this.heading) * (1 - Math.exp(-(moving > 1 ? 2.6 : 0.25) * dt)))
     for (const b of this.beasts) this.step(b, dt, moving)
   }
@@ -282,8 +314,20 @@ export class Herd {
     b.speed = 0
   }
 
+  /** Remembers the way of the player, as far back as the last animal needs it. */
+  private mark(at: THREE.Vector3): void {
+    const { trail } = this
+    const last = trail[0]
+    if (last && Math.hypot(at.x - last.x, at.z - last.z) < MARK) return
+    const most = Math.ceil((FIRST + NEXT * this.beasts.length) / MARK)
+    const next = trail.length >= most ? (trail.pop() as THREE.Vector3) : new THREE.Vector3()
+    trail.unshift(next.copy(at))
+  }
+
   /** Where an animal would like to be while it follows. */
   private beside(b: Beast, out: THREE.Vector3): THREE.Vector3 {
+    const mark = this.inFile ? this.trail[Math.round((FIRST + NEXT * b.index) / MARK)] : undefined
+    if (mark) return out.copy(mark)
     const [angle, far] = BESIDE[b.index % BESIDE.length] as readonly [number, number]
     const { position, mover } = this.player
     const fast = smoothstep(3, 14, mover.speed)
@@ -319,6 +363,14 @@ export class Herd {
 
   private step(b: Beast, dt: number, moving: number): void {
     b.glad = Math.max(0, b.glad - dt)
+    if (b.carrier) {
+      b.carrier.follow(dt)
+      b.position.copy(b.carrier.position)
+      b.heading = Math.PI - b.carrier.yaw
+      b.calmFor += dt
+      this.stride(b, dt)
+      return
+    }
     if (b.leap) {
       this.fly(b, b.leap, dt)
       return
@@ -326,7 +378,7 @@ export class Herd {
     const { position, player } = { position: b.position, player: this.player }
     if (b.mode === 'follow') {
       this.beside(b, b.goal)
-      if (this.clear(b)) b.calmFor = 0
+      if (!this.inFile && this.clear(b)) b.calmFor = 0
       if (position.distanceTo(player.position) > 70) this.catchUp(b)
     } else if (b.fold) this.slot(b, b.fold, b.goal)
     const dx = b.goal.x - position.x
@@ -489,7 +541,8 @@ export class Herd {
     let graze = 0
     let turn = 0
     let smell = b.glad > 0 ? 1 : 0.12
-    if (resting) {
+    if (b.carrier) rest = b.lying ? 1 : 0
+    else if (resting) {
       if (manner === 'drink') graze = 0.82 + 0.12 * Math.sin(pose.time * 2.3)
       else if (manner === 'rest') rest = 1
       else if (manner === 'watch') smell = Math.max(smell, 0.55)
@@ -528,6 +581,7 @@ export class Herd {
   }
 
   private slope(b: Beast): THREE.Vector3 {
+    if (b.carrier) return S.set(0, 1, 0).applyQuaternion(b.carrier.turn)
     if (b.leap) return FLAT
     const { x, y, z } = b.position
     if (y > this.world.heightAt(x, z) + 0.1) return FLAT

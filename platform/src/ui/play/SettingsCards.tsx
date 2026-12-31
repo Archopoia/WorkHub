@@ -61,7 +61,8 @@ function Slider({ name, value, from, to, onChange }: { name: Text; value: number
   return (
     <div className="slider">
       <label htmlFor={id}>{words(name)}</label>
-      <output htmlFor={id}>{words(says)}</output>
+      {/* The slider tells its value itself; said here as well, every step would be heard twice. */}
+      <span aria-hidden="true">{words(says)}</span>
       <input id={id} type="range" min={from} max={to} step={0.1} value={value} aria-valuetext={words(says)} onChange={(e) => onChange(Number(e.target.value))} />
     </div>
   )

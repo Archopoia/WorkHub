@@ -50,7 +50,8 @@ type Deed = keyof typeof DOES
 /** The words beside the drawings. */
 export const HOW = {
   arrows: { en: 'or the arrow keys', fr: 'ou les flèches' },
-  hold: { en: 'Keep it down to hold on.', fr: 'Maintenez l’appui pour tenir.' },
+  hold: { en: 'A short press does it. Keep it down to pull and push yourself.', fr: 'Un appui court suffit. Maintenez l’appui pour tirer et pousser vous-même.' },
+  holdThumb: { en: 'A short press does it. Keep your thumb there and slide it to pull and push yourself.', fr: 'Un appui court suffit. Laissez-y le pouce et faites-le glisser pour tirer et pousser vous-même.' },
   latch: { en: 'Press to take hold, press again to let go.', fr: 'Appuyez pour saisir, appuyez encore pour lâcher.' },
   short: { en: 'A short press.', fr: 'Un appui court.' },
   long: { en: 'For half a second.', fr: 'Pendant une demi-seconde.' },
@@ -63,6 +64,7 @@ export const HOW = {
   clickGround: { en: 'Click on the ground.', fr: 'Cliquez sur le sol.' },
   longWay: { en: 'By itself, on a long way.', fr: 'De soi-même, sur un long trajet.' },
   drag: { en: 'Left button down, then move.', fr: 'Bouton gauche enfoncé, puis bougez.' },
+  nearer: { en: 'The wheel goes closer or farther.', fr: 'La molette rapproche ou éloigne.' },
   right: { en: 'Right button. Move the mouse to pull or push. Or click on the thing.', fr: 'Bouton droit. Bougez la souris pour tirer ou pousser. Ou cliquez sur la chose.' },
   wheel: { en: 'Press the wheel.', fr: 'Appuyez sur la molette.' },
   rear: { en: 'The rear button at the side.', fr: 'Le bouton arrière, sur le côté.' },
@@ -97,7 +99,7 @@ function waysOf(device: InputDevice, latch: boolean): Array<[Deed, ...ReactNode[
       ['walk', <Way drawn={<Thumb side="left" />} says={[HOW.thumb]} />],
       ['run', <Way says={[HOW.farther]} />],
       ['look', <Way drawn={<Thumb side="right" />} says={[HOW.draw]} />],
-      ['use', <Way drawn={<Round name="use" />} says={[hold, HOW.tapThing]} />],
+      ['use', <Way drawn={<Round name="use" />} says={[latch ? HOW.latch : HOW.holdThumb, HOW.tapThing]} />],
       ['call', <Way drawn={<Round name="call" />} says={[HOW.short]} />],
       ['whistle', <Way drawn={<Round name={latch ? 'whistle' : 'call'} />} says={latch ? [] : [HOW.long]} />],
       ['jump', <Way drawn={<Round name="jump" />} says={[glide]} />],
@@ -123,7 +125,7 @@ function waysOf(device: InputDevice, latch: boolean): Array<[Deed, ...ReactNode[
   return [
     ['walk', <Way drawn={<Four up="KeyW" left="KeyA" down="KeyS" right="KeyD" />} says={[HOW.arrows]} />, <Way drawn={<Mouse part="left" />} says={[HOW.clickGround]} />],
     ['run', <Way drawn={<Key code="ShiftLeft" />} says={[down]} />, <Way says={[HOW.longWay]} />],
-    ['look', <Way drawn={<Four up="KeyI" left="KeyJ" down="KeyK" right="KeyL" />} />, <Way drawn={<Mouse part="left" />} says={[HOW.drag]} />],
+    ['look', <Way drawn={<Four up="KeyI" left="KeyJ" down="KeyK" right="KeyL" />} />, <Way drawn={<Mouse part="left" />} says={[HOW.drag, HOW.nearer]} />],
     ['use', <Way drawn={<Key code="KeyE" />} says={[hold]} />, <Way drawn={<Mouse part="right" />} says={[HOW.right]} />],
     ['call', <Way drawn={<Key code="KeyQ" />} says={[HOW.short]} />, <Way drawn={<Mouse part="wheel" />} says={[HOW.wheel, HOW.short]} />],
     [

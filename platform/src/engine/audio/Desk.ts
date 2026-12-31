@@ -21,12 +21,18 @@ export interface Place {
   z: number
 }
 
+/** A point stays as it was heard at first. A question is asked again for as long as something sounds, so the sound stays where its thing is while either of them moves. */
+export type Where = Place | (() => Place)
+
 /** How one sound is to be played. */
 interface Cue {
   bus: Bus
+  /** Loudness right here. */
   gain: number
   /** Context time; now if left out. */
   at?: number
+  /** Where it comes from and at how many metres it is half as loud; `pan` and `cutoff` follow from that. */
+  from?: { where: Where; reach: number }
   /** -1..1. Left out, it comes from both sides alike and is 3 dB louder than anything panned to the middle. */
   pan?: number
   /** Playback speed, 1 as baked. */
@@ -35,6 +41,8 @@ interface Cue {
   room?: number
   /** Everything above this many hertz is dulled. */
   cutoff?: number
+  /** Decibels given to what makes a raised voice carry: everything above its lowest tones. */
+  edge?: number
   /** Goes through these instead of the bus and its reverb. */
   through?: { dry: AudioNode; wet: AudioNode }
 }
@@ -46,6 +54,14 @@ const LOUDEST = 1.5
 const CEILING = 0.86
 /** How far above full scale the ceiling still catches what comes. */
 const HEADROOM = 2
+/** A panner takes 3 dB from what lies straight ahead; given back, a thing at hand is as loud as one without a place. */
+export const PLACED = Math.SQRT2
+/** Seconds in which a sound follows its thing. */
+const FOLLOW = 0.08
+/** Where a raised voice gains, hertz. */
+const EDGE = 700
+/** What everything that goes on and on leaves to somebody who speaks: the middle of this band, its sharpness, and how much at most, decibels. */
+const GAP = { hz: 1500, q: 0.45, depth: 9 }
 
 /** A parameter that glides to its value and is left alone while nothing changes. */
 export class Knob {
@@ -66,6 +82,9 @@ export class Knob {
 
 /** A sound that is being played and can be asked to stop. */
 export class Playing {
+  /** Moves it to where its thing is by now. */
+  follow: ((now: number) => void) | null = null
+
   constructor(
     readonly source: AudioBufferSourceNode,
     private readonly level: GainNode,
@@ -82,6 +101,7 @@ export class Playing {
 
   /** Fades out within about `seconds`, then stops. */
   stop(now: number, seconds: number): void {
+    this.follow = null
     this.level.gain.setTargetAtTime(0, now, seconds / 4)
     this.wet?.gain.setTargetAtTime(0, now, seconds / 4)
     this.source.stop(now + seconds * 1.6)
@@ -129,7 +149,7 @@ class Space {
     this.convolver.connect(back).connect(to)
     const plan = order('room', { kind, rate: c.sampleRate })
     // Soon, but after whatever somebody is waiting to hear: a first word may well be dry.
-    foundry.want(plan, 0, {
+    foundry.want(plan, desk.now + 2, {
       keep: true,
       whenReady: () => {
         this.convolver.buffer = foundry.ready(plan, c)
@@ -158,11 +178,14 @@ class Space {
 export class Desk {
   /** Entrances of the four buses. */
   readonly bus: Record<Bus, GainNode>
+  /** Entrance for effects that go on and on: a skiff, a fire, a flood. Like the ambience they give way to a voice. */
+  readonly steady: GainNode
   /** Whatever a bus sends here comes back from the walls around the player; music has a hall of its own. */
   readonly echo: Record<Bus, GainNode>
   private readonly faders: Record<Bus, GainNode>
   private readonly master: GainNode
   private readonly duck: GainNode
+  private readonly gaps: readonly BiquadFilterNode[]
   private readonly spaces: Space[] = []
   private readonly voices: Playing[] = []
   private readonly heard: Hearing = { gain: 1, pan: 0, cutoff: 20000 }
@@ -193,7 +216,15 @@ export class Desk {
     this.faders = { music: c.createGain(), ambience: c.createGain(), effects: c.createGain(), voices: c.createGain() }
     this.duck = c.createGain()
     this.bus.music.connect(this.duck).connect(this.faders.music)
-    this.bus.ambience.connect(this.faders.ambience)
+    this.steady = c.createGain()
+    this.gaps = ([[this.bus.ambience, this.faders.ambience], [this.steady, this.faders.effects]] as const).map(([from, to]) => {
+      const gap = c.createBiquadFilter()
+      gap.type = 'peaking'
+      gap.frequency.value = GAP.hz
+      gap.Q.value = GAP.q
+      from.connect(gap).connect(to)
+      return gap
+    })
     this.bus.effects.connect(this.faders.effects)
     this.bus.voices.connect(this.faders.voices)
     for (const b of BUSES) this.faders[b].connect(sum)
@@ -247,6 +278,16 @@ export class Desk {
     g.setTargetAtTime(1, Math.max(now, until), 0.7)
   }
 
+  /** Until then wind, water and machines leave a gap in the middle of their noise, as wide as somebody who speaks is `near`, 0..1. */
+  giveWay(until: number, near: number): void {
+    const { now } = this
+    for (const { gain } of this.gaps) {
+      gain.cancelScheduledValues(now)
+      if (until > now) gain.setTargetAtTime(-GAP.depth * near, now, 0.12)
+      gain.setTargetAtTime(0, Math.max(now, until), 0.6)
+    }
+  }
+
   setListener(x: number, y: number, z: number, yaw: number): void {
     this.ear.x = x
     this.ear.y = y
@@ -267,7 +308,14 @@ export class Desk {
     heard.gain = limit((1 / (1 + (far / reach) ** 1.5)) * (1 - ease(reach * 9, reach * 16, far)), 0, 1)
     heard.pan = limit((right / Math.max(1, far)) * Math.min(1, far / 2.5) * 0.85, -1, 1)
     heard.cutoff = limit(19000 * Math.exp(-far / (reach * 9)) * (1 - 0.35 * behind), 600, 19000)
+    // What is nowhere is not heard; no dial of the desk takes a number that is none.
+    if (!Number.isFinite(far)) Object.assign(heard, { gain: 0, pan: 0, cutoff: 600 })
     return heard
+  }
+
+  /** Moves everything that comes from somewhere to where that is by now. */
+  tick(now: number): void {
+    for (const voice of this.voices) voice.follow?.(now)
   }
 
   /** Forgets every sound that waits for the machine to start. */
@@ -276,35 +324,63 @@ export class Desk {
     this.voices.length = 0
   }
 
+  /** `hear` for something with a place, wherever that is by now. */
+  hearFrom(where: Where, reach: number): Hearing {
+    const { x, y = Number.NaN, z } = typeof where === 'function' ? where() : where
+    return this.hear(x, y, z, reach)
+  }
+
   /** Plays a finished sound. */
   play(buffer: AudioBuffer, cue: Cue): Playing {
     const c = this.context
+    const { from, room = 0, edge = 0 } = cue
+    const { pan: side, cutoff = Infinity, gain: near = 1 } = from ? this.hearFrom(from.where, from.reach) : { ...cue, gain: 1 }
+    const full = cue.gain * (from ? PLACED : 1)
+    const moves = typeof from?.where === 'function'
     const at = Math.max(cue.at ?? 0, this.now)
     const source = c.createBufferSource()
     source.buffer = buffer
     const speed = cue.speed ?? 1
     source.playbackRate.value = speed
     const level = c.createGain()
-    level.gain.value = cue.gain
+    level.gain.value = full * near
     let tone: AudioNode = source
-    if (cue.cutoff !== undefined && cue.cutoff < 15000) {
-      const dull = c.createBiquadFilter()
+    if (edge > 0) {
+      const sharp = c.createBiquadFilter()
+      sharp.type = 'highshelf'
+      sharp.frequency.value = EDGE
+      sharp.gain.value = edge
+      tone = tone.connect(sharp)
+    }
+    let dull: BiquadFilterNode | null = null
+    if (cutoff < 15000 || moves) {
+      dull = c.createBiquadFilter()
       dull.type = 'lowpass'
       dull.Q.value = -3
-      dull.frequency.value = cue.cutoff
-      tone = source.connect(dull)
+      dull.frequency.value = cutoff
+      tone = tone.connect(dull)
     }
     tone.connect(level)
-    const placed = cue.pan === undefined ? level : pan(c, level, cue.pan)
-    placed.connect(cue.through?.dry ?? this.bus[cue.bus])
+    const turned = side === undefined ? null : panner(c, side)
+    ;(turned ? level.connect(turned) : level).connect(cue.through?.dry ?? this.bus[cue.bus])
     let wet: GainNode | null = null
-    if (cue.room) {
+    if (room) {
       wet = c.createGain()
-      wet.gain.value = cue.gain * cue.room
+      wet.gain.value = full * near * room
       tone.connect(wet)
       wet.connect(cue.through?.wet ?? this.echo[cue.bus])
     }
-    const playing = new Playing(source, level, wet, cue.gain, at, buffer.duration / speed)
+    const playing = new Playing(source, level, wet, full * near, at, buffer.duration / speed)
+    if (from && moves) {
+      const [loud, echo, turn, tint] = [level.gain, wet?.gain, turned?.pan, dull?.frequency].map((param) => param && new Knob(param, FOLLOW))
+      playing.follow = (now) => {
+        const heard = this.hearFrom(from.where, from.reach)
+        loud?.turn(full * heard.gain, now)
+        echo?.turn(full * heard.gain * room, now)
+        turn?.turn(heard.pan, now)
+        tint?.turn(heard.cutoff, now)
+      }
+    }
     this.voices.push(playing)
     source.onended = () => {
       const i = this.voices.indexOf(playing)
@@ -326,12 +402,12 @@ export class Desk {
   }
 }
 
-/** Places a sound between left and right; on old browsers it stays in the middle. */
-export function pan(context: BaseAudioContext, from: AudioNode, side: number): AudioNode {
-  if (!('createStereoPanner' in context)) return from
-  const panner = context.createStereoPanner()
-  panner.pan.value = side
-  return from.connect(panner)
+/** What turns a sound to one side. Old browsers have none: there everything stays in the middle. */
+export function panner(context: BaseAudioContext, side = 0): StereoPannerNode | null {
+  if (!('createStereoPanner' in context)) return null
+  const turned = context.createStereoPanner()
+  turned.pan.value = side
+  return turned
 }
 
 /** Straight up to two thirds, then bending so that it never reaches the ceiling. */

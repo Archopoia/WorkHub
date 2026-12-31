@@ -1,10 +1,8 @@
-import { createRng } from '@/core/rng'
 import type { PilotHands } from '@/game/pilot'
 import type { StoryId } from '@/quests/model'
 import type { Quest } from '@/realm/Quest'
 import type { Realm } from '@/realm/Realm'
-import { averagePerson, drawPerson, present } from '@/science/people'
-import type { Station } from '@/stations/contract'
+import { StandIn } from './StandIn'
 
 /** How each story's decision of the night is made by hand, always the first way. */
 const DECIDE: Record<StoryId, (hands: PilotHands) => Promise<void>> = {
@@ -39,21 +37,7 @@ export async function travel({ game, chart }: Realm, quest: Quest, hands: PilotH
     if (quest.playing && runner && !played.has(runner)) {
       played.add(runner)
       hands.onNote(`plays ${runner.station.id}`)
-      const place = runner.station as Station
-      const rng = createRng(runner.deal.seed + 99)
-      const person = skill === null ? drawPerson(rng) : averagePerson(Object.fromEntries(place.observables.flatMap((o) => Object.keys(o.loads).map((f) => [f, skill]))))
-      const form = place.rules.deal(runner.deal)
-      const actions = place.policy(form, present(person, place.id, 0, rng.fork('day')), rng.fork('hands'))
-      const local = {
-        at: (x: number, z: number) => {
-          const [wx, wz] = runner.world2(x, z)
-          return { x: wx, z: wz }
-        },
-      }
-      const pilot = await place.pilot()
-      await pilot.before?.(hands, form, local)
-      for (const { a } of actions) await pilot.act(a, hands, form, local)
-      await pilot.after?.(hands, form, local)
+      await new StandIn(runner, skill).play(hands)
       await hands.until('the place to be over', () => !quest.playing, 90)
       hands.onNote(`leaves ${runner.station.id}`)
       continue

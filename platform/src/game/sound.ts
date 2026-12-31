@@ -1,4 +1,4 @@
-import type { Act, Place, Surface, Water } from '@/engine/audio'
+import type { Act, Place, Surface, Water, Where } from '@/engine/audio'
 import type { Tone } from './stage'
 
 export type { Surface, Water }
@@ -20,8 +20,8 @@ export interface Room {
 
 /** The sounds a scene may ask for, with a place in the world. All names are listed at `SoundBoard`. */
 export interface StageSound {
-  /** Without `y` it is level with the ears, without a place it is right here. */
-  play(name: string, options?: { x?: number; y?: number; z?: number; strength?: number }): void
+  /** Without `y` it is level with the ears, without a place it is right here. `who` is the id of somebody who nods, shakes their head or sings, so that they do it in their own voice. */
+  play(name: string, options?: { x?: number; y?: number; z?: number; strength?: number; who?: string }): void
   /** What the music is to make of the moment. It counts where it was asked for; whoever rides far away leaves it behind. */
   mood(act: Act): void
   /**
@@ -41,11 +41,12 @@ export interface GameSound extends StageSound {
   jump(): void
   /** `strength` is the speed of the fall in metres per second. */
   land(strength: number, surface: Surface): void
-  /** Speed on the skiff in metres per second and what it runs over; null on foot. */
-  ride(speed: number | null, surface: Surface): void
+  /** Speed on the skiff in metres per second, null on foot; and what it runs over, null while it leaps. */
+  ride(speed: number | null, surface: Surface | null): void
   glide(on: boolean): void
   lens(on: boolean): void
-  murmur(id: string, syllables: number, tone: Tone, at: { x: number; y: number; z: number }): void
+  /** `at` may be asked again and again: then the voice stays with somebody who walks on, and behind whoever walks away from them. */
+  murmur(id: string, syllables: number, tone: Tone, at: Where): void
   /** Once per drawn frame: where the ears are and what is left in the picture, metres above the ground, metres per second, the rest 0..1. */
   frame(dt: number, ear: { x: number; y: number; z: number; yaw: number }, around: { life: number; height: number; speed: number; night: number; storm: number }): void
   /** Whether a page covers the world. May be called every frame. */

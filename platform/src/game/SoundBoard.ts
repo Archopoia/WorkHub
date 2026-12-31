@@ -1,4 +1,4 @@
-import { RING, Sound, WORDS, type Act, type Mood, type Place, type SoundName, type Surface, type Water } from '@/engine/audio'
+import { RING, Sound, WORDS, type Act, type Mood, type Place, type SoundName, type Surface, type Water, type Where } from '@/engine/audio'
 import { clamp, noise2, smoothstep } from '@/world/noise'
 import { DEFAULT_SETTINGS, settings } from './settings'
 import type { GameSound, Room, Sounding } from './sound'
@@ -30,8 +30,8 @@ const MARVEL = 60
 /** Seconds on the skiff until one is under way, and on foot until one has arrived. */
 const UNDER_WAY = 4
 const ARRIVED = 9
-/** Somebody who nods is whoever last spoke this close to there, metres. */
-const SAME_PERSON = 4
+/** Somebody who nods without a name is whoever last spoke this close to there, metres. */
+const SAME_PERSON = 2.5
 /** Seconds from the first tremor of `water-arrives` until its music has come home. */
 const FLOWERING = 18
 const SEED = 6151
@@ -48,8 +48,8 @@ class Register<T> implements Sounding<T> {
 
 /**
  * The ears of the running game: turns what happens into what `Sound` can play. Call `prepare`
- * while a title or a loading page is shown. The world is heard from its first picture on if the
- * page has been touched before, otherwise from the first key or touch.
+ * while a title or a loading page is shown. The world is heard from its first picture on (the
+ * first `frame`) if the page has been touched before, otherwise from the first key or touch.
  *
  * Nothing that is heard ever changes what is simulated or noted, and nothing here knows how
  * well somebody does. A sound tells no more than the eyes can see: whatever carries news has the
@@ -59,12 +59,13 @@ class Register<T> implements Sounding<T> {
  *
  * Names for `ctx.hear(name, at, strength)`. What is set down, let go or thrown goes through
  * `ctx.contact` instead, which plays `contact-…`. Strength is 0..1 and means how hard or how much,
- * unless something else is said here. Whatever has a pitch keeps to A, B, D and E, so it agrees with
- * the music of every region.
+ * unless something else is said here; those pairs pay no heed to it. Whatever has a pitch keeps to
+ * A, B, D and E, so it agrees with the music of every region. Everything stays where it was asked
+ * for while the ears go on.
  *
  * | name | what it is | strength | what one sees |
  * |---|---|---|---|
- * | `focus` `confirm` `back` `page` | buttons and leaves of the pages outside the world | – | the button |
+ * | `focus` `confirm` `back` `page` | buttons and leaves of a page beside the world; silent like all else while a page covers it | – | the button |
  * | `grip` | two hands close around something | how firmly | the hands |
  * | `lift` | something comes off the ground | its weight | it rises |
  * | `notch` | a pawl falls into the next notch | – | the bar stops for a moment |
@@ -108,8 +109,8 @@ class Register<T> implements Sounding<T> {
  * | `bird` | a call by day | 0 a warble, 0.5 a dove, 1 a hoopoe | a bird |
  * | `geese` | a string of geese far up | – | the string in the sky |
  * | `snore` `sneeze` | somebody large asleep; somebody with a cold | – | the chest; the head |
- * | `murmur-yes` `murmur-no` | "mm-hm", climbing or falling, in the voice of whoever stands there | – | a nod or a shake |
- * | `song` | one of four lines of a hauling song, 3.5 s | 0, 0.33, 0.67, 1: which line | the singer |
+ * | `murmur-yes` `murmur-no` | "mm-hm", climbing or falling, in the voice of `who`, or else of whoever spoke there last | – | a nod or a shake |
+ * | `song` | one of four lines of a hauling song, 3.5 s, in a voice found the same way | 0, 0.33, 0.67, 1: which line | the singer |
  * | `heave` | a whole crew pulls | how hard | they lean back |
  * | `whistle` | two fingers in the mouth | – | the gesture |
  * | `tongue` `throat` `sip` `slap` | two clicks for an animal; a cleared throat; hot tea; a flat hand on something warm | – | the gesture |
@@ -141,7 +142,9 @@ export class SoundBoard implements GameSound {
   private time = 0
   private paused = false
   private hidden = false
-  private resting = false
+  /** The world has shown its first picture. */
+  private met = false
+  private resting = true
   private opened = false
 
   /** A ready-made `Sound` is for rendering and tests. */
@@ -182,11 +185,11 @@ export class SoundBoard implements GameSound {
 
   unlock(): void {
     const { sound } = this
-    // Keys that are pressed while the game rests do not wake it.
-    if (sound.running || (this.resting && this.opened)) return
+    // Keys that are pressed while the game rests do not wake it. Before the first picture every touch counts, since a browser may turn down the first of them.
+    if (sound.running || (this.resting && this.opened && this.met)) return
     this.opened = true
     sound.unlock()
-    // The first touch may well fall on a page that covers the world.
+    // The first touch may well fall on a page that covers the world, or that waits for it.
     if (this.resting) sound.suspend()
   }
 
@@ -196,7 +199,7 @@ export class SoundBoard implements GameSound {
   }
 
   private rest(): void {
-    const resting = this.paused || this.hidden
+    const resting = this.paused || this.hidden || !this.met
     if (resting === this.resting) return
     this.resting = resting
     if (resting) this.sound.suspend()
@@ -215,7 +218,7 @@ export class SoundBoard implements GameSound {
     this.sound.land(clamp((strength - SOFT) / HARD, 0, 1), surface)
   }
 
-  ride(speed: number | null, surface: Surface): void {
+  ride(speed: number | null, surface: Surface | null): void {
     this.riding = speed !== null
     this.sound.skiff(speed, surface)
   }
@@ -229,27 +232,30 @@ export class SoundBoard implements GameSound {
     this.sound.lens(on)
   }
 
-  murmur(id: string, syllables: number, tone: Tone, { x, y, z }: { x: number; y: number; z: number }): void {
+  murmur(id: string, syllables: number, tone: Tone, at: Where): void {
     const lines = this.people.get(id)?.lines ?? 0
-    const at = { x, y, z }
-    this.people.set(id, { lines: lines + 1, at })
+    const { x, y, z } = typeof at === 'function' ? at() : at
+    const spot = { x, y, z }
+    this.people.set(id, { lines: lines + 1, at: spot })
     // A line is shown for this long; the voice may trail off a little later.
-    this.sound.say({ id, syllables, mood: MOODS[tone], seed: lines, within: Math.max(1.1, syllables * 0.13) + 0.4 }, at)
+    this.sound.say({ id, syllables, mood: MOODS[tone], seed: lines, within: Math.max(1.1, syllables * 0.13) + 0.4 }, typeof at === 'function' ? at : spot)
   }
 
-  play(name: string, { x, y, z, strength = 1 }: { x?: number; y?: number; z?: number; strength?: number } = {}): void {
+  play(name: string, { x, y, z, strength = 1, who }: { x?: number; y?: number; z?: number; strength?: number; who?: string } = {}): void {
     const { sound } = this
-    const at = x === undefined || z === undefined ? undefined : { x, y, z }
+    const spot = x === undefined || z === undefined ? undefined : { x, y, z }
+    // A thing stays where it is while the ears go on.
+    const at = spot && ((): Place => spot)
     switch (name) {
       case 'murmur-yes':
       case 'murmur-no':
-        sound.answer(this.whoever(at), name === 'murmur-yes', at)
+        sound.answer(who ?? this.whoever(spot), name === 'murmur-yes', at)
         break
       case 'song':
-        sound.sing(this.whoever(at), Math.round(strength * 3), at)
+        sound.sing(who ?? this.whoever(spot), Math.round(strength * 3), at)
         break
       case 'water-arrives':
-        sound.awakening(FLOWERING)
+        sound.awakening(FLOWERING, spot)
         break
       default:
         if (SOUND_NAMES.has(name)) sound.play(name as SoundName, strength, at)
@@ -281,8 +287,12 @@ export class SoundBoard implements GameSound {
 
   frame(dt: number, ear: { x: number; y: number; z: number; yaw: number }, { life, height, speed, night, storm }: { life: number; height: number; speed: number; night: number; storm: number }): void {
     const { sound } = this
-    // Whoever has touched the page on the way here need not do so again: they hear the world from its first picture on.
-    if (!this.opened && globalThis.navigator?.userActivation?.hasBeenActive) this.unlock()
+    if (!this.met) {
+      this.met = true
+      this.rest()
+      // Whoever has touched the page on the way here need not do so again.
+      if (globalThis.navigator?.userActivation?.hasBeenActive) this.unlock()
+    }
     this.time += dt
     this.ear.x = ear.x
     this.ear.z = ear.z

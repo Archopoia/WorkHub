@@ -1,6 +1,6 @@
 import type { Rng } from '@/core/rng'
 import { noise2 } from '@/world/noise'
-import { Knob, type Desk, type Place } from './Desk'
+import { Knob, panner, type Desk, type Place } from './Desk'
 import { ease, limit, mix } from './dsp'
 import { Endless, Layer } from './Endless'
 import type { Foundry } from './Foundry'
@@ -27,13 +27,15 @@ const GROUNDS: Record<Surface, Ground> = {
   metal: { sand: 0.2, water: 0, rumble: 1.2 },
   water: { sand: 0, water: 1, rumble: 0.45 },
 }
+/** … and what is left while it leaps from a crest: wind and sail. */
+const LEAP: Ground = { sand: 0, water: 0, rumble: 0 }
 
 /** What goes on without pause. The game writes it, `Devices` reads it. */
 export interface Doings {
   /** Speed of the skiff in metres per second, null on foot. */
   ride: number | null
-  /** What the skiff runs over. */
-  under: Surface
+  /** What the skiff runs over; null while it is in the air. */
+  under: Surface | null
   gliding: boolean
   /** The fire that is nearest, if there is one. */
   fire: Place | null
@@ -61,7 +63,6 @@ export class Devices {
   private readonly hearth: Spot
 
   constructor(desk: Desk, foundry: Foundry, rng: Rng) {
-    const { bus } = desk
     this.sand = new Endless(desk, foundry, order('drift', { heavy: true }), rng.fork('sand'))
     this.bow = new Endless(desk, foundry, order('flow', { kind: 'fall' }), rng.fork('bow'), { length: 6.5, overlap: 1.6, stray: 0.003 })
     this.hull = new Endless(desk, foundry, order('air', { bright: false }), rng.fork('hull'))
@@ -72,7 +73,7 @@ export class Devices {
     this.rumble = new Layer(desk, this.hull.out, 'lowpass', 0.14)
     this.sail = new Layer(desk, this.cloth.out, 'lowpass', 0.25)
     this.keel = singingKeel(desk)
-    for (const layer of [this.spray, this.wave, this.rumble, this.sail, this.keel.layer]) layer.out.connect(bus.effects)
+    for (const layer of [this.spray, this.wave, this.rumble, this.sail, this.keel.layer]) layer.out.connect(desk.steady)
     this.hearth = new Spot(desk, new Layer(desk, this.embers.out, 'lowpass', 0.4), 5)
   }
 
@@ -86,7 +87,7 @@ export class Devices {
     this.thrill += (stir - this.thrill) * (1 - Math.exp(-dt / (stir > this.thrill ? 0.2 : 2)))
     const v = this.pace
     const { ground } = this
-    for (const k of ['sand', 'water', 'rumble'] as const) ground[k] += (GROUNDS[under][k] - ground[k]) * (1 - Math.exp(-dt / 0.2))
+    for (const k of ['sand', 'water', 'rumble'] as const) ground[k] += ((under ? GROUNDS[under] : LEAP)[k] - ground[k]) * (1 - Math.exp(-dt / 0.1))
     const bump = 0.5 + 0.5 * noise2(now * 7.3, 0.5, SEED)
     const drift = 0.5 + 0.5 * noise2(now * 1.1, 8.5, SEED)
     this.spray.set(now, 0.2 * this.presence * ground.sand * v * (0.55 + 0.6 * drift), 700 + 1700 * v, 0.5)
@@ -123,10 +124,9 @@ class Spot {
     private readonly reach: number,
   ) {
     const c = desk.context
-    const panner = 'createStereoPanner' in c ? c.createStereoPanner() : null
-    this.side = panner ? new Knob(panner.pan, 0.12) : null
-    const out = panner ? layer.out.connect(panner) : layer.out
-    out.connect(desk.bus.effects)
+    const turned = panner(c)
+    this.side = turned && new Knob(turned.pan, 0.12)
+    ;(turned ? layer.out.connect(turned) : layer.out).connect(desk.steady)
     const wet = c.createGain()
     wet.gain.value = 0.5
     layer.out.connect(wet).connect(desk.echo.effects)

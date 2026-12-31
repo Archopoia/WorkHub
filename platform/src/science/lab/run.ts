@@ -8,7 +8,7 @@ import { crowdsOf, forecasts, hollowOf, put, questions, watched } from './lived'
 import { dealtAt, groupsAt, growthOf, practiceAt, twinsOf, versions, type Versions } from './pairs'
 import { AS_ASSUMED } from './population'
 import { counting, speaks } from './reads'
-import { PART_IDS, PARTS, sourceOf, type Again, type Finding, type LabReport, type Outcome, type Pairs, type Part } from './report'
+import { PART_IDS, PARTS, sourceOf, type Again, type Headline, type LabReport, type Outcome, type Part } from './report'
 import { shape } from './shape'
 import { firstVisits, numbersAt, thingsAt } from './things'
 import { worlds } from './worlds'
@@ -101,14 +101,14 @@ export function* run(stations: readonly Station[], { seed, people, crowd }: Orde
     people: invented,
     visits,
     places: stations.filter((s) => counting(s).length > 0).map((s) => ({ station: s.id, edition: s.edition, name: s.name, numbers: sourceOf(s) })),
-    breaks: told(parts, 'breaks', places),
-    holds: told(parts, 'holds', places),
+    breaks: foremost(parts, 'breaks'),
+    holds: foremost(parts, 'holds'),
     ...parts,
   }
 }
 
 const over = ({ told: claimed, real }: Again): number => claimed - real
-const uneven = ({ of100 }: Pairs): number => Math.abs(of100.value - 50)
+const uneven = ({ value }: { value: number }): number => Math.abs(value - 50)
 
 /** How grave each finding is among those of its part, and what it is about when one part speaks about several things. */
 const GRAVITY: { [P in Part]: { of(row: LabReport[P][number]): number; about?(row: LabReport[P][number]): string } } = {
@@ -117,14 +117,14 @@ const GRAVITY: { [P in Part]: { of(row: LabReport[P][number]): number; about?(ro
   picked: { of: (r) => 1 - Math.min(...r.after.map((a) => a.inside.value)) },
   shape: { of: (r) => Math.max(...r.after.map((a) => a.sure - a.right.value)) },
   together: { of: (r) => over(r.after) },
-  things: { of: (r) => Math.max(...r.asks.map((a) => Math.abs(a.needed.value - a.read))) },
+  things: { of: (r) => Math.max(...r.each.flatMap((t) => t.asks.map((a) => Math.abs(a.needed.value - a.read)))) },
   numbers: { of: (r) => Math.max(...r.off.map((o) => Math.abs(o.guessed.value))) },
   // That places could be hollow is told among the faults; here it is the gravest of the worlds that may well be ours.
   worlds: { of: (r) => (r.world === 'hollow' ? -1 : over(r.after)) },
-  practice: { of: (r) => Math.max(...r.skills.map((s) => uneven(s.pairs))) },
-  groups: { of: (r) => Math.max(...r.skills.map((s) => uneven(s.pairs))) },
-  dealt: { of: (r) => uneven(r.pairs) },
-  twins: { of: (r) => uneven(r.pairs), about: (r) => r.twin },
+  practice: { of: (r) => Math.max(...r.skills.map((s) => uneven(s.ahead))) },
+  groups: { of: (r) => Math.max(...r.skills.map((s) => uneven(s.ahead))) },
+  dealt: { of: (r) => uneven(r.pairs.of100) },
+  twins: { of: (r) => uneven(r.pairs.of100), about: (r) => r.twin },
   growth: { of: (r) => r.grew - r.shown.value },
   faults: { of: () => 0, about: (r) => r.fault },
   forecasts: { of: (r) => -r.beyondEase.value, about: (r) => r.kind },
@@ -132,23 +132,17 @@ const GRAVITY: { [P in Part]: { of(row: LabReport[P][number]): number; about?(ro
   watch: { of: () => 0, about: (r) => r.about },
 }
 
-/** The gravest sentence of every part that broke somewhere, or of every one that held everywhere. */
-function told(parts: Pick<LabReport, Part>, outcome: Extract<Outcome, 'breaks' | 'holds'>, places: readonly Station[]): LabReport['breaks'] {
-  const from = <P extends Part>(part: P): LabReport['breaks'] => {
+/** The gravest finding of every part that broke somewhere, or of every one that held everywhere. */
+function foremost(parts: Pick<LabReport, Part>, outcome: Extract<Outcome, 'breaks' | 'holds'>): Headline[] {
+  const from = <P extends Part>(part: P): Headline[] => {
     const { of, about = () => '' } = GRAVITY[part]
     const rows: Array<LabReport[P][number]> = [...parts[part]]
     return [...new Set(rows.map(about))].flatMap((subject) => {
       const own = rows.filter((r) => about(r) === subject)
       if (outcome === 'holds' && own.some((r) => r.outcome !== 'holds')) return []
-      const [gravest] = own.filter((r) => r.outcome === outcome).sort((a, b) => of(b) - of(a))
-      return gravest ? [{ part, says: at(gravest, places) }] : []
+      const [first] = own.filter((r) => r.outcome === outcome).sort((a, b) => of(b) - of(a))
+      return first ? [{ part, row: rows.indexOf(first) }] : []
     })
   }
   return PART_IDS.flatMap((p) => from(p))
-}
-
-/** With the name of the place in front, as soon as there are several to confuse. */
-function at(finding: Finding, places: readonly Station[]): Text {
-  const station = places.length > 1 && 'station' in finding ? places.find((s) => s.id === finding.station) : undefined
-  return station ? { en: `${station.name.en}: ${finding.says.en}`, fr: `${station.name.fr} : ${finding.says.fr}` } : finding.says
 }

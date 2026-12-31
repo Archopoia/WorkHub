@@ -3,13 +3,14 @@ import { join, resolve } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createRng } from '@/core/rng'
 import { busyPlay, EXHIBITS, perform, type Exhibit } from '@/dev/sound'
-import { ACTS, MOODS, RING, Sound, WORDS, type Scene, type SoundName, type Volumes } from '@/engine/audio'
+import { ACTS, MOODS, RING, Sound, WORDS, type Scene, type SoundName, type Volumes, type Water } from '@/engine/audio'
 import { STUFFS } from '@/engine/audio/contacts'
 import { Filter, type Take } from '@/engine/audio/dsp'
 import { Foundry } from '@/engine/audio/Foundry'
 import { KIT, type Piece } from '@/engine/audio/kit'
+import { Music } from '@/engine/audio/Music'
 import { bake, order, type Order } from '@/engine/audio/recipes'
-import { compose } from '@/engine/audio/score'
+import { bloom, compose } from '@/engine/audio/score'
 import { DEFAULT_SETTINGS, settings } from '@/game/settings'
 import { SOUND_NAMES, SoundBoard } from '@/game/SoundBoard'
 import { DOMAIN_IDS } from '@/science/taxonomy'
@@ -136,6 +137,11 @@ const each = (input: Channels, act: (x: number, i: number, c: number) => number)
 function tuned(type: string, hz: number, q: number, gain: number): readonly [b0: number, b1: number, b2: number, a1: number, a2: number] {
   const w = (2 * Math.PI * Math.min(hz, RATE * 0.499)) / RATE
   const [c, a] = [Math.cos(w), 10 ** (gain / 40)]
+  if (type === 'highshelf') {
+    const [k, s0] = [Math.sin(w) * Math.sqrt(2 * a), a + 1 - (a - 1) * c]
+    const top = a + 1 + (a - 1) * c
+    return [(a * (top + k)) / (s0 + k), (-2 * a * (a - 1 + (a + 1) * c)) / (s0 + k), (a * (top - k)) / (s0 + k), (2 * (a - 1 - (a + 1) * c)) / (s0 + k), (s0 - k) / (s0 + k)]
+  }
   const pass = type === 'lowpass' || type === 'highpass'
   const alpha = Math.sin(w) / (2 * (pass ? 10 ** (q / 20) : q))
   const s = type === 'lowpass' ? 1 - c : 1 + c
@@ -300,6 +306,10 @@ const HEADROOM = 2
 
 const foundry = new Foundry()
 
+/** The open desert, and somebody who stands in the middle of it. */
+const DESERT = { life: 0, height: 0, speed: 0, night: 0, storm: 0 }
+const HERE = { x: 0, y: 1.6, z: 0, yaw: 0 }
+
 /** A SoundBoard over the desk on paper, and what it lets through. */
 class Listener {
   readonly paper = new Paper()
@@ -310,6 +320,11 @@ class Listener {
     this.sound = new Sound({ context: this.paper as unknown as BaseAudioContext, foundry })
     this.ears = new SoundBoard(this.sound)
     this.sound.setVolumes(volumes)
+  }
+
+  /** One picture of the world. */
+  look(ear: Partial<typeof HERE> = {}, around: Partial<typeof DESERT> = {}): void {
+    this.ears.frame(0.01, { ...HERE, ...ear }, { ...DESERT, ...around })
   }
 
   /** Lets some time pass and returns what is heard meanwhile, left and right. */
@@ -329,6 +344,10 @@ class Listener {
 
 const exhibit = (name: string): Exhibit => EXHIBITS.find((e) => e.name === name) as Exhibit
 const top = (...channels: Float32Array[]): number => channels.reduce((most, x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), most), 0)
+/** Strength of a stretch of sound, decibels. */
+const level = (x: Float32Array): number => decibels(Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length))
+/** Decibels by which the right ear hears more than the left. */
+const leaning = ([left, right]: readonly [Float32Array, Float32Array]): number => level(right) - level(left)
 
 /** Loudness of the strongest tenth of a second as ears weigh it (ITU-R BS.1770, mono on both sides), in LUFS. */
 function loudness({ rate, channels }: Take, gain: number): number {
@@ -351,6 +370,34 @@ function delay({ rate, channels }: Take): number {
   const force = Array.from({ length: Math.floor(x.length / step) }, (_, k) => Math.hypot(...x.subarray(k * step, (k + 4) * step)))
   const most = Math.max(...force)
   return force.findIndex((f) => f > most / 10)
+}
+
+/** The strongest tone in a take, in semitones as MIDI counts them. */
+function pitchOf({ rate, channels }: Take): number {
+  const n = 2 ** 15
+  const x = channels[0] as Float32Array
+  let re = Float64Array.from({ length: n }, (_, i) => at(x, i) * (i < x.length ? Math.sin((Math.PI * i) / Math.min(n, x.length)) ** 2 : 0))
+  let im = new Float64Array(n)
+  // A Fourier transform that sorts itself while it goes (Stockham).
+  for (let half = n / 2, step = 1; half >= 1; half /= 2, step *= 2) {
+    const [r, j] = [new Float64Array(n), new Float64Array(n)]
+    for (let p = 0; p < half; p++) {
+      const [c, s] = [Math.cos((Math.PI * p) / half), -Math.sin((Math.PI * p) / half)]
+      for (let q = 0; q < step; q++) {
+        const [a, b, to] = [q + step * p, q + step * (p + half), q + 2 * step * p]
+        const [dr, di] = [at(re, a) - at(re, b), at(im, a) - at(im, b)]
+        r[to] = at(re, a) + at(re, b)
+        j[to] = at(im, a) + at(im, b)
+        r[to + step] = dr * c - di * s
+        j[to + step] = dr * s + di * c
+      }
+    }
+    ;[re, im] = [r, j]
+  }
+  let most = 1
+  const force = (k: number): number => at(re, k) ** 2 + at(im, k) ** 2
+  for (let k = Math.ceil((60 * n) / rate); k < n / 2; k++) if (force(k) > force(most)) most = k
+  return 69 + 12 * Math.log2((most * rate) / n / 440)
 }
 
 const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length
@@ -470,8 +517,21 @@ describe('the kit', () => {
     const loud = (name: SoundName, i = 0): number => facts(WORDS[name].pieces[i] as Piece).loud
     for (const [one, other] of [['ring', 'tock'], ['heron', 'heron-dry']] as const) expect(Math.abs(loud(one) - loud(other)), one).toBeLessThan(1)
     WORDS['pool-up'].pieces.forEach((_, i) => expect(Math.abs(loud('pool-up', i) - loud('pool-down', i)), `level ${i}`).toBeLessThan(1))
+    // However firmly a place asks for one of them.
+    for (const name of ['ring', 'tock', 'heron', 'heron-dry', 'pool-up', 'pool-down'] as const) expect(WORDS[name].least, name).toBe(1)
     const said = (yes: boolean): number => mean(['mara', 'odo', 'ines', 'bako', 'keeper'].flatMap((speaker) => [0, 1].map((i) => loudness(bake(order('answer', { speaker, yes }, i)), 1))))
     expect(Math.abs(said(true) - said(false))).toBeLessThan(1.5)
+  })
+
+  it('sounds A, B, D or E wherever a thing has a pitch', () => {
+    for (const name of ['pool-up', 'pool-down', 'string', 'sounding-stone', 'mirror', 'pigment', 'ring', 'bell', 'goat-bell', 'gong', 'whistle', 'bird'] as const) {
+      const { pieces } = WORDS[name]
+      for (const piece of pieces) {
+        // As far as it strays it stays the same note.
+        expect(piece.stray, name).toBeLessThan(0.02)
+        for (const t of takes(piece)) expect([9, 11, 2, 4], name).toContain(Math.round(pitchOf(t)) % 12)
+      }
+    }
   })
 
   it('gives everybody the same loudness, whoever speaks and in whatever mood', () => {
@@ -513,6 +573,17 @@ describe('the score', () => {
     }
   })
 
+  it('flowers in a scale that has the notes of the water', () => {
+    for (const region of RING)
+      for (const seconds of [18, 30]) {
+        const notes = bloom(region, seconds, createRng(region)).notes.filter((n) => n.instrument !== 'drum')
+        const all = notes.reduce((sum, n) => sum + n.length, 0)
+        // One bright chord in passing may be strange.
+        const classes = Array.from({ length: 12 }, (_, k) => k).filter((k) => notes.reduce((sum, n) => sum + (n.pitch % 12 === k ? n.length : 0), 0) > all * 0.02)
+        expect(new Set([...classes, 9, 11, 2, 4]).size, region).toBeLessThanOrEqual(7)
+      }
+  })
+
   it('leaves whoever works in peace', () => {
     for (const region of RING) for (const act of ['work', 'hush'] as const) expect(written({ region, act, life: 1 })).toEqual([])
   })
@@ -521,7 +592,9 @@ describe('the score', () => {
 /** Writes down what the board tells the machine, and does nothing. */
 function witness(): { board: SoundBoard; told: Array<[method: string, ...args: unknown[]]> } {
   const told: Array<[string, ...unknown[]]> = []
-  const sound = new Proxy({}, { get: (_, method) => (method === 'running' ? true : (...args: unknown[]) => void told.push([String(method), ...structuredClone(args)])) })
+  // A place that can be asked again is written down as it is now.
+  const settled = (x: unknown): unknown => (typeof x === 'function' ? structuredClone((x as () => unknown)()) : structuredClone(x))
+  const sound = new Proxy({}, { get: (_, method) => (method === 'running' ? true : (...args: unknown[]) => void told.push([String(method), ...args.map(settled)])) })
   return { board: new SoundBoard(sound as Sound), told }
 }
 
@@ -577,10 +650,36 @@ describe('the board', () => {
     expect(near?.slice(1, 3)).toEqual(['odile', true])
     expect(far?.[1]).not.toBe('odile')
     expect(far?.[2]).toBe(false)
+    board.play('murmur-yes', { x: -20, z: 4, who: 'odile' })
+    expect(told.filter(([method]) => method === 'answer').at(-1)?.[1]).toBe('odile')
   })
 })
 
+/** A browser in which every audio system that is opened can be looked at. The clock of the page stands still until it is told to go on. */
+function machines(): Paper[] {
+  vi.useFakeTimers()
+  const opened: Paper[] = []
+  vi.stubGlobal(
+    'AudioContext',
+    class extends Paper {
+      constructor() {
+        super()
+        opened.push(this)
+      }
+      resume = (): Promise<void> => Promise.resolve(void (this.state = 'running'))
+      suspend = (): Promise<void> => Promise.resolve(void (this.state = 'suspended'))
+      close = (): Promise<void> => Promise.resolve(void (this.state = 'closed'))
+    },
+  )
+  return opened
+}
+
 describe('silence', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.stubGlobal('AudioContext', undefined)
+  })
+
   it('is all there is before somebody has touched something', async () => {
     const { paper, ears } = new Listener()
     const go = perform(ears, busyPlay(3))
@@ -589,22 +688,9 @@ describe('silence', () => {
     ears.dispose()
   })
 
-  it('opens the audio system with the first gesture and not before, and closes it in the end', async () => {
-    vi.useFakeTimers()
-    const opened: Array<Paper & { resume: () => Promise<void>; suspend: () => Promise<void>; close: () => Promise<void> }> = []
-    vi.stubGlobal(
-      'AudioContext',
-      class extends Paper {
-        constructor() {
-          super()
-          opened.push(this as never)
-        }
-        resume = (): Promise<void> => Promise.resolve(void (this.state = 'running'))
-        suspend = (): Promise<void> => Promise.resolve(void (this.state = 'suspended'))
-        close = (): Promise<void> => Promise.resolve(void (this.state = 'closed'))
-      },
-    )
-    const ears = new SoundBoard()
+  it('opens the audio system with the first gesture and not before, and closes it in the end', () => {
+    const opened = machines()
+    const ears = new SoundBoard(new Sound({ foundry }))
     void ears.prepare()
     const go = perform(ears, busyPlay(2))
     for (let t = 0; t < 2; t += 0.1) go(t)
@@ -623,8 +709,52 @@ describe('silence', () => {
     ears.dispose()
     vi.advanceTimersByTime(400)
     expect(opened[0]?.state).toBe('closed')
-    vi.useRealTimers()
-    vi.stubGlobal('AudioContext', undefined)
+  })
+
+  it('needs one audio system for each game, however often somebody touches the page or looks away', () => {
+    const opened = machines()
+    for (let game = 0; game < 3; game++) {
+      const ears = new SoundBoard(new Sound({ foundry }))
+      for (let i = 0; i < 50; i++) ears.unlock()
+      vi.advanceTimersByTime(400)
+      // Touched, but there is no world yet.
+      expect(opened[game]?.state).toBe('suspended')
+      ears.frame(0.02, HERE, DESERT)
+      expect(opened[game]?.state).toBe('running')
+      // A pause that is over before the machine has fallen asleep.
+      for (let i = 0; i < 9; i++) {
+        ears.pause(true)
+        vi.advanceTimersByTime(30)
+        ears.pause(false)
+        vi.advanceTimersByTime(30)
+      }
+      vi.advanceTimersByTime(400)
+      expect(opened[game]?.state).toBe('running')
+      ears.dispose()
+      ears.dispose()
+      for (const act of [() => ears.unlock(), () => ears.pause(true), () => ears.pause(false), () => ears.frame(0.02, HERE, DESERT), () => ears.play('water-arrives'), () => ears.murmur('mara', 4, 'speech', HERE)]) act()
+      vi.advanceTimersByTime(400)
+      expect(opened.map(({ state }) => state)).toEqual(Array.from({ length: game + 1 }, () => 'closed'))
+    }
+  })
+
+  it('is all there is while the world is still on its way, and comes back when its pictures stop', async () => {
+    const listener = new Listener()
+    const { ears } = listener
+    const riding = (): void => {
+      ears.ride(20, 'sand')
+      listener.look({}, { speed: 20 })
+    }
+    ears.unlock()
+    // Whatever covers the page while it loads, and goes away again.
+    ears.pause(true)
+    ears.pause(false)
+    expect(top(...(await listener.hear(0.5)))).toBe(0)
+    expect(top(...(await listener.hear(2, riding)))).toBeGreaterThan(0.05)
+    await listener.hear(5)
+    expect(top(...(await listener.hear(0.3)))).toBeLessThan(1e-3)
+    expect(top(...(await listener.hear(1, riding)))).toBeGreaterThan(0.05)
+    ears.dispose()
   })
 
   it('opens with the first picture of the world where the page has been touched on the way there', () => {
@@ -668,19 +798,174 @@ describe('silence', () => {
   })
 })
 
+/** Somebody who listens while everything still has to be baked, by a worker that finishes a sound only when it is told to. */
+function impatient(): { sound: Sound; paper: Paper; baking: Order[]; finish: () => void } {
+  const baking: Order[] = []
+  let answer: (event: { data: Take }) => void = () => {}
+  vi.stubGlobal(
+    'Worker',
+    class {
+      set onmessage(to: typeof answer) {
+        answer = to
+      }
+      postMessage = (o: Order): void => void baking.push(o)
+    },
+  )
+  const slow = new Foundry()
+  vi.stubGlobal('Worker', undefined)
+  const paper = new Paper()
+  const sound = new Sound({ context: paper as unknown as BaseAudioContext, foundry: slow })
+  sound.unlock()
+  const finish = (): void => {
+    baking.shift()
+    answer({ data: { rate: 24000, channels: [new Float32Array(24000)] } })
+  }
+  return { sound, paper, baking, finish }
+}
+
+describe('the kiln', () => {
+  it('bakes first what somebody is waiting to hear', () => {
+    const { sound, paper, baking, finish } = impatient()
+    for (let i = 0; i < 40; i++) finish()
+    paper.currentTime = 5
+    sound.play('knock')
+    sound.say({ id: 'mara', syllables: 9, mood: 'calm', seed: 0 })
+    // One is in the oven and one is at the door.
+    finish()
+    finish()
+    expect(baking.map(({ recipe }) => recipe)).toEqual(['murmur', 'knock'])
+  })
+
+  it('leaves out what comes too late instead of coming too late with everything', () => {
+    const { sound, paper, baking, finish } = impatient()
+    // All that is baked ahead is there before the story begins.
+    while (baking.length > 0) finish()
+    sound.setListener(HERE)
+    sound.awakening(18, HERE)
+    let baked = 0
+    const before = paper.started
+    // Now a sound takes a sixth of a second, and there are more than ten notes in every one.
+    for (let step = 1; step < 18 * 20; step++) {
+      paper.currentTime += 0.05
+      sound.setListener(HERE)
+      sound.tick()
+      if (step % 3 !== 0 || baking.length === 0) continue
+      finish()
+      baked++
+    }
+    expect(baked).toBeGreaterThan(80)
+    // Water and drops are at hand; of the notes that could be baked, most are heard.
+    expect(paper.started - before).toBeGreaterThan(baked * 0.7)
+  })
+
+  it('says nothing any more when the moment for it is over', () => {
+    const { sound, paper, finish } = impatient()
+    for (const [wait, heard] of [[0.3, 1], [1.5, 0]] as const) {
+      const before = paper.started
+      sound.say({ id: 'mara', syllables: 9, mood: 'calm', seed: wait })
+      paper.currentTime += wait
+      for (let i = 0; i < 3; i++) finish()
+      expect(paper.started - before).toBe(heard)
+    }
+  })
+})
+
 describe('the mix', () => {
-  it('lets everybody speak from where they stand', async () => {
-    for (const side of [-1, 1]) {
-      const listener = new Listener({ music: 0, ambience: 0 })
+  it('lets everybody speak from where they are, also while they walk', async () => {
+    const listener = new Listener({ music: 0, ambience: 0 })
+    listener.ears.unlock()
+    let x = -5
+    listener.look()
+    listener.ears.murmur('mara', 14, 'speech', () => ({ x, y: 1.6, z: -2 }))
+    expect(leaning(await listener.hear(0.8, () => listener.look()))).toBeLessThan(-6)
+    x = 5
+    await listener.hear(0.3, () => listener.look())
+    expect(leaning(await listener.hear(0.8, () => listener.look()))).toBeGreaterThan(6)
+    listener.ears.dispose()
+  })
+
+  it('leaves a thing where it is while the ears turn away and leave', async () => {
+    const listener = new Listener({ music: 0, ambience: 0 })
+    listener.ears.unlock()
+    listener.look()
+    listener.ears.play('kettle', { x: 3, z: 0 })
+    const near = await listener.hear(1.2, () => listener.look())
+    expect(leaning(near)).toBeGreaterThan(6)
+    await listener.hear(0.4, () => listener.look({ yaw: Math.PI }))
+    const turned = await listener.hear(0.8, () => listener.look({ yaw: Math.PI }))
+    expect(leaning(turned)).toBeLessThan(-6)
+    await listener.hear(0.4, () => listener.look({ z: 400 }))
+    expect(level((await listener.hear(0.5, () => listener.look({ z: 400 })))[1])).toBeLessThan(level(turned[0]) - 15)
+    listener.ears.dispose()
+  })
+
+  it('lets a voice through beside a stream, and closes the gap behind it', async () => {
+    const stream = { kind: 'stream', size: 0.8, at: [{ x: 3, z: 60 }, { x: 3, z: 0 }, { x: 3, z: -60 }] } as const
+    const middle = ([x]: readonly [Float32Array, Float32Array]): number => {
+      const band = x.slice()
+      new Filter('band', RATE, 1500, 0.8).over(band)
+      return level(band)
+    }
+    const beside = (volumes: Partial<Volumes>, waters: Water[]): { next: (seconds: number) => Promise<number>; ears: SoundBoard } => {
+      const listener = new Listener({ music: 0, effects: 0, ...volumes })
+      for (const water of waters) listener.ears.waters.add(water)
       listener.ears.unlock()
-      const heard = await listener.hear(1.6, (t) => {
-        listener.ears.frame(0.01, { x: 0, y: 1.6, z: 0, yaw: 0 }, { life: 0, height: 0, speed: 0, night: 0, storm: 0 })
-        if (t === 0) listener.ears.murmur('mara', 9, 'speech', { x: 5 * side, y: 1.6, z: -2 })
-      })
-      const [left, right] = heard.map((x) => decibels(Math.hypot(...x.subarray(0, 48000)))) as [number, number]
-      expect((right - left) * side).toBeGreaterThan(6)
+      return { ears: listener.ears, next: async (seconds) => middle(await listener.hear(seconds, () => listener.look())) }
+    }
+    const says = ({ ears }: { ears: SoundBoard }): void => ears.murmur('ines', 14, 'speech', { x: 0.5, y: 1.6, z: -2 })
+    const water = beside({ voices: 0 }, [stream])
+    await water.next(1.3)
+    const before = await water.next(1)
+    says(water)
+    await water.next(0.3)
+    const during = await water.next(1.4)
+    await water.next(2.5)
+    const after = await water.next(1)
+    expect(during - Math.min(before, after)).toBeLessThan(-5)
+    // Whoever has to talk against water speaks up.
+    const [there, alone] = [beside({ ambience: 0 }, [stream]), beside({ ambience: 0 }, [])]
+    const voices: number[] = []
+    for (const place of [there, alone]) {
+      await place.next(0.1)
+      says(place)
+      await place.next(0.3)
+      voices.push(await place.next(1.4))
+    }
+    expect(at(voices, 0) - at(voices, 1)).toBeGreaterThan(3)
+    expect(at(voices, 0)).toBeGreaterThan(during)
+    for (const { ears } of [water, there, alone]) ears.dispose()
+  })
+
+  it('hears what happens at hand though the same has just happened far away', () => {
+    const { ears, paper } = new Listener()
+    ears.unlock()
+    const adds = (x: number): number => {
+      const before = paper.started
+      ears.play('contact-sand', { x, z: 0, strength: 0.05 })
+      return paper.started - before
+    }
+    ears.frame(0.01, HERE, DESERT)
+    expect([adds(40), adds(1), adds(1.5), adds(40)]).toEqual([1, 1, 0, 0])
+    ears.dispose()
+  })
+
+  it('wakes a spring where it is', async () => {
+    // Its music comes from everywhere and would only have to be baked.
+    const music = vi.spyOn(Music.prototype, 'tick').mockImplementation(() => {})
+    const heard: Array<readonly [Float32Array, Float32Array]> = []
+    for (const x of [5, 110]) {
+      const listener = new Listener({ ambience: 0 })
+      listener.ears.unlock()
+      listener.look()
+      listener.ears.play('water-arrives', { x, z: 0 })
+      await listener.hear(2, () => listener.look())
+      heard.push(await listener.hear(0.7, () => listener.look()))
       listener.ears.dispose()
     }
+    music.mockRestore()
+    const [near, far] = heard as [(typeof heard)[number], (typeof heard)[number]]
+    expect(leaning(near)).toBeGreaterThan(6)
+    expect(level(near[1]) - level(far[1])).toBeGreaterThan(10)
   })
 
   it('hears a river where its water is, not where its bed is', async () => {
@@ -691,7 +976,7 @@ describe('the mix', () => {
     const adds = async (): Promise<number> => {
       const [wet, dry] = (await Promise.all(
         [river, desert].map(async (listener) => {
-          const stand = (): void => listener.ears.frame(0.01, { x: 0, y: 1.6, z: 0, yaw: 0 }, { life: 0, height: 0, speed: 0, night: 0, storm: 0 })
+          const stand = (): void => listener.look()
           await listener.hear(1.5, stand)
           return (await listener.hear(1, stand))[0]
         }),

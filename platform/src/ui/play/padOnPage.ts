@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { readPads } from '@/engine/input/pads'
 
 /** Buttons that lead back, and the one that presses. */
 const BACK = [1, 9]
@@ -49,11 +50,11 @@ export function usePadOnPage(ref: React.RefObject<HTMLElement | null>, onBack: (
       frame = requestAnimationFrame(look)
       const dt = Math.min(0.1, (now - before) / 1000)
       before = now
-      const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard')
+      const pads = readPads()
       const page = ref.current
-      if (!pad || !page) return
-      const held = new Set(pad.buttons.flatMap((b, i) => (b.pressed ? [i] : [])))
-      const [x = 0, y = 0, , scroll = 0] = pad.axes
+      if (!pads || !page) return
+      const held = new Set(pads.down)
+      const [x, y, , scroll] = pads.axes
       if (y > TILT) held.add(13)
       if (y < -TILT) held.add(12)
       if (x > TILT) held.add(15)

@@ -32,7 +32,7 @@ export interface Versions {
   /** Somebody who is new. */
   fresh: Shown[]
   /** The same person after training: read without our correction, and with it. */
-  plain: Shown[]
+  uncorrected: Shown[]
   corrected: Shown[]
   /** The same training, with our correction, in worlds where coming back gives nothing, or twice as much as we think. */
   noGain: Shown[]
@@ -58,7 +58,7 @@ const YEAR = [0, 122, 243, 365]
 
 /** Plays every version of every person at one place. One yield per person, saying how many visits it took. */
 export function* versions(station: Station, stations: readonly Station[], people: number, rng: Rng): Generator<number, Versions> {
-  const out: Versions = { truth: [], fresh: [], plain: [], corrected: [], noGain: [], doubleGain: [], best: [], one: [], atEase: [], illAtEase: [], trainer: [], rusher: [], grown: [], steady: [], asked: [], askedAnyway: [] }
+  const out: Versions = { truth: [], fresh: [], uncorrected: [], corrected: [], noGain: [], doubleGain: [], best: [], one: [], atEase: [], illAtEase: [], trainer: [], rusher: [], grown: [], steady: [], asked: [], askedAnyway: [] }
   const skills = skillsAt(station)
   for (let i = 0; i < people; i++) {
     const own = rng.fork(i)
@@ -77,7 +77,7 @@ export function* versions(station: Station, stations: readonly Station[], people
     const trained = play(someone, AS_ASSUMED, known)
     out.truth.push(skills.map((s) => skillOn(someone, plan.day)[s]))
     out.fresh.push(read([play(someone, AS_ASSUMED, {})]))
-    out.plain.push(read([{ ...trained, familiar: 0 }]))
+    out.uncorrected.push(read([{ ...trained, familiar: 0 }]))
     out.corrected.push(read([trained]))
     out.noGain.push(read([play(someone, { ...AS_ASSUMED, gain: 0 }, known)]))
     out.doubleGain.push(read([play(someone, { ...AS_ASSUMED, gain: 2 * AS_ASSUMED.gain }, known)]))
@@ -129,12 +129,12 @@ function inPairs(lead: Estimate, shown: readonly number[], truth: readonly numbe
   return { lead: brief(lead), of100: brief({ value: share(lead.value), low: share(lead.low), high: share(lead.high) }) }
 }
 
-const even = (p: Pairs): Outcome => lies(p.of100, EVEN[0], EVEN[1])
+const even = (of100: Estimate): Outcome => lies(of100, EVEN[0], EVEN[1])
 
 const SAYS = {
   practice: {
-    en: 'At equal skill, somebody who has played here five times is shown ahead of a newcomer in “{skill}” in {corrected} of 100 pairs, and 50 is fair. Without our correction it would be {plain}. If we kept the best of four visits, it would be {best}.',
-    fr: 'À compétence égale, une personne qui a déjà joué ici cinq fois est montrée devant une nouvelle venue pour « {skill} » dans {corrected} paires sur 100, et 50 est juste. Sans notre correction, ce serait {plain}. Si nous gardions la meilleure de quatre visites, ce serait {best}.',
+    en: 'At equal skill, somebody who has played here five times is shown ahead of a newcomer in “{skill}” in {ahead} of 100 pairs, and 50 is fair. Without our correction it would be {uncorrected}. If we kept the best of four visits, it would be {best}.',
+    fr: 'À compétence égale, une personne qui a déjà joué ici cinq fois est montrée devant une nouvelle venue pour « {skill} » dans {ahead} paires sur 100, et 50 est juste. Sans notre correction, ce serait {uncorrected}. Si nous gardions la meilleure de quatre visites, ce serait {best}.',
   },
   groups: {
     en: 'With exactly the same “{skill}”, people who play video games a lot are shown ahead of people who hardly do in {ahead} of 100 pairs, and 50 is fair.',
@@ -177,27 +177,27 @@ const column = (rows: readonly Shown[], s: number): number[] => rows.map((r) => 
 const against = (v: Versions, s: number, ones: readonly Shown[], others: readonly Shown[] = v.fresh): Pairs => ahead(column(ones, s), column(others, s), column(v.truth, s))
 
 /** The skill for which a comparison is furthest from fair. */
-function furthest<T extends { pairs: Pairs }>(skills: readonly T[]): T | undefined {
-  const off = ({ pairs }: T): number => Math.abs(pairs.of100.value - 50)
+function furthest<T extends { ahead: Estimate }>(skills: readonly T[]): T | undefined {
+  const off = ({ ahead: { value } }: T): number => Math.abs(value - 50)
   return [...skills].sort((a, b) => off(b) - off(a))[0]
 }
 
-/** Training at one place, without our correction, with it, and with the best of four visits. */
+/** Training at one place, with our correction, without it, and with the best of four visits. */
 export function practiceAt(station: Station, v: Versions): LabReport['practice'] {
-  const skills = skillsAt(station).map((skill, s) => ({ skill, pairs: against(v, s, v.corrected), plain: against(v, s, v.plain), best: against(v, s, v.best, v.one) }))
+  const skills = skillsAt(station).map((skill, s) => ({ skill, ahead: against(v, s, v.corrected).of100, uncorrected: against(v, s, v.uncorrected).of100, best: against(v, s, v.best, v.one).of100 }))
   const worst = furthest(skills)
   if (!worst) return []
-  const says = trBoth(SAYS.practice, { skill: facet(worst.skill).name, corrected: plain(worst.pairs.of100.value), plain: plain(worst.plain.of100.value), best: plain(worst.best.of100.value) })
-  return [{ station: station.id, people: v.truth.length, outcome: gravest(skills.map((s) => even(s.pairs))), says, skills }]
+  const says = trBoth(SAYS.practice, { skill: facet(worst.skill).name, ahead: plain(worst.ahead.value), uncorrected: plain(worst.uncorrected.value), best: plain(worst.best.value) })
+  return [{ station: station.id, people: v.truth.length, outcome: gravest(skills.map((s) => even(s.ahead))), says, skills }]
 }
 
 /** Much and little ease with games at equal skill, at one place. */
 export function groupsAt(station: Station, v: Versions): LabReport['groups'] {
-  const skills = skillsAt(station).map((skill, s) => ({ skill, pairs: against(v, s, v.atEase, v.illAtEase) }))
+  const skills = skillsAt(station).map((skill, s) => ({ skill, ahead: against(v, s, v.atEase, v.illAtEase).of100 }))
   const worst = furthest(skills)
   if (!worst) return []
-  const says = trBoth(SAYS.groups, { skill: facet(worst.skill).name, ahead: plain(worst.pairs.of100.value) })
-  return [{ station: station.id, people: v.truth.length, outcome: gravest(skills.map((s) => even(s.pairs))), says, skills }]
+  const says = trBoth(SAYS.groups, { skill: facet(worst.skill).name, ahead: plain(worst.ahead.value) })
+  return [{ station: station.id, people: v.truth.length, outcome: gravest(skills.map((s) => even(s.ahead))), says, skills }]
 }
 
 /**
@@ -221,7 +221,7 @@ export function dealtAt(station: Station, firsts: readonly First[]): LabReport['
     if (!one || !other || one === other) return []
     const pairs = inPairs(around(one.middle - other.middle, Math.sqrt(one.error + other.error)), at, firsts.map((f) => f.someone.person.skill[skill]))
     const says = trBoth(SAYS.dealt, { skill: facet(skill).name, one: one.name, other: other.name, ahead: plain(pairs.of100.value) })
-    return [{ station: station.id, skill, people: firsts.length, outcome: even(pairs), says, pairs }]
+    return [{ station: station.id, skill, people: firsts.length, outcome: even(pairs.of100), says, pairs }]
   })
   return found.sort((a, b) => b.pairs.of100.value - a.pairs.of100.value).slice(0, 1)
 }
@@ -238,11 +238,11 @@ export function twinsOf(all: Twins): LabReport['twins'] {
     return { lead: middle(rows.map((r) => r.lead)), of100: middle(rows.map((r) => r.of100)) }
   }
   const often = (pick: (v: Versions) => readonly boolean[]): Text => of100(mean(all.flatMap(({ versions: v }) => pick(v).map(Number))))
-  const found = { trainer: over((v) => v.trainer), told: over((v) => v.plain), rusher: over((v) => v.rusher), 'more-gain': over((v) => v.doubleGain), 'no-gain': over((v) => v.noGain) }
+  const found = { trainer: over((v) => v.trainer), told: over((v) => v.uncorrected), rusher: over((v) => v.rusher), 'more-gain': over((v) => v.doubleGain), 'no-gain': over((v) => v.noGain) }
   const asked = { noticed: often((v) => v.asked), anyway: often((v) => v.askedAnyway) }
   return (['trainer', 'told', 'rusher', 'more-gain', 'no-gain'] as const).map((twin) => {
     const pairs = found[twin]
-    return { twin, people: everybody(all), outcome: even(pairs), says: trBoth(SAYS[twin], { ahead: plain(pairs.of100.value), ...asked }), pairs }
+    return { twin, people: everybody(all), outcome: even(pairs.of100), says: trBoth(SAYS[twin], { ahead: plain(pairs.of100.value), ...asked }), pairs }
   })
 }
 

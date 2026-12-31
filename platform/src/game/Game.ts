@@ -6,6 +6,7 @@ import { Guide, type Waypoint } from '@/engine/player/Guide'
 import { covers, floorUnder, MOVEMENT, topAt } from '@/engine/player/Mover'
 import { skirt } from '@/engine/player/skirt'
 import { Player, type PlayerLook } from '@/engine/player/Player'
+import { Updrafts } from '@/engine/player/updrafts'
 import { firstPace, Governor, keepPace, QUALITIES, type Pace, type Quality } from '@/engine/render/Governor'
 import { inkGlobals, sunDirection } from '@/engine/render/InkMaterial'
 import { InkPipeline } from '@/engine/render/InkPipeline'
@@ -83,6 +84,8 @@ export class Game {
   readonly company: Company
   readonly plume: Plume
   readonly looks: Looks
+  /** Warm air over woken water and hot stone. */
+  readonly updrafts = new Updrafts()
   sound: GameSound
   /** The pause page is asked for; the shell shows it. */
   onPause: () => void = () => {}
@@ -132,6 +135,7 @@ export class Game {
     this.world = world
     this.pipeline = new InkPipeline(canvas, { preserveDrawingBuffer: options.keepPicture ?? false })
     this.player = new Player(world, options.look)
+    this.player.mover.updraft = this.updrafts.at
     this.input = new Input(canvas)
     this.rig = new CameraRig(world, world.solids)
     this.sound = options.sound ?? silence
@@ -177,10 +181,11 @@ export class Game {
   /**
    * Builds a station's place. It appears at once; its challenge starts with `run`.
    * `known`: the person has proven on an earlier visit that they know this set of rules.
+   * `research`: they have agreed that research keeps what they do, also in free play.
    */
-  async raise<F, S, A>(station: Station<F, S, A>, site: Site, deal: Deal, tale: Tale, { known = false, pigment = () => {} }: { known?: boolean; pigment?: (x: number, y: number, z: number) => void } = {}): Promise<StageRunner<F, S, A>> {
+  async raise<F, S, A>(station: Station<F, S, A>, site: Site, deal: Deal, tale: Tale, { known = false, research = false, pigment = () => {} }: { known?: boolean; research?: boolean; pigment?: (x: number, y: number, z: number) => void } = {}): Promise<StageRunner<F, S, A>> {
     const build = await station.stage()
-    const runner = new StageRunner(this.services(pigment), station, site, deal, tale, known, build)
+    const runner = new StageRunner(this.services(pigment), station, site, deal, tale, known, build, research)
     this.scenes.add(runner)
     return runner
   }
@@ -199,9 +204,16 @@ export class Game {
   }
 
   private services(pigment: StageServices['pigment']): StageServices {
-    const { world, player, clock, hands, herd, company, plume, looks, contact, recorder } = this
+    const { world, player, clock, hands, herd, company, plume, looks, contact, recorder, updrafts } = this
     return {
-      world, player, clock, hands, herd, company, plume, looks, contact, recorder,
+      world, player, clock, hands, herd, company, plume, looks, contact, recorder, updrafts,
+      air: {
+        goal: () => this.airTo,
+        set: (air, seconds) => this.setAir(air, seconds),
+        dust: (amount) => {
+          this.storm = amount
+        },
+      },
       sound: {
         play: (n, o) => this.sound.play(n, o),
         mood: (m) => this.sound.mood(m),
@@ -314,6 +326,7 @@ export class Game {
   /** Unfolds the skiff or folds it again. */
   private ride(): void {
     const m = this.player.mover
+    if (this.player.aboard) return
     if (m.mode === 'skiff' || !this.footOnly(m.position.x, m.position.z, false)) m.toggleSkiff()
   }
 
@@ -400,9 +413,11 @@ export class Game {
     this.jumpQueued = false
     if (this.guide) this.steer(intent, dt)
     if (m.mode === 'skiff' && this.footOnly(m.position.x, m.position.z, true)) m.toggleSkiff()
-    const wasUp = m.mode === 'air' || m.mode === 'glide'
-    if (intent.jump && m.grounded) this.sound.jump()
+    const wasUp = !m.grounded
+    const rise = m.velocity.y
     player.tick(intent, dt)
+    // Full arms, a rope in the hands or empty air: not every press is a leap.
+    if (intent.jump && !m.grounded && m.velocity.y > Math.max(0, rise)) this.sound.jump()
     if (wasUp && m.grounded) this.sound.land(m.landed, this.surface())
     this.footsteps(dt)
     for (const r of this.residents) r.tick?.(dt)
@@ -471,7 +486,7 @@ export class Game {
   private footsteps(dt: number): void {
     const m = this.player.mover
     const speed = this.player.hold ? Math.hypot(m.velocity.x, m.velocity.z) : m.speed
-    if (m.mode !== 'foot' || speed < 0.8) {
+    if (m.mode !== 'foot' || speed < 0.8 || this.player.aboard) {
       this.stepLeft = 0.18
       return
     }
@@ -530,7 +545,7 @@ export class Game {
     this.contact.frame(dt)
     this.looks.update(rig.camera, lens, time)
     this.updateHud()
-    this.sound.ride(subject.skiffing ? subject.speed : null, this.surface())
+    this.sound.ride(subject.skiffing ? subject.speed : null, player.mover.grounded ? this.surface() : null)
     this.sound.glide(player.mover.mode === 'glide')
     // The ears stay with the body, however far away the picture is taken from; left is what is left in the picture.
     const { x, y, z } = player.shown
@@ -591,7 +606,7 @@ export class Game {
     if (this.player.mover.mode === 'skiff') this.player.mover.toggleSkiff()
     this.player.place(x, z, yaw)
     this.player.mover.position.y = this.world.heightAt(x, z)
-    this.player.seated = high
+    this.player.sit(high)
   }
 
   start(): void {

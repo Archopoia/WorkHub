@@ -2,7 +2,7 @@ import type * as THREE from 'three'
 import type { HandsOn, Worker } from '@/engine/player/stance'
 
 /** What a hand does with a thing. It decides the gesture and which key is shown to somebody who has never done it. */
-export type Touch = 'haul' | 'take' | 'give' | 'tie' | 'lead' | 'pat'
+export type Touch = 'haul' | 'take' | 'give' | 'tie' | 'lead' | 'pat' | 'sit'
 
 /** Something a hand can reach: a rope, a jar, a person's sleeve, a woolly back. */
 export interface Reachable {
@@ -29,6 +29,10 @@ export interface Held {
   /** Moves it to its next resting place without a direction, for one-button play. */
   nudge(): void
   letGo(): void
+  /** What the key does meanwhile. A thing that has a use for it stays in the hand without the key being kept down, until it is over. */
+  press?(): void
+  /** It has come out of the hand by itself. */
+  readonly over?: boolean
 }
 
 /** Something in the arms or trailing from the hand. */

@@ -209,10 +209,10 @@ export function camelBell(_: object, rng: Rng): Take {
   return take(rate, balance(finish(out, rate, 1, 0.001, 0.5), rate, 0.2))
 }
 
-/** Little tin bells on something that moves: three or four, none in time. */
+/** Little tin bells on something that moves: three or four, none in time, all with the one note of this goat. */
 export function goatBell(_: object, rng: Rng): Take {
   const out = tape(R, 0.8)
-  const own = hertz(88) * rng.pick([1, 1.122, 1.335])
+  const own = hertz(rng.pick([86, 88, 93]))
   let at = 0.006
   for (let k = rng.int(3, 4); k > 0; k--) {
     const tin = [[1, 0.2, 1], [1.34, 0.16, 0.7], [1.72, 0.13, 0.5], [2.41, 0.09, 0.4], [3.3, 0.05, 0.25]].map(([ratio, ring, gain]) => ({ hz: own * (ratio as number), ring: ring as number, gain: gain as number }))

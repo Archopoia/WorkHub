@@ -4,16 +4,20 @@ import { bake, nameOf, type Order } from './recipes'
 interface Job {
   readonly order: Order
   readonly name: string
-  /** Smaller goes first. */
+  /** Second of the audio clock at which it is to be heard; smaller goes first. */
   due: number
   /** Called once the sound can be played. */
   readonly listeners: Array<() => void>
 }
 
-/** Sounds that need not be kept are let go, the longest unused first, once they fill this many samples (36 MB). */
+/** Sounds that need not be kept are let go, the longest unused first, once they fill this many samples (36 MB). The notes of a flowering that wait together need 30 of them. */
 const SHELF = 9_000_000
 /** Orders handed to the worker at once: one in the oven, one at the door. */
 const OVEN = 2
+/** When something is due that goes before all else: what somebody says. */
+export const AT_ONCE = 0
+/** … and what is only baked ahead: after everything that anybody is waiting to hear. */
+export const SOME_DAY = 1e6
 
 /**
  * Bakes sounds in the background and keeps them. The most urgent order always goes first.
@@ -54,7 +58,10 @@ export class Foundry {
     return buffer
   }
 
-  /** Orders a sound. `keep` holds it for good; `whenReady` runs once it can be played. */
+  /**
+   * Orders a sound that is `due` at a second of the audio clock, `AT_ONCE` or `SOME_DAY`. `keep` holds it for
+   * good; `whenReady` runs once it can be played.
+   */
   want(o: Order, due: number, { keep = false, whenReady }: { keep?: boolean; whenReady?: () => void } = {}): void {
     if (this.closed) return
     const name = nameOf(o)
@@ -76,6 +83,15 @@ export class Foundry {
     job.due = Math.min(job.due, due)
     if (whenReady) job.listeners.push(whenReady)
     this.stoke()
+  }
+
+  /** Nobody waits for it any more: unless it is to be kept, or is being baked already, it makes room for what comes after it. */
+  forget(o: Order): void {
+    const job = this.jobs.get(nameOf(o))
+    const i = job ? this.waiting.indexOf(job) : -1
+    if (!job || i < 0 || this.kept.has(job.name) || job.listeners.length > 0) return
+    this.waiting.splice(i, 1)
+    this.jobs.delete(job.name)
   }
 
   /** Resolves when nothing is waiting any more. */

@@ -145,10 +145,11 @@ describe('how the hands work', () => {
 
   it('changes its words with one press instead of holding', () => {
     for (const device of ['keyboard', 'touch', 'gamepad'] as const) {
+      const hold = device === 'touch' ? HOW.holdThumb : HOW.hold
       change({ latch: false })
-      expect([says(table(device), HOW.hold), says(table(device), HOW.latch)]).toEqual([true, false])
+      expect([says(table(device), hold), says(table(device), HOW.latch)]).toEqual([true, false])
       change({ latch: true })
-      expect([says(table(device), HOW.hold), says(table(device), HOW.latch)]).toEqual([false, true])
+      expect([says(table(device), hold), says(table(device), HOW.latch)]).toEqual([false, true])
     }
   })
 })

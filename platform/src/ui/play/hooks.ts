@@ -33,12 +33,10 @@ export function usePin<E extends HTMLElement>(anchors: AnchorLayer, at: PointInW
 
 /**
  * Stops the world while a page covers it: its clock, its sound, the controls and whatever is drawn
- * over it. When the page goes, the keyboard belongs to the world again, and the hands still hold
- * what they held.
+ * over it. When the page goes, the keyboard belongs to the world again.
  */
-export function useStill(game: Pick<Game, 'paused' | 'input' | 'hands'>, still: boolean): void {
+export function useStill(game: Pick<Game, 'paused' | 'input'>, still: boolean): void {
   useEffect(() => {
-    if (still) game.hands.stay()
     game.paused = still
     game.input.enabled = !still
     setHud({ mode: still ? 'paused' : 'play' })

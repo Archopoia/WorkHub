@@ -89,8 +89,8 @@ export function kept({ follows, told, inside }: Again): Outcome {
 }
 
 const HONEST: Record<Outcome | 'narrow', Text> = {
-  holds: { en: 'What we say about our own certainty is right on average.', fr: 'Ce que nous disons de notre propre certitude est juste en moyenne.' },
-  open: { en: 'It is still open whether we are a little too sure of ourselves.', fr: 'On ne sait pas encore si nous sommes un peu trop sûrs de nous.' },
+  holds: { en: 'We are no surer of it than we should be.', fr: 'Nous n’en sommes pas plus sûrs qu’il ne faudrait.' },
+  open: { en: 'We may be a little too sure of it.', fr: 'Nous en sommes peut-être un peu trop sûrs.' },
   breaks: { en: 'We are too sure of ourselves: we call {told}% of the differences between people real, and {real}% are.', fr: 'Nous sommes trop sûrs de nous : nous tenons {told} % des différences entre les personnes pour réelles, et {real} % le sont.' },
   narrow: { en: 'Our bands are too narrow: {inside} of 100 hold the right value, and we promise 80.', fr: 'Nos bandes sont trop étroites : {inside} sur 100 contiennent la bonne valeur, et nous en promettons 80.' },
 }
@@ -106,20 +106,20 @@ export function honest(all: readonly Again[]): { outcome: Outcome; says: Text } 
 
 const SAYS: Record<'recovered' | 'unread' | 'together' | 'lone', Text> = {
   recovered: {
-    en: 'Take two people. After one visit, the one we show ahead in “{skill}” truly is ahead in {one} of 100 such pairs, and a coin would give 50. After {n} visits to this place alone it is {last}.',
-    fr: 'Prenez deux personnes. Après une visite, celle que nous montrons devant pour « {skill} » l’est vraiment dans {one} paires sur 100, et pile ou face donnerait 50. Après {n} visites de ce seul lieu, c’est {last}.',
+    en: 'Of two people, the one we show ahead in “{skill}” truly is ahead in {one} of 100 pairs after one visit, and in {last} after {n}. A coin gives 50.',
+    fr: 'De deux personnes, celle que nous montrons devant pour « {skill} » l’est vraiment dans {one} paires sur 100 après une visite, et dans {last} après {n}. Pile ou face donne 50.',
   },
   unread: {
     en: 'This place says it looks at “{skill}”. We do not read that skill in anything it notes, so a visit tells us nothing about it.',
     fr: 'Ce lieu dit regarder « {skill} ». Nous ne lisons cette compétence dans rien de ce qu’il note : une visite ne nous en apprend rien.',
   },
   together: {
-    en: 'Take two people. After one visit to every place, the one we show ahead in “{skill}” truly is ahead in {one} of 100 such pairs, and a coin would give 50. {n} of these places look at it.',
-    fr: 'Prenez deux personnes. Après une visite de chaque lieu, celle que nous montrons devant pour « {skill} » l’est vraiment dans {one} paires sur 100, et pile ou face donnerait 50. {n} de ces lieux la regardent.',
+    en: 'Of two people, the one we show ahead in “{skill}” truly is ahead in {one} of 100 pairs after one visit to every place. {n} of these places look at it.',
+    fr: 'De deux personnes, celle que nous montrons devant pour « {skill} » l’est vraiment dans {one} paires sur 100 après une visite de chaque lieu. {n} de ces lieux la regardent.',
   },
   lone: {
-    en: 'Take two people. After one visit to every place, the one we show ahead in “{skill}” truly is ahead in {one} of 100 such pairs, and a coin would give 50. Only one of these places looks at it.',
-    fr: 'Prenez deux personnes. Après une visite de chaque lieu, celle que nous montrons devant pour « {skill} » l’est vraiment dans {one} paires sur 100, et pile ou face donnerait 50. Un seul de ces lieux la regarde.',
+    en: 'Of two people, the one we show ahead in “{skill}” truly is ahead in {one} of 100 pairs after one visit to every place. Only one of these places looks at it.',
+    fr: 'De deux personnes, celle que nous montrons devant pour « {skill} » l’est vraiment dans {one} paires sur 100 après une visite de chaque lieu. Un seul de ces lieux la regarde.',
   },
 }
 

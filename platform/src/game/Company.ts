@@ -40,8 +40,10 @@ export interface CompanionSpec {
 export interface AskSpec {
   /** Whether they would listen right now. */
   willing?(): boolean
-  /** They have been beckoned; returns how they answer. */
-  asked(): Extract<Gesture, 'nod' | 'refuse' | 'shrug'>
+  /** Also somebody who is hauling at something; otherwise nobody disturbs a person at work. */
+  busy?: boolean
+  /** They have been beckoned; returns how they answer. Null when something else answers for them, the thing they hold for instance. */
+  asked(): Extract<Gesture, 'nod' | 'refuse' | 'shrug'> | null
   reach?: number
 }
 
@@ -53,10 +55,11 @@ export function askable(who: Actor, spec: AskSpec, feel: Feel): Reachable {
     reach: spec.reach ?? 2.2,
     priority: -0.1,
     at: (out) => out.copy(who.position).setY(who.position.y + 1.25),
-    open: () => who.hold === null && (spec.willing?.() ?? true),
+    open: () => (spec.busy || who.hold === null) && (spec.willing?.() ?? true),
     begin: (by): Held | null => {
       by.figure.gesture('beckon')
       const answer = spec.asked()
+      if (!answer) return null
       who.gesture(answer)
       feel.hear(answer === 'nod' ? 'murmur-yes' : 'murmur-no', who.position, 0.5)
       return null
@@ -129,9 +132,15 @@ export class Company {
     spec.changed?.(watch)
   }
 
-  /** Sends somebody to a place at once or on foot, also without the player. */
-  station(who: Actor, watch: Watch): void {
+  /** Sends somebody to a place, or away from where they are, also without the player. */
+  station(who: Actor, watch: Watch | null): void {
     this.dismiss(who)
+    const i = this.along.indexOf(who)
+    if (i >= 0) {
+      this.along.splice(i, 1)
+      who.stop()
+    }
+    if (!watch) return
     watch.people.push(who)
     const spot = watch.spec.spots[watch.people.length - 1] as { x: number; z: number; yaw: number }
     void who.walkTo({ x: spot.x, z: spot.z }, 2.4, 0.15).then(() => who.turnTo(spot.yaw))

@@ -8,12 +8,13 @@ import { mean, shareBelow } from '../checks/numbers'
 import { practice } from '../checks/practice'
 import { heaps, resultsOf, type Result } from '../checks/results'
 import { phi } from '../gaussian'
+import { wilson } from '../interval'
 import type { Participant, Study, StudyVisit } from '../study'
 import { givenIn, inBatches, recall, weekly, type Given } from './monitors'
 import { comeBack, INVITED, visit } from './play'
 import { AS_ASSUMED, draw, pairedLuck, type Inhabitant, type World } from './population'
 import { skillsAt } from './reads'
-import { gravest, join, of100, plain, short, type LabReport, type Outcome } from './report'
+import { gravest, join, of100, plain, short, type LabReport, type Outcome, type Told } from './report'
 import type { First } from './things'
 
 /**
@@ -128,24 +129,33 @@ function noticed(sides: readonly Side[], pace: number, weeks: number, rng: Rng):
   return first
 }
 
-/** What became of many stories at one place and one pace. */
-export type After = LabReport['faults'][number]['at'][number]['after'][number]
+/** What became of many stories at one place and one pace, and the share of them in which a check of ours stopped with an error. */
+export type After = Told & { stopped: number }
 
-/** How often and how soon it was noticed. */
-function told(newcomers: number, tries: ReadonlyArray<number | null>): After {
-  const found = tries.filter((t) => t !== null)
-  const often = found.length / tries.length
+/** One story: the weeks until a check called, null when it stayed silent, or that it ended with an error instead of an answer. */
+type Try = number | null | 'stopped'
+
+/** How often and how soon it was noticed. A check that stops has noticed nothing. */
+function told(newcomers: number, tries: readonly Try[]): After {
+  const found = tries.filter((t) => typeof t === 'number')
+  // None are left when every story called before its fault was there. Then nothing was noticed either.
+  const often = found.length / Math.max(1, tries.length)
   // By then half of all stories had been noticed, those that nobody ever noticed included.
   const weeks = often > HALF ? Math.round(shareBelow([...found].sort((a, b) => a - b), HALF / often)) : null
-  return { newcomers, found: short(often), weeks }
+  return { newcomers, found: short(often), weeks, stopped: short(tries.filter((t) => t === 'stopped').length / Math.max(1, tries.length)) }
 }
 
 /** The first of these weeks by which a check had noticed. The last one is asked first, because a check that is still silent then never spoke. */
-function firstWeek(weeks: readonly number[], noticedBy: (week: number) => boolean): number | null {
+export function firstWeek(weeks: readonly number[], noticedBy: (week: number) => boolean): Try {
   let first: number | null = null
-  for (const week of [...weeks].reverse()) {
-    if (!noticedBy(week)) break
-    first = week
+  try {
+    for (const week of [...weeks].reverse()) {
+      if (!noticedBy(week)) break
+      first = week
+    }
+  } catch {
+    // That one of our checks cannot cope with a crowd is a finding, and no reason to end the run.
+    return first ?? 'stopped'
   }
   return first
 }
@@ -187,6 +197,10 @@ const SAYS = {
   },
   less: { en: 'With {newcomers} a week it is {found}.', fr: 'Avec {newcomers} par semaine, c’est {found}.' },
   worst: { en: 'The place where this goes least well is “{place}”, with {found} of 100.', fr: 'Le lieu où cela se passe le moins bien est « {place} », avec {found} sur 100.' },
+  stopped: {
+    en: 'In {found} of 100 such cases our own check stopped with an error instead of answering.',
+    fr: 'Dans {found} cas sur 100, notre propre vérification s’est arrêtée sur une erreur au lieu de répondre.',
+  },
   alone: {
     en: 'No other place looks at the same skill yet, so we cannot tell an unfair place from people who truly differ.',
     fr: 'Aucun autre lieu ne regarde encore la même compétence, et nous ne pouvons pas distinguer un lieu injuste de personnes vraiment différentes.',
@@ -211,9 +225,11 @@ function trialsOf(fault: Fault, people: number): number {
 /** Stories it takes before a place is judged by its own. */
 const ENOUGH_ALONE = 20
 
-function judged(fault: Fault, found: number): Outcome {
-  if (QUIET.includes(fault)) return found <= BEARABLE ? 'holds' : found < HALF ? 'open' : 'breaks'
-  return found >= ENOUGH ? 'holds' : found < HALF ? 'breaks' : 'open'
+/** Judged by the share of so many stories. Luck decides a handful of them, so a few stay open whatever they say. */
+function judged(fault: Fault, found: number, of: number): Outcome {
+  const { low, high } = wilson(found * of, of)
+  if (QUIET.includes(fault)) return low > HALF ? 'breaks' : found <= BEARABLE && high < HALF ? 'holds' : 'open'
+  return high < HALF ? 'breaks' : found >= ENOUGH && low > HALF ? 'holds' : 'open'
 }
 
 /** One finding for each fault, over all places together, with the place where our watch did least well. `people` stood in each crowd. */
@@ -239,7 +255,13 @@ export function faultsOf(all: ReadonlyArray<{ station: Station; found: Record<Fa
     const worst = places[each.indexOf(least)]
     if (apart && places.length > 1 && worst) says.push(trBoth(SAYS.worst, { place: worst.name, found: of100(least) }))
     if (fault === 'touch' && places.every((p) => !sisterOf(p, places))) says.push(SAYS.alone)
-    return { fault, people: Math.max(CROWD, people) * all.length, trials, outcome: gravest((apart ? each : [mean(each)]).map((e) => judged(fault, e))), says: join(...says), at }
+    const stopped = mean(at.flatMap((a) => a.after.map((x) => x.stopped)))
+    if (stopped > 0) says.push(trBoth(SAYS.stopped, { found: of100(Math.max(stopped, 0.01)) }))
+    return {
+      fault, people: Math.max(CROWD, people) * all.length, trials, stopped: short(stopped),
+      outcome: gravest(apart ? each.map((e) => judged(fault, e, trials)) : [judged(fault, mean(each), trials * all.length)]),
+      says: join(...says), at: at.map(({ station, after }) => ({ station, after: after.map(({ stopped: _, ...rest }) => rest) })),
+    }
   })
 }
 
@@ -280,12 +302,12 @@ export function* faultsAt(station: Station, stations: readonly Station[], firsts
   const expected: After[] = []
   for (const pace of PACES) {
     const luck = rng.fork(`expected ${pace}`)
-    const alarms = Array.from({ length: trialsOf('expected', people) }, (_, k): number => {
+    const alarms = Array.from({ length: trialsOf('expected', people) }, (_, k) => {
       const own = luck.fork(k)
       const rows = Array.from({ length: YEAR * pace }, (_, i) => own.pick(newcomers).map((f): Foretold => ({ ...f, person: `${i}`, day: Math.floor((7 * i) / pace) }))).flat()
-      return drift(rows).some((d) => d.numbers !== null && d.numbers.since !== null) ? 1 : 0
+      return firstWeek([YEAR], () => drift(rows).some((d) => d.numbers !== null && d.numbers.since !== null))
     })
-    expected.push({ newcomers: pace, found: short(mean(alarms)), weeks: null })
+    expected.push({ ...told(pace, alarms), weeks: null })
     yield 0
   }
 
@@ -302,18 +324,20 @@ export function* faultsAt(station: Station, stations: readonly Station[], firsts
     return firstWeek([13, HALF_YEAR], (weeks) => {
       const results = comes.flatMap((c) => c.seen.results.filter((r) => (r.first ? c.week : c.again) < weeks).map((r) => ({ ...r, person: c.person })))
       const given = comes.flatMap((c) => c.seen.given.filter((g) => (g.fresh ? c.week : c.again) < weeks).map((g) => ({ ...g, person: c.person })))
-      const byRecord = practice(results).some((r) => r.station !== null && r.verdict === 'act' && r.numbers !== null && r.numbers.gain.low > r.numbers.assumed)
-      return byRecord || recall(given).some((r) => r.verdict === 'act' && r.numbers !== null && r.numbers.drawn.value > HALF)
+      return (
+        recall(given).some((r) => r.verdict === 'act' && r.numbers !== null && r.numbers.drawn.value > HALF) ||
+        practice(results).some((r) => r.station !== null && r.verdict === 'act' && r.numbers !== null && r.numbers.gain.low > r.numbers.assumed)
+      )
     })
   })
   return { ...weekByWeek, expected, touch, gain }
 }
 
 /** A few long looks at each pace, one slice each. */
-function* crowds(trials: number, rng: Rng, look: (pace: number, rng: Rng) => number | null): Generator<number, After[]> {
+function* crowds(trials: number, rng: Rng, look: (pace: number, rng: Rng) => Try): Generator<number, After[]> {
   const out: After[] = []
   for (const pace of PACES) {
-    const tries: Array<number | null> = []
+    const tries: Try[] = []
     for (let k = 0; k < trials; k++) {
       tries.push(look(pace, rng.fork(`${pace} ${k}`)))
       yield 0

@@ -1,4 +1,5 @@
 import type { Rng } from '@/core/rng'
+import { PLACES_AT_MOST, SKILLS_AT_MOST } from '@/quests/model'
 import { replay, type Band, type Station } from '@/stations/contract'
 import type { StationId } from '../evidence'
 import { familiarity, mayCount, PRACTICE, stillGood, type Play } from '../practice'
@@ -27,6 +28,8 @@ export interface Outing {
   beyond?: number
   /** Share of the visit after which the person leaves. */
   stays?: number
+  /** Skills the visit is asked about, or everything the place looks at. */
+  about?: FacetId[]
   free?: boolean
   counted?: boolean
   index?: number
@@ -36,9 +39,9 @@ export interface Outing {
 
 /** Plays a place by its own rules. The same `rng` gives the same task and the same luck, so two versions of one person can be compared. */
 export function visit(someone: Inhabitant, world: World, outing: Outing, rng: Rng): StudyVisit {
-  const { station, day, band, family, familiar = 0, knows = familiar, beyond = 0, stays = 1, free = false, counted = !free, index = 0, met = false } = outing
-  // Asked about everything it looks at. Parts that exist for one skill alone would otherwise never be played.
-  const deal = { seed: rng.fork('form').int(1, 2 ** 31 - 1), band, family, free, about: claimed(station) }
+  // Some parts of a place exist for one skill alone, and are left out unless somebody asks about it.
+  const { station, day, band, family, familiar = 0, knows = familiar, beyond = 0, stays = 1, about = claimed(station), free = false, counted = !free, index = 0, met = false } = outing
+  const deal = { seed: rng.fork('form').int(1, 2 ** 31 - 1), band, family, free, ...(free ? {} : { about }) }
   const form = station.rules.deal(deal)
   const whole = station.policy(form, arrive(someone, world, { station: station.id, day, knows, beyond }, rng.fork('day')), rng.fork('hands'))
   const record = stays < 1 ? whole.slice(0, Math.ceil(stays * whole.length)) : whole
@@ -131,6 +134,16 @@ const OFTENNESS = {
   after: 5,
 } as const
 
+/** A place on the road of a job, and the skills of the job it is asked about. Looking around asks about nothing. */
+type Stop = Pick<Outing, 'station' | 'about'>
+
+/** A job asks about a few skills, and its road leads to places that look at them. */
+function road(places: readonly Station[], choices: Rng): Stop[] {
+  const asks = choices.shuffle([...new Set(places.flatMap(claimed))]).slice(0, choices.int(1, SKILLS_AT_MOST))
+  const stops = places.map((station) => ({ station, about: claimed(station).filter((f) => asks.includes(f)) })).filter(({ about }) => about.length > 0)
+  return choices.shuffle(stops).slice(0, choices.int(1, PLACES_AT_MOST))
+}
+
 interface Alive {
   someone: Inhabitant
   rng: Rng
@@ -158,15 +171,16 @@ export function* live(stations: readonly Station[], life: Life, rng: Rng): Gener
     return { someone: draw(`p-lab-${String(i).padStart(5, '0')}`, own, world, habit, arrived), rng: own, choices, visits: [], ledger: [], heard: [], plans: new Map() }
   })
 
-  const go = (a: Alive, station: Station, day: number, band: Band, as: { free?: boolean; counted?: boolean; invited?: boolean }): StudyVisit => {
+  const go = (a: Alive, stop: Stop, day: number, band: Band, as: { free?: boolean; counted?: boolean; invited?: boolean }): StudyVisit => {
     const { someone, choices, ledger, heard } = a
+    const { station } = stop
     const own = a.rng.fork(`visit ${a.visits.length}`)
     const family = leastMet(station, ledger, own.fork('rules'))
     const where = { station: station.id, family, memory: station.memory, sisters: sistersOf(station, places) }
     const familiar = familiarity(ledger, where, day)
     const hurried = someone.habit === 'rusher'
     const made = visit(someone, world, {
-      station, day, band, family, familiar,
+      ...stop, day, band, family, familiar,
       knows: heard.length > 0 ? familiarity([...ledger, ...heard], where, day) : familiar,
       beyond: hurried ? HABITS.haste : someone.habit === 'trainer' ? HABITS.extra * familiar : 0,
       stays: hurried && choices.chance(HABITS.leaves) ? HABITS.after : 1,
@@ -181,21 +195,23 @@ export function* live(stations: readonly Station[], life: Life, rng: Rng): Gener
     return made
   }
 
-  const count = (a: Alive, station: Station, day: number, band: Band, invited = false): void => {
+  const count = (a: Alive, stop: Stop, day: number, band: Band, invited = false): void => {
+    const { station } = stop
     if (!mayCount(a.ledger, station.id, day).counts) return
-    const made = go(a, station, day, band, { counted: true, invited })
+    const made = go(a, stop, day, band, { counted: true, invited })
     const first = a.visits.filter((v) => v.station === station.id && v.counted).length === 1
     if (made.counted && first && a.choices.chance(OFTENNESS.invited)) {
       const week = Math.floor(day / 7) + OFTENNESS.after
-      a.plans.set(week, [...(a.plans.get(week) ?? []), (then) => count(a, station, then, band, true)])
+      a.plans.set(week, [...(a.plans.get(week) ?? []), (then) => count(a, stop, then, band, true)])
     }
   }
 
-  const apply = (a: Alive, stops: readonly Station[], day: number, band: Band): void => {
-    for (const station of stops) {
-      const last = a.visits.filter((v) => v.station === station.id && v.counted).at(-1)
-      if (last && stillGood(a.ledger, station.id, day) && !a.choices.chance(wentWell(last) ? OFTENNESS.again : OFTENNESS.disappointed)) continue
-      count(a, station, day, band)
+  const apply = (a: Alive, stops: readonly Stop[], day: number, band: Band): void => {
+    for (const stop of stops) {
+      const { id } = stop.station
+      const last = a.visits.filter((v) => v.station === id && v.counted).at(-1)
+      if (last && stillGood(a.ledger, id, day) && !a.choices.chance(wentWell(last) ? OFTENNESS.again : OFTENNESS.disappointed)) continue
+      count(a, stop, day, band)
     }
   }
 
@@ -210,7 +226,7 @@ export function* live(stations: readonly Station[], life: Life, rng: Rng): Gener
       a.plans.get(week)?.forEach((plan) => plan(day))
       const band = choices.pick([1, 2, 3] as const)
       const applies = week === came || choices.chance(OFTENNESS.applies)
-      const stops = applies ? choices.shuffle(places).slice(0, choices.int(1, 3)) : []
+      const stops = applies ? road(places, choices) : []
       if (someone.habit === 'trainer') {
         // They pick the job first, play its places again and again, and only then let it count.
         for (let k = 0; applies && k <= HABITS.trains; k++) {
@@ -220,7 +236,7 @@ export function* live(stations: readonly Station[], life: Life, rng: Rng): Gener
         }
         continue
       }
-      if (choices.chance(week === came ? OFTENNESS.looksFirst : OFTENNESS.looks)) go(a, choices.pick(places), day, band, { free: true })
+      if (choices.chance(week === came ? OFTENNESS.looksFirst : OFTENNESS.looks)) go(a, { station: choices.pick(places) }, day, band, { free: true })
       apply(a, stops, day, band)
     }
     visits = everybody.reduce((sum, a) => sum + a.visits.length, 0)

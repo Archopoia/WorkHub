@@ -73,12 +73,19 @@
   font-size: var(--type-note);
 }
 
-@media (max-width: 40rem) and (orientation: portrait) {
+/* On small screens the pictures leave room for what somebody can choose instead of playing. They are never lower than the words in them. */
+@media (max-height: 30rem) {
+  .beginning-picture img {
+    max-height: max(34vh, 8rem);
+  }
+}
+
+@media (max-width: 40rem) and (orientation: portrait), (max-width: 26rem) {
   .beginning-answers {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .beginning-picture img {
-    max-height: 30vh;
+    max-height: max(21vh, 8rem);
   }
 }

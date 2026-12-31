@@ -108,7 +108,7 @@ export function openNight(game: Game, road: Road, site: Standing): Night {
         const me = player.position
         const fire = ctx.at(0, 0)
         player.mover.yaw = Math.atan2(fire.x - me.x, -(fire.z - me.z))
-        player.seated = 0.12
+        player.sit(0.12)
         for (const beast of ctx.herd.beasts) {
           const bed = ctx.herd.foldNear(fire)
           if (bed?.room) ctx.herd.send(beast, bed)
@@ -124,7 +124,7 @@ export function openNight(game: Game, road: Road, site: Standing): Night {
     },
     async morning() {
       ctx.herd.call()
-      ctx.player.seated = null
+      ctx.player.board(null)
       ctx.mood('travel')
       await ctx.story.curtain(false, 2.6)
     },

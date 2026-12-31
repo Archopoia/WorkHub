@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { createRng } from '@/core/rng'
 import { TRAVELLER } from '@/engine/figure/look'
 import { FIRST_MOUNT } from '@/engine/player/Mount'
 import { World } from '@/engine/World'
@@ -11,7 +10,6 @@ import { PilotHands } from '@/game/pilot'
 import { settings } from '@/game/settings'
 import type { StageRunner } from '@/game/StageRunner'
 import { setLang } from '@/i18n/text'
-import { averagePerson, drawPerson, present } from '@/science/people'
 import { DOMAINS } from '@/science/taxonomy'
 import type { Band, Deal, Station } from '@/stations/contract'
 import { Beginning } from '@/ui/play/Beginning'
@@ -25,6 +23,7 @@ import { atmosphereOf, facing, type Hour } from '@/world/atmosphere'
 import { bakeWorld } from '@/world/bake'
 import { RIVER } from '@/world/land'
 import { placeById } from './place'
+import { StandIn } from './StandIn'
 import { yard } from './yard'
 
 /**
@@ -102,7 +101,7 @@ const runner = (await game.raise(
 )) as StageRunner<unknown, unknown, unknown>
 
 let status = 'running'
-let result: unknown = null
+let result: Awaited<ReturnType<typeof runner.run>> | null = null
 if (q.has('awake')) runner.awake()
 else
   void runner.run({ familiar: 0, counts: false }).then(
@@ -117,30 +116,14 @@ else
   )
 
 const notes: string[] = []
-let expected: unknown[] = []
+let standIn: StandIn | null = null
 if (q.get('auto')) {
-  const rng = createRng(seed + 99)
-  const skill = q.has('skill') ? num('skill', 0) : null
-  const person = skill === null ? drawPerson(rng) : averagePerson(Object.fromEntries(place.observables.flatMap((o) => Object.keys(o.loads).map((f) => [f, skill]))))
-  const form = place.rules.deal(deal)
-  const actions = place.policy(form, present(person, place.id, 0, rng.fork('day')), rng.fork('hands'))
-  expected = actions.map((x) => x.a)
+  standIn = new StandIn(runner, q.has('skill') ? num('skill', 0) : null)
   const hands = new PilotHands(game, () => game.clock.wait(0.05))
   hands.onNote = (text) => notes.push(`${game.clock.time.toFixed(1)} ${text}`)
-  const local = {
-    at: (x: number, z: number) => {
-      const [wx, wz] = runner.world2(x, z)
-      return { x: wx, z: wz }
-    },
-  }
-  place
-    .pilot()
-    .then(async (p) => {
-      await p.before?.(hands, form, local)
-      for (const { a } of actions) await p.act(a, hands, form, local)
-      await p.after?.(hands, form, local)
-      await hands.until('the scene to end', () => status !== 'running', 60)
-    })
+  standIn
+    .play(hands)
+    .then(() => hands.until('the scene to end', () => status !== 'running', 60))
     .catch((e: unknown) => {
       status = `pilot ${String(e)}`
     })
@@ -159,8 +142,7 @@ const api = {
   },
   /** True when the place recorded exactly what the pilot set out to do. */
   get faithful() {
-    const seen = (result as { record?: { actions: Array<{ a: unknown }> } } | null)?.record?.actions.map((x) => x.a)
-    return seen !== undefined && JSON.stringify(seen) === JSON.stringify(expected)
+    return result !== null && standIn !== null && standIn.recognised(result.record.actions)
   },
   run: (seconds: number) => game.run(seconds),
   at: () => ({ x: game.player.shown.x, z: game.player.shown.z }),

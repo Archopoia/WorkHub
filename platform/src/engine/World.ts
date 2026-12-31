@@ -50,7 +50,8 @@ export class World implements Ground {
     this.sun.castShadow = true
     this.shadow.ground = (x, z) => this.heightAt(x, z)
     this.scene.add(this.sun, this.bundle.group)
-    this.scene.onBeforeRender = (_renderer, scene, camera) => this.bundle.gather(scene, camera)
+    this.shadow.onMap = (off) => this.bundle.shade(off)
+    this.scene.onBeforeRender = (renderer, scene, camera) => this.bundle.gather(scene, camera, renderer.getRenderTarget()?.height ?? renderer.domElement.height)
     this.scene.onAfterRender = () => this.bundle.release()
     LifeField.rehearse()
   }
@@ -75,6 +76,11 @@ export class World implements Ground {
   /** Takes things out of the scene that never move, change or vanish, and draws them for nearly nothing. Returns what takes them away. */
   weld(objects: readonly THREE.Object3D[]): () => void {
     return this.bundle.weld(objects)
+  }
+
+  /** What stands in the land has been made ready to be seen from afar, so that pictures get no quicker by waiting. */
+  get settled(): boolean {
+    return this.bundle.settled
   }
 
   /** Shows changes of life that did not grow, such as a world that is made as it has become since the last visit. */

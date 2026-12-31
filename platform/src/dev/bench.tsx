@@ -34,8 +34,11 @@ import './bench.css'
 
 /** Seconds each view is measured at each scale. */
 const SECONDS = Number(new URLSearchParams(location.search).get('seconds') ?? 10)
-/** What is drawn before anything is noted, seconds and at least so many pictures: the first ones still get things ready, and the traveller sets out. */
-const SETTLE = { seconds: 2, pictures: 5 }
+/**
+ * What is drawn before anything is noted, seconds and at least so many pictures: the first ones still get things
+ * ready, and the traveller sets out. A new place is waited for a little longer, until it has been made ready to be seen from afar.
+ */
+const SETTLE = { seconds: 2, pictures: 5, most: 20 }
 /** Longest piece of world time in one picture, seconds, as in the game. */
 const MOST = 0.1
 
@@ -174,8 +177,8 @@ async function build(canvas: HTMLCanvasElement): Promise<{ game: Game; views: re
     {
       name: { en: 'Meadow', fr: 'Prairie' },
       show: () => {
-        arrive(meadow.x, meadow.z + 45, 0, -1)
-        void game.follow([{ x: meadow.x, z: meadow.z - 45 }], undefined, 1, false)
+        arrive(meadow.x, meadow.z + 20, 0, -1)
+        void game.follow([{ x: meadow.x, z: meadow.z - 65 }], undefined, 1, false)
       },
     },
   ]
@@ -223,7 +226,7 @@ function watch(game: Game, clock: CardClock, end: AbortSignal): Promise<Omit<Row
         resolve({ size: [width, height], median: below(0.5, gaps), late: below(0.95, gaps), longest: Math.max(...gaps), processor: below(0.5, work), card })
         return
       }
-      if (!noting && drawn >= SETTLE.pictures && since > SETTLE.seconds * 1000) {
+      if (!noting && drawn >= SETTLE.pictures && since > (game.world.settled ? SETTLE.seconds : SETTLE.most) * 1000) {
         noting = true
         since = clock.taken.length = 0
       }

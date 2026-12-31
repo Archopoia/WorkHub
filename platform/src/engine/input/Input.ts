@@ -1,4 +1,5 @@
 import { askKeyNames, learnKeyName } from './keys'
+import { readPads } from './pads'
 
 /**
  * One set of verbs for keyboard, mouse, gamepad and touch.
@@ -85,15 +86,30 @@ export interface InputFrame {
 
 type Listener = (verb: Verb) => void
 
-/** A finger or a mouse button that is down on the world: a tap, until it moves or lasts. */
-interface Drag {
-  id: number
-  mouse: boolean
+/** A place on the screen, CSS pixels. */
+interface Spot {
   x: number
   y: number
+}
+
+/** A finger or a mouse button that is down: a tap, until it moves or lasts. */
+interface Finger {
+  id: number
+  mouse: boolean
+  /** Where it went down. Under the thumb that steers it is the middle of the stick, which may follow. */
+  from: Spot
+  /** Where it was last seen. */
+  at: Spot
   still: boolean
   /** Seconds it has been down. */
   time: number
+  /** The screen has been turned under it: where it is seen next is only another place, no movement. */
+  strayed: boolean
+}
+
+/** A finger on one of the round buttons. */
+interface Thumb extends Finger {
+  verb: Verb
 }
 
 /** Share of the screen, from the left, on which a thumb steers. */
@@ -103,8 +119,11 @@ const STICK = { dead: 8, full: 64, run: 80, trail: 104 }
 const PULL = { dead: 18, full: 64 }
 /** Pixels a tap may wander. */
 const SLOP = { mouse: 5, touch: 12 }
-/** A press that lasts longer than this is no tap. With a mouse it raises the spyglass, seconds. */
-const LONG = 0.5
+/**
+ * Longest tap, seconds. A mouse that rests longer raises the spyglass. Fingers are given their time,
+ * less of it on the side that steers, where a thumb may lie down and be lifted again.
+ */
+const LONG = { mouse: 0.5, touch: 1, stick: 0.5 }
 /** Radians per pixel. */
 const DRAG = { mouse: 0.0042, touch: 0.0062 }
 /** Radians per second at full tilt, and seconds until keys turn the eyes at full speed. */
@@ -125,6 +144,10 @@ function isField(target: EventTarget | null): boolean {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
 }
 
+function fingerOf({ pointerId: id, pointerType, clientX: x, clientY: y }: PointerEvent): Finger {
+  return { id, mouse: pointerType === 'mouse', from: { x, y }, at: { x, y }, still: true, time: 0, strayed: false }
+}
+
 export class Input {
   /** What was touched last. A mouse belongs to the keyboard. */
   device: InputDevice = onlyTouch() ? 'touch' : 'keyboard'
@@ -138,9 +161,9 @@ export class Input {
   private readonly held = new Set<string>()
   private readonly virtual = new Set<Verb>()
   private readonly mouseHeld = new Set<Verb>()
-  private readonly padDown = new Set<number>()
+  private padDown: ReadonlySet<number> = new Set()
   private readonly padHeld = new Set<Verb>()
-  /** What goes on by itself after one press, with the seconds that are left. */
+  /** What goes on by itself, with the seconds that are left: after one press, or because nobody can hold on just now. */
   private readonly kept = new Map<Verb, number>()
   private readonly listeners = new Set<Listener>()
   private readonly clickListeners = new Set<(x: number, y: number) => void>()
@@ -151,11 +174,12 @@ export class Input {
   /** Seconds for which keys have turned the eyes. */
   private turning = 0
   private standing = 0
-  private drag: Drag | null = null
+  private drag: Finger | null = null
   private peering = false
-  private stick: { id: number; x: number; y: number } | null = null
+  private stick: Finger | null = null
+  private readonly thumbs = new Map<number, Thumb>()
   /** Where the right mouse button took hold: moving on from there pulls and pushes. */
-  private pull: { x: number; y: number } | null = null
+  private pull: Spot | null = null
   private far = false
   private leaning = { x: 0, y: 0 }
 
@@ -163,12 +187,13 @@ export class Input {
     askKeyNames()
     this.on(window, 'keydown', (e) => this.onKey(e as KeyboardEvent, true))
     this.on(window, 'keyup', (e) => this.onKey(e as KeyboardEvent, false))
-    this.on(window, 'blur', () => this.rest())
+    this.on(window, 'blur', () => this.lose())
     this.on(window, 'gamepaddisconnected', () => this.onPadGone())
     this.on(surface, 'pointerdown', (e) => this.onPointerDown(e as PointerEvent))
     this.on(window, 'pointermove', (e) => this.onPointerMove(e as PointerEvent))
     this.on(window, 'pointerup', (e) => this.onPointerUp(e as PointerEvent))
     this.on(window, 'pointercancel', (e) => this.onPointerUp(e as PointerEvent))
+    for (const type of ['resize', 'orientationchange']) this.on(window, type, () => this.onTurned())
     this.on(surface, 'wheel', (e) => {
       const w = e as WheelEvent
       w.preventDefault()
@@ -180,21 +205,28 @@ export class Input {
     for (const type of ['mousedown', 'mouseup', 'auxclick']) this.on(surface, type, (e) => (e as MouseEvent).button > 0 && e.preventDefault())
   }
 
-  /** False while a page covers the world: nothing is heard, and nothing goes on that was held before. */
+  /**
+   * False while a page covers the world: nothing is heard. A key that is still down when the page
+   * goes is down; one that has come up behind it is up. Only hands that were closed stay closed.
+   */
   get enabled(): boolean {
     return this.open
   }
 
   set enabled(on: boolean) {
     this.open = on
-    if (on) return
-    this.rest()
-    this.virtual.clear()
+    if (!on) this.forget()
   }
 
   /** Gives the keyboard to the world: no button that has the focus swallows a key any more. */
   focus(): void {
     this.surface.focus({ preventScroll: true })
+  }
+
+  /** Tells people who cannot see it what has the keyboard then, and has their keys passed on to it. */
+  describe(label: string): void {
+    this.surface.setAttribute('role', 'application')
+    this.surface.setAttribute('aria-label', label)
   }
 
   /** True for somebody who plays with a mouse and has not touched a key yet. What they are shown is a mouse. */
@@ -215,30 +247,36 @@ export class Input {
   }
 
   isHeld(verb: Verb): boolean {
-    if (this.virtual.has(verb) || this.padHeld.has(verb) || this.kept.has(verb)) return true
-    if ((verb === 'run' && this.far) || (verb === 'lens' && this.peering)) return true
-    for (const code of this.held) if (KEYBOARD[code] === verb) return true
-    return false
+    return this.isDown(verb) || this.kept.has(verb) || (verb === 'run' && this.far) || (verb === 'lens' && this.peering)
   }
 
-  /** On-screen buttons and automated players press verbs through here. */
+  /** Automated players press verbs through here, and whoever presses a round button without a finger. */
   press(verb: Verb, down = true): void {
     if (!down) {
       this.virtual.delete(verb)
+      this.up(verb)
     } else if (this.open) {
       this.virtual.add(verb)
       this.fire(verb)
     }
   }
 
+  /**
+   * A finger goes down on a round button. The verb lasts until the last finger on that button has
+   * come up, wherever it slides meanwhile: from the spyglass it turns the eyes, and from the hands
+   * it pulls and pushes, for whoever plays with one thumb.
+   */
+  touch(verb: Verb, e: PointerEvent): void {
+    if (!this.open) return
+    if (e.pointerType === 'touch') this.device = 'touch'
+    const first = !this.touched(verb)
+    this.thumbs.set(e.pointerId, { ...fingerOf(e), verb })
+    if (first) this.press(verb)
+  }
+
   /** Pushes the stick without a finger on it, for automated players. */
   lean(x: number, y: number): void {
     this.leaning = { x, y }
-  }
-
-  addLook(dx: number, dy: number): void {
-    this.lookX += dx
-    this.lookY += dy
   }
 
   /** What the controls say for this picture. */
@@ -259,7 +297,7 @@ export class Input {
       turnY += gaze?.[1] ?? 0
     }
     // Behind the spyglass one stands still: whatever moves the feet moves the eyes.
-    if (this.isHeld('lens') && !this.isHeld('use')) {
+    if (this.isHeld('lens') && !this.isDown('use')) {
       turnX += x
       turnY += y
       x = y = 0
@@ -268,7 +306,7 @@ export class Input {
     const swing = Math.max(1, Math.hypot(turnX, turnY))
     this.turning = turnX || turnY ? Math.min(TURN.ease, this.turning + dt) : 0
     const ease = this.turning / TURN.ease
-    this.addLook(((turnX / swing) * ease + pad.lookX) * TURN.x * dt, ((-turnY / swing) * ease + pad.lookY) * TURN.y * dt)
+    this.look(((turnX / swing) * ease + pad.lookX) * TURN.x * dt, ((-turnY / swing) * ease + pad.lookY) * TURN.y * dt)
     this.pass(dt, Math.hypot(x, y) > 0.1)
     return {
       moveX: x / pace,
@@ -290,18 +328,60 @@ export class Input {
     this.clickListeners.clear()
   }
 
-  /** Forgets whatever is held, because nobody will tell when it is let go. */
-  private rest(): void {
-    for (const verb of this.mouseHeld) this.virtual.delete(verb)
-    for (const set of [this.held, this.mouseHeld, this.padHeld, this.kept]) set.clear()
-    this.drag = this.stick = this.pull = null
+  /** Whether a key, a button or a finger keeps it down right now. */
+  private isDown(verb: Verb): boolean {
+    if (this.virtual.has(verb) || this.mouseHeld.has(verb) || this.padHeld.has(verb)) return true
+    for (const code of this.held) if (KEYBOARD[code] === verb) return true
+    return false
+  }
+
+  /** Whether a finger is on the round button of this verb. */
+  private touched(verb: Verb): boolean {
+    for (const thumb of this.thumbs.values()) if (thumb.verb === verb) return true
+    return false
+  }
+
+  private look(dx: number, dy: number): void {
+    this.lookX += dx
+    this.lookY += dy
+  }
+
+  /**
+   * A page covers the world, or the window has lost the keyboard: nobody can hold on to anything.
+   * The hands stay closed all the same, until the next press; everything else ends.
+   */
+  private forget(): void {
+    const holding = this.isHeld('use')
+    for (const all of [this.kept, this.virtual, this.thumbs]) all.clear()
+    if (holding) this.keepHold()
+    this.drag = this.stick = null
     this.peering = this.far = false
     this.leaning = { x: 0, y: 0 }
+  }
+
+  /** Nobody will tell any more when a key or a button of the mouse comes up. */
+  private lose(): void {
+    this.forget()
+    this.held.clear()
+    this.mouseHeld.clear()
+    this.pull = null
+  }
+
+  /** The hands stay closed until the next press, without anybody holding on. */
+  private keepHold(): void {
+    this.kept.set('use', Number.POSITIVE_INFINITY)
+  }
+
+  /** Something that kept a verb down has come up. Behind a page that opens no hands. */
+  private up(verb: Verb): void {
+    if (verb === 'use' && this.open) this.kept.delete(verb)
   }
 
   private fire(pressed: Verb): void {
     const verb = pressed === 'whistle' ? 'call' : pressed
     if (pressed === 'whistle') this.kept.set('call', WHISTLE)
+    // Whoever presses anew holds on themselves again.
+    if (verb === 'use') this.kept.delete(verb)
     if (this.latch) {
       if (verb === 'jump') this.kept.set(verb, GLIDE)
       // Whoever does something else has put the spyglass away.
@@ -319,10 +399,11 @@ export class Input {
     }
     this.standing = walking ? 0 : this.standing + dt
     if (this.standing > 0.5) this.kept.delete('run')
-    const { drag } = this
+    const { drag, stick } = this
+    if (stick) stick.time += dt
     if (!drag) return
     drag.time += dt
-    if (drag.mouse && drag.still && drag.time > LONG) {
+    if (drag.mouse && drag.still && drag.time > LONG.mouse) {
       drag.still = false
       this.peering = true
     }
@@ -334,23 +415,28 @@ export class Input {
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
+    const { code } = e
+    const verb = KEYBOARD[code]
     if (!down) {
-      this.held.delete(e.code)
+      if (this.held.delete(code) && verb) this.up(verb)
+      // While the command key of a Mac is down its browsers do not tell what else comes up.
+      if (e.key === 'Meta') this.lose()
       return
     }
     if (!this.open || e.ctrlKey || e.metaKey || e.altKey || isField(e.target)) return
     // Leave activation keys to a focused button so menus stay usable from the keyboard.
-    if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement | null)?.tagName === 'BUTTON') return
-    const verb = KEYBOARD[e.code]
-    // No scrolling, no search while typing; and the page that Escape opens is not closed by the same press.
-    if (verb || STEPS[e.code] || GAZES[e.code]) {
-      e.preventDefault()
-      this.typed = true
-    }
-    this.device = 'keyboard'
+    if ((code === 'Enter' || code === 'Space') && (e.target as HTMLElement | null)?.tagName === 'BUTTON') return
     learnKeyName(e)
-    if (e.repeat || this.held.has(e.code)) return
-    this.held.add(e.code)
+    const moves = code in STEPS || code in GAZES
+    if (!verb && !moves) return
+    // No scrolling, no search while typing; and the page that Escape opens is not closed by the same press.
+    e.preventDefault()
+    this.device = 'keyboard'
+    // Whoever plays with a mouse alone finds the pause page with that key, too.
+    if (verb !== 'back') this.typed = true
+    // A key that has stayed down while the window was away is only heard as a repeat. That moves the feet again, but does nothing anew.
+    if (this.held.has(code) || (e.repeat && !moves)) return
+    this.held.add(code)
     if (verb) this.fire(verb)
   }
 
@@ -363,33 +449,55 @@ export class Input {
     }
     this.device = 'touch'
     const { left, width } = this.surface.getBoundingClientRect()
-    if (e.pointerType === 'touch' && !this.stick && e.clientX - left < width * STICK_SIDE) this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY }
-    else if (!this.drag) this.take(e)
+    if (e.pointerType === 'touch' && !this.stick && e.clientX - left < width * STICK_SIDE) this.stick = fingerOf(e)
+    else if (!this.drag) this.drag = fingerOf(e)
+  }
+
+  private fingerWith(id: number): Finger | null {
+    return [this.stick, this.drag, this.thumbs.get(id)].find((finger) => finger?.id === id) ?? null
   }
 
   private onPointerMove(e: PointerEvent): void {
     if (e.pointerType === 'mouse') this.onMouse(e)
-    const { stick, drag } = this
-    if (stick?.id === e.pointerId) this.steer(stick, e)
-    if (drag?.id !== e.pointerId) return
-    const x = e.clientX - drag.x
-    const y = e.clientY - drag.y
-    const kind = drag.mouse ? 'mouse' : 'touch'
-    if (drag.still && Math.hypot(x, y) < SLOP[kind]) return
-    drag.still = false
-    drag.x = e.clientX
-    drag.y = e.clientY
-    this.addLook(x * DRAG[kind], y * DRAG[kind])
+    const finger = this.fingerWith(e.pointerId)
+    if (!finger) return
+    const { from, at } = finger
+    const dx = e.clientX - at.x
+    const dy = e.clientY - at.y
+    at.x = e.clientX
+    at.y = e.clientY
+    if (finger.strayed) {
+      finger.strayed = false
+      from.x += dx
+      from.y += dy
+      return
+    }
+    if (Math.hypot(at.x - from.x, at.y - from.y) >= SLOP[finger.mouse ? 'mouse' : 'touch']) finger.still = false
+    if (finger === this.stick) this.steer(finger)
+    else if (finger !== this.drag) this.slide(finger as Thumb, dx, dy)
+    else if (!finger.still) this.look(dx * DRAG[finger.mouse ? 'mouse' : 'touch'], dy * DRAG[finger.mouse ? 'mouse' : 'touch'])
   }
 
   private onPointerUp(e: PointerEvent): void {
     if (e.pointerType === 'mouse') this.onMouse(e)
-    if (this.stick?.id === e.pointerId) {
+    const finger = this.fingerWith(e.pointerId)
+    if (!finger) return
+    if (finger === this.stick) {
       this.stick = null
       this.far = false
       this.leaning = { x: 0, y: 0 }
+      this.tapped(finger, e, LONG.stick)
+    } else if (finger === this.drag) {
+      this.drag = null
+      this.tapped(finger, e, LONG.touch)
+    } else {
+      this.lift(finger as Thumb, e.type === 'pointercancel')
     }
-    if (this.drag?.id === e.pointerId && !this.drag.mouse) this.release(e)
+  }
+
+  /** The screen has been turned, or the window has another size: all that lies on it lies elsewhere now. */
+  private onTurned(): void {
+    for (const finger of [this.stick, this.drag, ...this.thumbs.values()]) if (finger) finger.strayed = true
   }
 
   /** Browsers report a second button as a movement, so all of them are read from every event. */
@@ -399,45 +507,68 @@ export class Input {
     for (const [bit, verb] of MOUSE) {
       const down = (e.buttons & bit) !== 0
       if (down === this.mouseHeld.has(verb) || (down && !here)) continue
-      if (down) this.mouseHeld.add(verb)
-      else this.mouseHeld.delete(verb)
       if (verb === 'use') {
         this.pull = down ? { x: e.clientX, y: e.clientY } : null
         this.leaning = { x: 0, y: 0 }
       }
-      this.press(verb, down)
+      if (down) {
+        this.mouseHeld.add(verb)
+        this.fire(verb)
+      } else {
+        this.mouseHeld.delete(verb)
+        this.up(verb)
+      }
     }
-    if (this.drag?.mouse && !left) this.release(e)
-    else if (!this.drag && left && here && (e.type === 'pointerdown' || this.mouseHeld.size > 0)) this.take(e)
+    const { drag } = this
+    if (drag?.mouse && !left) {
+      this.drag = null
+      this.peering = false
+      this.tapped(drag, e, LONG.mouse)
+    } else if (!drag && left && here && (e.type === 'pointerdown' || this.mouseHeld.size > 0)) {
+      this.drag = fingerOf(e)
+    }
     if (!this.pull) return
-    // Looking around meanwhile, with the left button, does not pull.
-    if (this.drag) this.pull = { x: e.clientX, y: e.clientY }
+    // Neither looking around meanwhile, with the left button, nor a way across a page pulls.
+    if (this.drag || !this.open) this.pull = { x: e.clientX, y: e.clientY }
     this.leaning = this.push(e.clientX - this.pull.x, e.clientY - this.pull.y, PULL.dead, PULL.full)
   }
 
-  private take(e: PointerEvent): void {
-    this.drag = { id: e.pointerId, mouse: e.pointerType === 'mouse', x: e.clientX, y: e.clientY, still: true, time: 0 }
-  }
-
-  private release(e: PointerEvent): void {
-    const { drag } = this
-    this.drag = null
-    this.peering = false
-    if (drag?.still && drag.time <= LONG && e.type !== 'pointercancel' && this.open) for (const l of this.clickListeners) l(e.clientX, e.clientY)
+  /** A finger has come up that lay on the world. One that has neither moved nor stayed long was a tap. */
+  private tapped(finger: Finger, e: PointerEvent, long: number): void {
+    // Somebody whose hands are kept closed by a key or another finger does not mean anything by it.
+    if (!finger.still || finger.time > long || e.type === 'pointercancel' || !this.open || this.isDown('use')) return
+    this.kept.delete('use')
+    for (const l of this.clickListeners) l(e.clientX, e.clientY)
   }
 
   /** The thumb on the glass. Near the edge of the screen less way is enough, and the middle follows a thumb that wanders off. */
-  private steer(stick: { x: number; y: number }, e: PointerEvent): void {
+  private steer({ from, at }: Finger): void {
     const { left, top, right, bottom } = this.surface.getBoundingClientRect()
-    const dx = e.clientX - stick.x
-    const dy = e.clientY - stick.y
+    const dx = at.x - from.x
+    const dy = at.y - from.y
     const l = Math.hypot(dx, dy) || 1
-    const room = Math.min(dx < 0 ? ((stick.x - left) * l) / -dx : Infinity, dx > 0 ? ((right - stick.x) * l) / dx : Infinity, dy < 0 ? ((stick.y - top) * l) / -dy : Infinity, dy > 0 ? ((bottom - stick.y) * l) / dy : Infinity)
+    const room = Math.min(dx < 0 ? ((from.x - left) * l) / -dx : Infinity, dx > 0 ? ((right - from.x) * l) / dx : Infinity, dy < 0 ? ((from.y - top) * l) / -dy : Infinity, dy > 0 ? ((bottom - from.y) * l) / dy : Infinity)
     this.leaning = this.push(dx, dy, STICK.dead, Math.min(STICK.full, Math.max(STICK.dead * 2, room - 6)))
     this.far = l > STICK.run
     if (l <= STICK.trail) return
-    stick.x += dx * (1 - STICK.trail / l)
-    stick.y += dy * (1 - STICK.trail / l)
+    from.x += dx * (1 - STICK.trail / l)
+    from.y += dy * (1 - STICK.trail / l)
+  }
+
+  /** A finger slides away from the round button it went down on. */
+  private slide({ verb, from, at }: Thumb, dx: number, dy: number): void {
+    if (verb === 'lens') this.look(dx * DRAG.touch, dy * DRAG.touch)
+    // A thumb that steers knows better where to go.
+    if (verb === 'use' && !this.stick) this.leaning = this.push(at.x - from.x, at.y - from.y, PULL.dead, PULL.full)
+  }
+
+  /** A finger has come up from a round button; `taken`: by the browser, not by whoever plays. */
+  private lift({ id, verb }: Thumb, taken: boolean): void {
+    this.thumbs.delete(id)
+    if (this.touched(verb)) return
+    if (verb === 'use' && !this.stick) this.leaning = { x: 0, y: 0 }
+    this.press(verb, false)
+    if (taken && verb === 'use') this.keepHold()
   }
 
   private push(dx: number, dy: number, dead: number, full: number): { x: number; y: number } {
@@ -447,32 +578,29 @@ export class Input {
   }
 
   private pollPad(): { x: number; y: number; lookX: number; lookY: number } {
-    const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []
-    // Only pads whose buttons are known to be where we think they are.
-    const pad = Array.from(pads).find((p): p is Gamepad => p !== null && p.connected && p.mapping === 'standard')
-    const down = (i: number): boolean => pad?.buttons[i]?.pressed ?? false
+    const { down, axes } = readPads() ?? { down: new Set<number>(), axes: [0, 0, 0, 0] as const }
+    const before = this.padDown
+    this.padDown = down
     for (const [button, verb] of PAD) {
-      const fresh = down(button) && !this.padDown.has(button)
-      if (down(button)) this.padDown.add(button)
-      else this.padDown.delete(button)
-      if (fresh && this.open) {
-        this.device = 'gamepad'
-        this.padHeld.add(verb)
-        this.fire(verb)
-      }
+      if (!this.open || !down.has(button) || before.has(button)) continue
+      this.device = 'gamepad'
+      this.padHeld.add(verb)
+      this.fire(verb)
     }
-    for (const verb of this.padHeld) if (!PAD.some(([b, v]) => v === verb && this.padDown.has(b))) this.padHeld.delete(verb)
-    const stick = (i: number, power: number): { x: number; y: number } => {
-      const x = pad?.axes[i] ?? 0
-      const y = pad?.axes[i + 1] ?? 0
+    for (const verb of this.padHeld) {
+      if (PAD.some(([button, v]) => v === verb && down.has(button))) continue
+      this.padHeld.delete(verb)
+      this.up(verb)
+    }
+    const stick = (x: number, y: number, power: number): Spot => {
       const l = Math.hypot(x, y)
       const k = l > DEAD ? Math.min(1, (l - DEAD) / 0.8) ** power / l : 0
       return { x: x * k, y: y * k }
     }
-    const walk = stick(0, 1)
-    const look = stick(2, 1.6)
+    const walk = stick(axes[0], axes[1], 1)
+    const look = stick(axes[2], axes[3], 1.6)
     for (const [button, way] of PAD_STEPS) {
-      if (!down(button)) continue
+      if (!down.has(button)) continue
       walk.x += way[0]
       walk.y -= way[1]
     }
@@ -481,9 +609,9 @@ export class Input {
     return { x: walk.x, y: -walk.y, lookX: look.x, lookY: look.y }
   }
 
-  /** Its battery is empty: the world waits. */
+  /** Its battery is empty: the world waits, and nothing slips out of the hands. */
   private onPadGone(): void {
-    this.padDown.clear()
+    if (this.padHeld.has('use')) this.keepHold()
     this.padHeld.clear()
     if (this.open && this.device === 'gamepad') this.fire('back')
   }

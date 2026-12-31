@@ -26,6 +26,8 @@ export interface ItemSpec {
   /** 0 a letter, 1 a boulder. */
   weight?: number
   reach?: number
+  /** Wins over its neighbours when several things are in reach. */
+  priority?: number
   enabled?(): boolean
   lifted?(by: Worker): void
   /** Laid down: in a socket, or on the bare ground when `where` is null. */
@@ -91,6 +93,7 @@ export class Item implements Reachable, Load {
   readonly id: string
   readonly kind: string
   readonly reach: number
+  readonly priority: number
   socket: Socket | null = null
   private bearer: Worker | null = null
   private phase: 'resting' | 'lifting' | 'carried' | 'laying' = 'resting'
@@ -112,6 +115,7 @@ export class Item implements Reachable, Load {
     this.id = spec.id
     this.kind = spec.kind
     this.reach = spec.reach ?? 1.7
+    this.priority = spec.priority ?? 0
   }
 
   get object(): THREE.Object3D {

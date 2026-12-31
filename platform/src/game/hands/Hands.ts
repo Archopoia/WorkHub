@@ -8,6 +8,16 @@ export type HandNote = (kind: string, data: Record<string, unknown>) => void
 
 /** Seconds of holding on without a direction before the hands haul by themselves. */
 const NUDGE = 0.65
+/**
+ * A press shorter than this is a tap, seconds. What is heavy is hauled to its next resting place by
+ * it, whatever the device: nobody has to know that a key wants to be kept down.
+ */
+const TAP = 0.4
+/** The hands of somebody who has tapped open again when it has been slower than this for so long, metres per second and seconds. */
+const CREEP = 0.03
+const REST = 0.5
+/** They give up on what they do not get at within this time, seconds. */
+const STEP_UP = 3
 /** Seconds beside something usable, never having used its like, before a key is shown. */
 const HINT = 2.4
 /** How far around the eyes are caught by things that can be used, metres. */
@@ -23,8 +33,9 @@ const SLIP = 0.12
 const BOUNCE = 0.2
 /** What is meant already stays in reach for this much longer a way, metres. */
 const LINGER = 0.3
-/** How far beside a thing a tap may land, metres. */
+/** How far beside a thing a tap may land, metres; and how near one goes to it then, as a share of its reach. */
 const AIM = 0.6
+const NEAR = 0.6
 /** Below this pace nothing new will come into reach, metres per second. */
 const HALT = 0.5
 
@@ -34,6 +45,17 @@ const HIGHEST = 2.6
 
 /** One's own body for a tap: its radius, and from where to where it goes above the feet, metres. */
 const SELF = { radius: 0.45, from: -0.1, to: 1.9 }
+
+/**
+ * Something in the hands. They open again when the key comes up, at the next press, when what is heavy has
+ * come to rest, or, where the key has another use meanwhile, once it is over.
+ */
+interface Grasp {
+  grip: Held
+  thing: Reachable
+  since: number
+  until: 'lift' | 'press' | 'rest' | 'over'
+}
 
 const V = new THREE.Vector3()
 
@@ -57,11 +79,13 @@ export class Hands {
   private readonly done = new Map<Touch, number>()
   private readonly things = new Set<Reachable>()
   private readonly places = new Set<Destination>()
-  /** `kept`: it stays closed until the next press, with no key held down. */
-  private held: { grip: Held; thing: Reachable; since: number; kept: boolean } | null = null
-  /** It is still held from before a page covered the world; the next press takes it over. */
-  private staying = false
+  private held: Grasp | null = null
   private down = false
+  /** When the key went down. */
+  private pressed = 0
+  /** Where what is held was a moment ago, and for how long it has been there, seconds. */
+  private readonly there = new THREE.Vector3()
+  private resting = 0
   /** Seconds a press goes on waiting for something to come into reach, and an open hand for the finger to come back. */
   private early = 0
   private slip = 0
@@ -132,21 +156,21 @@ export class Hands {
     return null
   }
 
-  /** A page covers the world: nobody can keep a key down meanwhile, and nothing slips out of the hands for that. */
-  stay(): void {
-    this.staying = this.held !== null && !this.held.kept
-  }
-
   /** The key went down. */
   press(): void {
-    this.down = true
-    if (this.staying) {
-      this.staying = false
-      return
-    }
+    const { held } = this
     const bounced = this.time - this.acted < BOUNCE
-    if (this.held) {
-      if (!this.held.kept || bounced) return
+    this.down = true
+    // The finger that has only slipped off is back.
+    if (held?.until === 'lift') return
+    this.pressed = this.time
+    if (held?.until === 'over') {
+      if (!bounced) this.use(held)
+    } else if (held?.until === 'rest') {
+      // Whoever goes on tapping interrupts nothing, and whoever holds on now hauls for themselves.
+      held.until = 'lift'
+    } else if (held) {
+      if (bounced) return
       this.letGo()
       this.acted = this.time
     } else if (!bounced && !this.act()) {
@@ -159,33 +183,51 @@ export class Hands {
   lift(): void {
     this.down = false
     this.slip = SLIP
+    if (this.held?.until === 'lift' && this.time - this.pressed < TAP) this.held.until = 'rest'
   }
 
   /**
    * A tap on the picture, for people who play with a mouse or a finger alone; `ray` goes from
    * the eye through the tapped point. True when it was meant for the hands: it met something in
-   * reach, or oneself with something in the arms. Anywhere else is a way to go, also right before
-   * one's feet.
+   * reach, or oneself with something in the arms, or the hand holds what has a use for every key.
+   * Anywhere else is a way to go, also right before one's feet.
    */
   tap(ray: THREE.Ray): boolean {
-    if ((this.held && !this.held.kept && !this.staying) || this.time - this.acted < 2 * BOUNCE) return true
-    const grasped = this.held?.thing ?? null
-    this.letGo()
-    const met = this.nearest(ray, grasped)
-    if (met) {
-      if (met === grasped) {
+    const { held } = this
+    if (held?.until === 'lift' || this.time - this.acted < 2 * BOUNCE) return true
+    const { x, y, z } = this.player.position
+    const met = this.met(ray, (at, { reach }) => at.y > y + LOWEST && at.y < y + HIGHEST && Math.hypot(at.x - x, at.z - z) < reach + LINGER)
+    if (held && met === held.thing) {
+      if (held.until !== 'rest') {
+        this.letGo()
         this.acted = this.time
-        return true
       }
+      return true
+    }
+    if (held?.until === 'over') {
+      this.use(held)
+      return true
+    }
+    this.letGo()
+    if (met) {
       this.focus = met
       this.act()
-      // Nobody can keep a tap down: heavy things stay in the hands until the next one.
-      if (this.held) this.held.kept = true
       return true
     }
     if (!this.load || !this.self(ray)) return false
     this.putDown()
     return true
+  }
+
+  /**
+   * Where to go for what a tap out of reach is meant for, and how near, so that the next one takes
+   * it; null when it is meant for the ground. `sight`: how far one sees along the ray, metres.
+   */
+  aim(ray: THREE.Ray, sight: number): { x: number; z: number; near: number } | null {
+    const met = this.met(ray, (at) => at.distanceTo(ray.origin) < sight)
+    if (!met) return null
+    const { x, z } = met.at(V)
+    return { x, z, near: met.reach * NEAR }
   }
 
   /** Whether a ray meets one's own body. */
@@ -212,9 +254,11 @@ export class Hands {
       if (!('begin' in focus)) return false
       const grip = focus.begin(player)
       if (grip) {
-        this.held = { grip, thing: focus, since: this.time, kept: this.latch }
+        // The key may have come up before anything was in reach.
+        this.held = { grip, thing: focus, since: this.time, until: grip.press ? 'over' : this.latch ? 'press' : this.down ? 'lift' : 'rest' }
         this.driven = false
-        this.idle = 0
+        this.idle = this.resting = 0
+        if (grip.press) this.learnt(focus.touch)
       } else {
         this.learnt(focus.touch)
         this.note('hand', { do: focus.touch, id: focus.id })
@@ -225,6 +269,12 @@ export class Hands {
     return true
   }
 
+  /** The key does what it is good for as long as this is in the hand. */
+  private use({ grip }: Grasp): void {
+    this.acted = this.time
+    grip.press?.()
+  }
+
   private putDown(): void {
     const { load } = this
     if (!load) return
@@ -233,18 +283,14 @@ export class Hands {
     load.drop()
   }
 
-  /** The thing in reach that a tap has met, if any. */
-  private nearest(ray: THREE.Ray, grasped: Reachable | null): Reachable | Destination | null {
-    const { load, player } = this
-    const near = load ? [...this.places].filter((p) => p.takes(load)) : [...this.things].filter((t) => t === grasped || t.open())
+  /** What can be used now and lies closest to the ray of a tap, among all whose spot `counts`. */
+  private met(ray: THREE.Ray, counts: (at: THREE.Vector3, thing: Reachable | Destination) => boolean): Reachable | Destination | null {
+    const { load, held } = this
     let best: Reachable | Destination | null = null
     let least = AIM
-    for (const thing of near) {
-      thing.at(V)
-      const up = V.y - player.position.y
-      if (up < LOWEST || up > HIGHEST || Math.hypot(V.x - player.position.x, V.z - player.position.z) > thing.reach + LINGER) continue
-      const off = ray.distanceToPoint(V)
-      if (off >= least) continue
+    for (const thing of load ? [...this.places].filter((p) => p.takes(load)) : [...this.things].filter((t) => t === held?.thing || t.open())) {
+      const off = ray.distanceToPoint(thing.at(V))
+      if (off >= least || !counts(V, thing)) continue
       least = off
       best = thing
     }
@@ -255,9 +301,8 @@ export class Hands {
     const { held } = this
     if (!held) return
     this.held = null
-    this.staying = false
     held.grip.letGo()
-    this.note('hand', { do: 'haul', id: held.thing.id, seconds: Math.round((this.time - held.since) * 100) / 100 })
+    this.note('hand', { do: held.thing.touch, id: held.thing.id, seconds: Math.round((this.time - held.since) * 100) / 100 })
   }
 
   /** Puts down whatever is held, for scenes that end. */
@@ -270,31 +315,42 @@ export class Hands {
   /** `x`, `z`: where the stick points in the world. `view`: heading of the camera. */
   tick(dt: number, x: number, z: number, view: number, active: boolean): void {
     this.time += dt
+    if (this.held?.grip.over) this.letGo()
     const { held } = this
-    if (held) {
-      const firm = this.down || held.kept || this.staying
+    if (held?.until === 'over') {
+      held.grip.drive(x, z)
+    } else if (held) {
+      const firm = this.down || held.until !== 'lift'
       // A hand that has slipped neither pulls nor lets go yet.
       held.grip.drive(firm ? x : 0, firm ? z : 0)
       if (Math.hypot(x, z) > 0.25) this.driven = true
       if (held.grip.closed) {
-        this.learnt('haul')
-        if (!this.staying) this.idle += dt
-        if (!this.driven && this.idle > NUDGE) {
+        this.idle += dt
+        if (!this.driven && (held.until === 'rest' || this.idle > NUDGE)) {
           held.grip.nudge()
           this.driven = true
         }
+        // Whoever has only touched it does not know yet how it goes.
+        if (this.driven) this.learnt('haul')
       }
-      if (!firm && (this.slip -= dt) <= 0) this.letGo()
+      if (firm ? held.until === 'rest' && this.rested(held, dt) : (this.slip -= dt) <= 0) this.letGo()
     }
     this.look(view, active && !held)
     if (this.early > 0) this.attend(dt)
     this.remind(dt)
   }
 
+  /** Whether something heavy has not moved for a while: it has got where it goes, nothing moves it, or it cannot be got at. */
+  private rested({ grip, thing, since }: Grasp, dt: number): boolean {
+    if (!grip.closed) return this.time - since > STEP_UP
+    V.copy(this.there)
+    this.resting = thing.at(this.there).distanceTo(V) < CREEP * dt ? this.resting + dt : 0
+    return this.resting > REST
+  }
+
   /** The key was pressed on the way to something. */
   private attend(dt: number): void {
-    // Heavy things need a hand that is still closed.
-    if ((this.focus?.touch !== 'haul' || this.down || this.latch) && this.act()) return
+    if (this.act()) return
     this.early -= dt
     if (this.early <= 0) this.putDown()
   }
@@ -304,7 +360,8 @@ export class Hands {
     const { figure, position } = player
     if (!active) {
       this.focus = null
-      if (this.held) figure.gaze = this.held.thing.at(this.eye)
+      // Hauling takes the eyes, being led leaves them free.
+      if (this.held) figure.gaze = this.held.until === 'over' ? null : this.held.thing.at(this.eye)
       return
     }
     let best: Reachable | Destination | null = null

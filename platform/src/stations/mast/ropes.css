@@ -1,0 +1,59 @@
+/* People and ropes in two tables, narrow enough for a phone held upright; the rules, folded away. */
+.plain .how summary {
+  padding: 0.6rem 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+.plain .mast th,
+.plain .mast td {
+  padding: 0.3rem 0.4rem;
+}
+.plain .mast td {
+  line-height: 1.25;
+}
+.plain .mast .act {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.15rem 0.4rem;
+  line-height: 1.1;
+}
+.plain .mast .act[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.plain .mast .act small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.plain .mast svg {
+  display: block;
+  width: 4.5rem;
+  height: 1.9rem;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.plain .mast svg .post {
+  stroke-width: 4;
+}
+
+@media (max-width: 30rem) {
+  .plain .mast table {
+    font-size: 0.9375rem;
+  }
+  .plain .mast th,
+  .plain .mast td {
+    padding: 0.3rem 0.25rem;
+  }
+  .plain .mast .act {
+    padding: 0.15rem 0.3rem;
+  }
+  .plain .mast svg {
+    width: 3.4rem;
+    height: 1.45rem;
+  }
+}

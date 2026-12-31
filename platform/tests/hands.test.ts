@@ -143,12 +143,12 @@ describe('Ropes', () => {
     const { coil, posts, told } = yard()
     const by = body()
     coil.begin(by)
-    ;(posts[0] as Post).receive(coil.ropes[0] as never)
+    ;(posts[0] as Post).receive(coil.ropes[0] as never, by)
     coil.begin(by)
     const second = coil.ropes[1] as never
     expect((posts[0] as Post).takes(second)).toBe(false)
     expect((posts[2] as Post).takes(second)).toBe(false)
-    ;(posts[1] as Post).receive(second)
+    ;(posts[1] as Post).receive(second, by)
     expect(told).toEqual([['a'], ['a', 'b']])
     expect(coil.open()).toBe(false)
   })
@@ -157,7 +157,7 @@ describe('Ropes', () => {
     const { coil, posts, told, ends } = yard()
     const by = body()
     coil.begin(by)
-    ;(posts[0] as Post).receive(coil.ropes[0] as never)
+    ;(posts[0] as Post).receive(coil.ropes[0] as never, by)
     expect(ends.size).toBe(1)
     const rope = [...ends][0] as Reachable
     rope.begin(by)

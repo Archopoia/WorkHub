@@ -132,7 +132,7 @@ class HangingGarden implements Stage {
         ? { t, state: () => lesson, act: (a) => void (lesson = actOn([form.lesson], lesson, a, 0)) }
         : { t, state: () => ctx.state(), act: (a) => void ctx.act(a) }
       ctx.vista({ x: 0, z: lay.z + 7.8, half: [18.5, 3.8], y: lay.top, to: [0, lay.z - 1], back: 9, rise: 2.4, pitch: -0.38 })
-      for (const x of lay.pumps) ctx.perch(x, lay.z + PULLEY.z, lay.top + PULLEY.high + 0.24)
+      for (const x of lay.pumps) ctx.perch({ x, z: lay.z + PULLEY.z, y: lay.top + PULLEY.high + 0.24 })
       return new TerraceWorks(ctx, brain, decks[k] as GardenTerrace, pools[k] as SteppedPool[], lay, this.decks[k + 1] as GardenTerrace, { siphons: form.siphons, pours: poursInto(lay), seed: seed + k })
     })
     const rope = this.rope()

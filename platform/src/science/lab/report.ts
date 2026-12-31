@@ -19,7 +19,12 @@ export const OUTCOMES = ['holds', 'open', 'breaks'] as const
 export type Outcome = (typeof OUTCOMES)[number]
 
 /** A number and the range that would hold the truth 95 times out of 100. */
-const Range = z.object({ value: z.number(), low: z.number(), high: z.number() })
+const Between = z.object({ value: z.number(), low: z.number(), high: z.number() })
+/** The same in the file. There are more than a thousand of them, so it only holds the three numbers. */
+const Range = z.codec(z.tuple([z.number(), z.number(), z.number()]), Between, {
+  decode: ([value, low, high]) => ({ value, low, high }),
+  encode: ({ value, low, high }): [number, number, number] => [value, low, high],
+})
 
 /** What every finding has. */
 const Finding = z.object({
@@ -30,19 +35,44 @@ const Finding = z.object({
 })
 export type Finding = z.infer<typeof Finding>
 
-/** How well a skill was found again, next to what the platform says about itself. */
-const Again = z.object({
-  /** Visits that had counted by then. */
-  visits: z.int().min(1),
-  /** How closely what we show follows the true skill, from 0 to 1. */
-  follows: Range,
-  /** Share of the differences between people that is real: as we claim it, and in truth. */
-  told: z.number(),
-  real: z.number(),
-  /** Share of the bands on the sheet that hold the true skill. We promise .8. */
-  inside: Range,
-})
+/** How well a skill was found again, next to what the platform says about itself. The file holds the numbers in this order. */
+const Again = z.codec(
+  z.tuple([z.int().min(1), Range, z.number(), z.number(), Range]),
+  z.object({
+    /** Visits that had counted by then. */
+    visits: z.int().min(1),
+    /** How closely what we show follows the true skill, from 0 to 1. */
+    follows: Between,
+    /** Share of the differences between people that is real: as we claim it, and in truth. */
+    told: z.number(),
+    real: z.number(),
+    /** Share of the bands on the sheet that hold the true skill. We promise .8. */
+    inside: Between,
+  }),
+  {
+    decode: ([visits, follows, told, real, inside]) => ({ visits, follows, told, real, inside }),
+    encode: ({ visits, follows, told, real, inside }): [number, Estimate, number, number, Estimate] => [visits, follows, told, real, inside],
+  },
+)
 export type Again = z.infer<typeof Again>
+
+/** What became of many stories in which one thing was wrong at one place. The file holds the numbers in this order. */
+const Told = z.codec(
+  z.tuple([z.int(), z.number(), z.number().nullable()]),
+  z.object({
+    /** People who are new, each week. */
+    newcomers: z.int(),
+    /** Share of the stories in which it was found. Where nothing is wrong, the share that raised an alarm all the same. */
+    found: z.number(),
+    /** The usual number of weeks until then: null when it was found in half of them or less. */
+    weeks: z.number().nullable(),
+  }),
+  {
+    decode: ([newcomers, found, weeks]) => ({ newcomers, found, weeks }),
+    encode: ({ newcomers, found, weeks }): [number, number, number | null] => [newcomers, found, weeks],
+  },
+)
+export type Told = z.infer<typeof Told>
 
 /** Two versions of the same people, with one thing changed. */
 const Pairs = z.object({
@@ -53,8 +83,9 @@ const Pairs = z.object({
 })
 export type Pairs = z.infer<typeof Pairs>
 
-/** Where a registered question stands. */
-const Status = z.enum(['supported', 'not-supported', 'undecided', 'not-enough-data'])
+/** Where a registered question stands, or that our own check stopped with an error on the way to the answer. */
+const Stands = z.enum(['supported', 'not-supported', 'undecided', 'not-enough-data', 'stopped'])
+export type Stands = z.infer<typeof Stands>
 
 /** Every finding about one skill at one place starts with these. */
 const Here = Finding.extend({ station: StationSchema, skill: FacetSchema })
@@ -63,9 +94,11 @@ const Here = Finding.extend({ station: StationSchema, skill: FacetSchema })
 export const PART_IDS = ['recovered', 'edges', 'picked', 'shape', 'together', 'things', 'numbers', 'worlds', 'practice', 'groups', 'dealt', 'twins', 'growth', 'faults', 'forecasts', 'questions', 'watch'] as const
 export type Part = (typeof PART_IDS)[number]
 
-/** A sentence that stands for a whole part. */
-const Headline = z.object({ part: z.enum(PART_IDS), says: Both })
+/** Where a finding that speaks for a whole part stands in that part. `headlines` makes sentences of them. */
+const Headline = z.object({ part: z.enum(PART_IDS), row: z.int().min(0) })
+export type Headline = z.infer<typeof Headline>
 
+/** The whole report. `z.encode` makes it ready for the file, and `parse` reads it from there. */
 export const LabReport = z.object({
   /** The same seed, the same places and the same number of people give the same report. */
   seed: z.string().min(1),
@@ -74,7 +107,7 @@ export const LabReport = z.object({
   visits: z.int().min(1),
   /** The places as they were when they were tried, and where their numbers came from. See `changedSince`. */
   places: z.array(z.object({ station: StationSchema, edition: z.int().min(1), name: Both, numbers: z.enum(['assumed', 'simulated', 'human']) })),
-  /** Where it breaks, and what held everywhere: the gravest sentence of each part. */
+  /** Where it breaks, and what held everywhere: the gravest finding of each part. */
   breaks: z.array(Headline),
   holds: z.array(Headline),
 
@@ -94,25 +127,30 @@ export const LabReport = z.object({
   shape: z.array(Finding.extend({ station: StationSchema.nullable(), after: z.array(z.object({ visits: z.int().min(1), right: Range, sure: z.number() })) })),
   /** Each skill after one visit to every place. Empty as long as there is one place. */
   together: z.array(Finding.extend({ skill: FacetSchema, places: z.array(StationSchema), after: Again })),
-  /** What each thing noted truly asked for, next to what we read it as, in shares that add up to 1. */
+  /** What each thing noted at a place truly asked for, next to what we read it as, in shares that add up to 1. */
   things: z.array(
     Finding.extend({
       station: StationSchema,
-      observable: z.string(),
-      asks: z.array(z.object({ skill: FacetSchema, read: z.number(), needed: Range })),
-      /** Chances it gives in one visit, and how many separate ones they are worth. */
-      chances: z.number(),
-      worth: z.number(),
+      each: z.array(
+        z.object({
+          observable: z.string(),
+          outcome: z.enum(OUTCOMES),
+          asks: z.array(z.object({ skill: FacetSchema, read: z.number(), needed: Range })),
+          /** Chances it gives in one visit, and how many separate ones they are worth. */
+          chances: z.number(),
+          worth: z.number(),
+        }),
+      ),
     }),
   ),
   /** How far everybody is shown too high or too low at each place, in standard deviations: with the numbers we guessed, and with those learned from invented people. */
   numbers: z.array(Finding.extend({ station: StationSchema, off: z.array(z.object({ skill: FacetSchema, guessed: Range, learned: Range })) })),
   /** What the bands and the certainty are worth when the world is not as we think, and how far everybody is shown too high or too low. The first world is as we think. */
   worlds: z.array(Finding.extend({ world: z.string(), after: Again, off: Range })),
-  /** Somebody who trained at the place against somebody who is new, skill by skill: as we show it, without our correction, and with the best of four visits. */
-  practice: z.array(Finding.extend({ station: StationSchema, skills: z.array(z.object({ skill: FacetSchema, pairs: Pairs, plain: Pairs, best: Pairs })) })),
-  /** People who play a lot against people who hardly play, with exactly the same skills. */
-  groups: z.array(Finding.extend({ station: StationSchema, skills: z.array(z.object({ skill: FacetSchema, pairs: Pairs })) })),
+  /** In how many of 100 pairs of equal skill somebody who trained at the place is shown ahead of somebody who is new, skill by skill: with our correction, without it, and with the best of four visits. 50 is fair. */
+  practice: z.array(Finding.extend({ station: StationSchema, skills: z.array(z.object({ skill: FacetSchema, ahead: Range, uncorrected: Range, best: Range })) })),
+  /** In how many of 100 pairs of equal skill somebody who plays a lot is shown ahead of somebody who hardly plays. */
+  groups: z.array(Finding.extend({ station: StationSchema, skills: z.array(z.object({ skill: FacetSchema, ahead: Range })) })),
   /** Newcomers of equal skill who were dealt different rules: the two sets that lie furthest apart at each place that has several. */
   dealt: z.array(Here.extend({ pairs: Pairs })),
   /** The same person twice, with something changed that is not a skill. */
@@ -124,13 +162,9 @@ export const LabReport = z.object({
     Finding.extend({
       fault: z.string(),
       trials: z.int(),
-      at: z.array(
-        z.object({
-          station: StationSchema,
-          /** Share of the trials in which it was found, and the usual number of weeks until then: null when it was found in half of them or less. Where nothing is wrong, the share that raised an alarm all the same. */
-          after: z.array(z.object({ newcomers: z.int(), found: z.number(), weeks: z.number().nullable() })),
-        }),
-      ),
+      /** Share of the trials in which a check of ours stopped with an error instead of answering. */
+      stopped: z.number(),
+      at: z.array(z.object({ station: StationSchema, after: z.array(Told) })),
     }),
   ),
   /** What our forecasts were worth. */
@@ -150,19 +184,31 @@ export const LabReport = z.object({
    * is exactly as we think, one in which many train, tell others, hurry or learn, and one whose places
    * show no skill at all. A question that answers the last two like the first cannot tell them apart.
    */
-  questions: z.array(Finding.extend({ id: z.string(), usual: Status, mixed: Status, hollow: Status })),
+  questions: z.array(Finding.extend({ id: z.string(), usual: Stands, mixed: Stands, hollow: Stands })),
   /** What the weekly watch says about the crowd in which many train, tell others, hurry or learn. */
   watch: z.array(Finding.extend({ about: z.enum(['exposure', 'leak', 'recall', 'weeks']), station: StationSchema.nullable(), skill: FacetSchema.nullable() })),
 })
 export type LabReport = z.infer<typeof LabReport>
+
+/** The findings that speak for the whole report, in sentences that stand alone: the name of the place comes in front as soon as there are several to confuse. */
+export function headlines(report: LabReport, which: 'breaks' | 'holds'): Array<Finding & Headline> {
+  const several = new Set(report.recovered.map((r) => r.station)).size > 1
+  return report[which].flatMap(({ part, row }) => {
+    const found = report[part][row]
+    if (!found) return []
+    const place = several && 'station' in found ? report.places.find((p) => p.station === found.station)?.name : undefined
+    const says = place ? { en: `${place.en}: ${found.says.en}`, fr: `${place.fr} : ${found.says.fr}` } : found.says
+    return [{ part, row, outcome: found.outcome, people: found.people, says }]
+  })
+}
 
 /** What each part asks, as a heading, and how the answer was found. */
 export const PARTS: Record<Part, { asks: Text; how: Text }> = {
   recovered: {
     asks: { en: 'Do we find a skill again that we put in?', fr: 'Retrouvons-nous une compétence que nous y avons mise ?' },
     how: {
-      en: 'Invented people with known skills visit one place up to eight times. We take two of them at random, again and again, and look whether the one we show ahead truly is ahead. Tossing a coin would be right in 50 of 100 pairs.',
-      fr: 'Des personnes inventées, aux compétences connues, visitent un lieu jusqu’à huit fois. Nous en prenons deux au hasard, encore et encore, et regardons si celle que nous montrons devant l’est vraiment. Tirer à pile ou face donnerait raison dans 50 paires sur 100.',
+      en: 'Invented people with known skills visit one place up to eight times. We take two of them at random, again and again, and look whether the one we show ahead truly is ahead. Tossing a coin would be right in 50 of 100 pairs. Every visit asks about everything the place looks at, while a job asks about a few skills only.',
+      fr: 'Des personnes inventées, aux compétences connues, visitent un lieu jusqu’à huit fois. Nous en prenons deux au hasard, encore et encore, et regardons si celle que nous montrons devant l’est vraiment. Tirer à pile ou face donnerait raison dans 50 paires sur 100. Chaque visite porte sur tout ce que le lieu regarde, alors qu’un poste ne porte que sur quelques compétences.',
     },
   },
   edges: {
@@ -186,7 +232,7 @@ export const PARTS: Record<Part, { asks: Text; how: Text }> = {
   },
   things: {
     asks: { en: 'Does each thing we note ask for the skill we read in it?', fr: 'Chaque chose que nous notons demande-t-elle la compétence que nous y lisons ?' },
-    how: { en: 'We look at which of their skills truly made a difference to each result.', fr: 'Nous regardons lesquelles de leurs compétences ont vraiment compté pour chaque résultat.' },
+    how: { en: 'We look at which of their skills truly made a difference to each result. For each place we tell the thing that is furthest from what we read in it.', fr: 'Nous regardons lesquelles de leurs compétences ont vraiment compté pour chaque résultat. Pour chaque lieu, nous donnons la chose la plus éloignée de ce que nous y lisons.' },
   },
   numbers: {
     asks: { en: 'What do our first guesses do?', fr: 'Que changent nos premières estimations ?' },
@@ -232,7 +278,10 @@ export const PARTS: Record<Part, { asks: Text; how: Text }> = {
   },
   questions: {
     asks: { en: 'Would our own questions notice if we were wrong?', fr: 'Nos propres questions remarqueraient-elles une erreur de notre part ?' },
-    how: { en: 'The questions we registered for real visitors are put to three crowds of invented people.', fr: 'Les questions que nous avons enregistrées pour de vraies personnes sont posées à trois foules de personnes inventées.' },
+    how: {
+      en: 'The questions we registered for real visitors are put to three crowds of invented people. Some of them take more people, more places, or something that only real people can bring.',
+      fr: 'Les questions que nous avons enregistrées pour de vraies personnes sont posées à trois foules de personnes inventées. Certaines demandent plus de monde, plus de lieux, ou ce que seules des personnes réelles peuvent apporter.',
+    },
   },
   watch: {
     asks: { en: 'What does the weekly watch say about a mixed crowd?', fr: 'Que dit la surveillance de chaque semaine sur une foule mêlée ?' },

@@ -1,5 +1,5 @@
-import type * as THREE from 'three'
-import type { Figure } from '@/engine/figure/Figure'
+import * as THREE from 'three'
+import type { Figure, FigureMode } from '@/engine/figure/Figure'
 import { turnTowards } from './Mover'
 
 /** Id of the player's own body among all that work. */
@@ -11,6 +11,19 @@ export interface Stance {
   z: number
   yaw: number
 }
+
+/** How a body is held while something carries it. */
+export interface Posture {
+  /** It sits when nothing is said. */
+  mode?: FigureMode
+  /** Height of the seat above the feet, metres. */
+  high?: number
+  /** The legs walk along with it, as over a plank that swings. */
+  walking?: boolean
+}
+
+/** Height of an ordinary seat, metres. */
+export const SEAT = 0.45
 
 /** Something that keeps a pair of hands busy: a rope being hauled, a jar being carried. */
 export interface HandsOn {
@@ -54,6 +67,55 @@ export function stepInto(position: THREE.Vector3, velocity: THREE.Vector3, yaw: 
   position.x += dx * step
   position.z += dz * step
   return turnTowards(yaw, stance.yaw, 9 * dt)
+}
+
+/** Seconds it takes to get onto something that carries a body. */
+const LEAP = 0.45
+const AHEAD = new THREE.Vector3()
+const LEVEL = new THREE.Euler()
+
+/**
+ * A body that is carried by something: a bench that sinks, a raft, a kite. What carries it has its
+ * origin where the feet rest and its front along -z; it may move, turn and tilt.
+ */
+export class Carried {
+  /** Where the feet are now, how the body is turned, and its heading. */
+  readonly position = new THREE.Vector3()
+  readonly turn = new THREE.Quaternion()
+  yaw = 0
+  private leap = 0
+  private readonly from = new THREE.Vector3()
+  private readonly upright = new THREE.Quaternion()
+  private readonly high: number
+
+  constructor(
+    readonly on: THREE.Object3D,
+    from: THREE.Vector3,
+    yaw: number,
+  ) {
+    this.from.copy(from)
+    this.upright.setFromEuler(LEVEL.set(0, -yaw, 0))
+    on.getWorldPosition(this.position)
+    // One steps onto what is near and leaps onto what is far.
+    this.high = Math.min(0.7, from.distanceTo(this.position) * 0.35)
+    this.follow(0)
+  }
+
+  /** Goes wherever the thing has gone by now, `dt` seconds later than the last time. */
+  follow(dt: number): void {
+    this.leap = Math.min(1, this.leap + dt / LEAP)
+    const { on, position, turn, leap } = this
+    on.getWorldPosition(position)
+    on.getWorldQuaternion(turn)
+    if (leap < 1) {
+      const u = leap * leap * (3 - 2 * leap)
+      position.lerpVectors(this.from, position, u)
+      position.y += Math.sin(leap * Math.PI) * this.high
+      turn.slerpQuaternions(this.upright, turn, u)
+    }
+    AHEAD.set(0, 0, -1).applyQuaternion(turn)
+    this.yaw = Math.atan2(AHEAD.x, -AHEAD.z)
+  }
 }
 
 /** Whether a body moves against the way it faces. */

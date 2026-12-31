@@ -1,18 +1,26 @@
 import * as THREE from 'three'
+import { OFF, type Carving, type Shape } from './carve'
+import { Carver } from './Carver'
+import { bound, leaning, pixelOf, simplest, TINY, UNSEEN, versionOf } from './corners'
 import { bundledInk, bundledShade, PIECE, paintOf, type Paint } from './InkMaterial'
+import { Loners } from './Loners'
 import { RangedMesh } from './RangedMesh'
 import { beamOf, CASTER_LAYER } from './SunShadow'
 
 /** Smallest page: corners, corner numbers and pieces it has room for. */
-const PAGE = { vertices: 48_000, indices: 150_000, pieces: 512 }
+const PAGE = { vertices: 48_000, indices: 300_000, pieces: 512 }
 /** Room left in a page that is made for many pieces at once, so that what arrives a little later still fits. */
 const SPARE = 1.15
+/** Corner numbers a page has room for with every one of a piece, so that the simpler versions fit in as well. */
+const VERSIONS = 2.2
+/** Fewer triangles than this are not worth carving, and a version has to save this share of the one before it. */
+const WORTH = { triangles: 80, saving: 0.25 }
+/** Corners that are sent off to be carved and corner numbers that are taken in between two pictures: a fraction of a millisecond each. */
+const BITE = 40_000
 /** A piece that has not been seen for so many pictures gives up its room. */
 const FORGOTTEN = 900
 /** A mesh of more corners than this that rewrites them for so many pictures on end is drawn on its own: copying it would cost more than the call. */
 const RESTLESS = { vertices: 600, pictures: 30 }
-/** Smaller things than this do not show, as a share of their distance: half a pixel of a large picture. */
-const TINY = 0.0004
 /** Something this large, in metres and in triangles, is drawn cell by cell; so many metres measures a cell. */
 const LARGE = { radius: 6, triangles: 900, cell: 8 }
 /** Corners between two cells of the same thing that are drawn along rather than starting anew. */
@@ -67,6 +75,14 @@ interface Cell {
   readonly sphere: THREE.Sphere
 }
 
+/** One way to draw a thing: a stretch of the corner numbers of its page, in cells when it is large, and how far that may lie from the thing itself, in its own axes. */
+interface Version {
+  readonly off: number
+  readonly index: number
+  readonly indices: number
+  readonly cells: readonly Cell[]
+}
+
 /** One rigid thing in a page: a stretch of its corners and a row of its table. */
 interface Piece {
   geometry: THREE.BufferGeometry
@@ -76,17 +92,29 @@ interface Piece {
   slot: number
   vertex: number
   vertices: number
+  /** As it was built. */
+  readonly off: 0
   index: number
   indices: number
+  /** Made of the same corners, simpler and simpler: for the eye and for shadow maps. */
+  simpler: readonly Version[]
+  shades: readonly Version[]
+  /** Which of the simpler ones is in use, if any. */
+  used: Version | null
   /** Changes of the geometry that have been taken in, and for how many pictures on end there have been some. */
   version: number
   changing: number
   /** Turned inside out by its scale, so its corners run the other way round. */
   mirrored: boolean
   readonly matrix: THREE.Matrix4
+  /** Metres in one unit of its axes. */
+  scale: number
   /** What its corners reach in its own axes, and where that is, for leaving it out of pictures that do not show it. */
   readonly bounds: THREE.Sphere
   readonly sphere: THREE.Sphere
+  /** The same as boxes, which tell better how near something long is. */
+  readonly room: THREE.Box3
+  readonly box: THREE.Box3
   /** Large things are sorted into cells: their triangles in the order of the page. */
   readonly cells: readonly Cell[]
   readonly order: Uint32Array | null
@@ -117,15 +145,20 @@ class Sheet extends RangedMesh<THREE.ShaderMaterial> {
     }
     this.visible = seen.length > 0
     this.begin()
-    for (const piece of seen) stretch(this, piece, FRUSTUM)
+    for (const piece of seen) stretch(this, piece, piece.used ?? piece, FRUSTUM)
   }
 }
 
-/** Has drawn what a frustum catches of a piece. */
-function stretch(mesh: RangedMesh, { geometry, index, indices, cells }: Piece, frustum: THREE.Frustum): void {
-  const { start, count } = geometry.drawRange
-  if (cells.length === 0 || start > 0 || count < indices) {
-    mesh.stretch(index + start, Math.min(count, indices - start), 0)
+/** Has drawn what a frustum catches of a version of a piece. */
+function stretch(mesh: RangedMesh, piece: Piece, { index, indices, cells }: Version, frustum: THREE.Frustum): void {
+  const { start, count } = piece.geometry.drawRange
+  if (start > 0 || count < piece.indices) {
+    // It is being drawn stroke by stroke, which only the thing itself can be.
+    mesh.stretch(piece.index + start, Math.min(count, piece.indices - start), 0)
+    return
+  }
+  if (cells.length === 0) {
+    mesh.stretch(index, indices, 0)
     return
   }
   let first = true
@@ -212,6 +245,7 @@ class Page {
 
   drop(piece: Piece): void {
     if (!this.pieces.delete(piece)) return
+    this.forget(piece)
     this.vertices.give(piece.vertex, piece.vertices)
     this.indices.give(piece.index, piece.indices)
     this.slots.give(piece.slot, 1)
@@ -250,11 +284,69 @@ class Page {
 
   /** Chooses what throws a shadow into the map a light camera draws. */
   private cast(light: THREE.Camera): void {
-    const beam = beamOf(light) ?? FRUSTUM.setFromProjectionMatrix(PROJECTION.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse))
+    const beam = beamOf(light)
+    const frustum = beam ?? FRUSTUM.setFromProjectionMatrix(PROJECTION.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse))
+    const off = beam?.off ?? 0
     this.caster.begin()
     for (const piece of this.pieces) {
-      if (piece.shown && piece.casts && beam.intersectsSphere(piece.sphere)) stretch(this.caster, piece, beam)
+      if (piece.shown && piece.casts && frustum.intersectsSphere(piece.sphere)) stretch(this.caster, piece, simplest(piece.shades, off / piece.scale, null) ?? piece, frustum)
     }
+  }
+
+  /** The corners of a piece as they stand in the page. */
+  shape({ vertex, vertices, index, indices, scale }: Piece): Shape {
+    const cut = <A extends ArrayLike<number>>(list: { slice(from: number, to: number): unknown }, wide: number): A => list.slice(vertex * wide, (vertex + vertices) * wide) as A
+    const tags = this.tag.array
+    return {
+      position: cut<Float32Array>(this.position.array, 3),
+      normal: cut<Int8Array>(this.normal.array, 4),
+      color: cut<Uint8Array>(this.color.array, 4),
+      part: Float32Array.from({ length: vertices }, (_, i) => tags[(vertex + i) * 2] as number),
+      pull: null,
+      index: Uint32Array.from({ length: Math.floor(indices / 3) * 3 }, (_, i) => (this.index.array[index + i] as number) - vertex),
+      scale,
+    }
+  }
+
+  /** Takes in what has been carved out of a piece; returns how many corner numbers that were. */
+  refine(piece: Piece, { whole, seen, shade }: Carving): number {
+    this.forget(piece)
+    this.list(piece, piece.index, whole, null)
+    piece.simpler = this.versions(piece, seen, OFF.seen)
+    piece.shades = this.versions(piece, shade, OFF.shade)
+    enclose(piece)
+    return [whole, ...seen, ...shade].reduce((sum, list) => sum + list.length, 0)
+  }
+
+  /** Lets go of the simpler versions of a piece. */
+  forget(piece: Piece): void {
+    for (const { index, indices } of [...piece.simpler, ...piece.shades]) this.indices.give(index, indices)
+    piece.simpler = piece.shades = []
+    piece.used = null
+  }
+
+  /** Finds room for versions. One that hardly saves anything, or that nothing is left for, is not kept. */
+  private versions(piece: Piece, lists: readonly Uint32Array[], offs: readonly number[]): Version[] {
+    const versions: Version[] = []
+    let least = piece.indices
+    lists.forEach((list, i) => {
+      if (list.length > least * (1 - WORTH.saving)) return
+      const index = this.indices.take(list.length)
+      if (index === null) return
+      least = list.length
+      const { cells, order } = split(piece.geometry, list, piece.bounds, piece.scale)
+      this.list(piece, index, list, order)
+      versions.push({ off: (offs[i] as number) / piece.scale, index, indices: list.length, cells })
+    })
+    return versions
+  }
+
+  /** Writes corners of a piece into the list of the page, triangle by triangle, in an order of their own if there is one. */
+  private list({ vertex }: Piece, start: number, corners: Uint32Array, order: Uint32Array | null): void {
+    const list = this.index.array
+    for (let i = 0; i < corners.length; i++) list[start + i] = vertex + (corners[order ? (order[Math.floor(i / 3)] as number) * 3 + (i % 3) : i] as number)
+    this.index.addUpdateRange(start, corners.length)
+    this.index.needsUpdate = true
   }
 
   /** Copies the corners of a piece into the page. */
@@ -356,22 +448,11 @@ class Page {
 const FRUSTUM = new THREE.Frustum()
 const PROJECTION = new THREE.Matrix4()
 const EYE = new THREE.Vector3()
-const BOX = new THREE.Box3()
 const CORNER = new THREE.Vector3()
 const UNTOUCHED = THREE.Object3D.prototype
 
 function isMesh(object: THREE.Object3D): object is THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]> {
   return 'isMesh' in object
-}
-
-/** How often the corners of a geometry have been rewritten. */
-function versionOf(geometry: THREE.BufferGeometry): number {
-  let sum = geometry.index?.version ?? 0
-  for (const name of ['position', 'normal', 'color', 'part']) {
-    const attribute = geometry.attributes[name]
-    if (attribute) sum += attribute instanceof THREE.InterleavedBufferAttribute ? attribute.data.version : attribute.version
-  }
-  return sum
 }
 
 /**
@@ -401,33 +482,46 @@ export class Bundle {
   private readonly pageOf = new Map<Piece, Page>()
   private readonly known = new Map<Drawn, Piece>()
   private readonly newcomers: Drawn[] = []
-  /** Meshes that stay with three.js because their corners never rest. Only their bounds are kept, which they do not know themselves. */
-  private readonly loners = new WeakMap<Drawn, { version: number; readonly bounds: THREE.Sphere }>()
-  private readonly loose: Drawn[] = []
+  /** Meshes that stay with three.js because their corners never rest. */
+  private readonly restless = new WeakSet<THREE.Object3D>()
+  private readonly loners: Loners
+  /** Pieces that simpler versions have still to be carved of, and those that have come back. */
+  private readonly rough: Piece[] = []
+  private readonly carved: { readonly piece: Piece; readonly version: number; readonly carving: Carving }[] = []
   private picture = 0
 
-  constructor() {
+  constructor(private readonly carver: Pick<Carver, 'order' | 'idle' | 'dispose'> = new Carver()) {
+    this.loners = new Loners(carver)
     this.group.name = 'bundle'
     this.group.matrixAutoUpdate = false
   }
 
-  /** Takes in what a scene shows now and chooses what a camera sees of it. Belongs right before the scene is drawn, when its matrices are up to date. */
-  gather(scene: THREE.Object3D, camera: THREE.Camera): void {
+  /**
+   * Takes in what a scene shows now and chooses what a camera sees of it in a picture of so many lines.
+   * Belongs right before the scene is drawn, when its matrices are up to date.
+   */
+  gather(scene: THREE.Object3D, camera: THREE.Camera, lines: number): void {
     this.picture++
+    this.carve()
     this.visit(scene)
     this.welcome(this.newcomers.splice(0), true)
     for (const [mesh, piece] of this.known) {
       piece.shown = piece.met === this.picture
       if (this.picture - piece.met > FORGOTTEN) this.forget(mesh, piece)
     }
-    this.look(camera)
+    this.look(camera, pixelOf(camera, lines))
     for (const page of this.pages) page.upload()
+  }
+
+  /** Prepares what is drawn on its own for a shadow map that shows nothing finer than `off` metres. Belongs right before the map is drawn. */
+  shade(off: number): void {
+    this.loners.shade(off)
   }
 
   /** Gives the meshes back to everybody else. Belongs right after the scene is drawn. */
   release(): void {
     for (const mesh of this.known.keys()) mesh.layers.mask = 1
-    for (const mesh of this.loose.splice(0)) mesh.frustumCulled = false
+    this.loners.release()
   }
 
   /**
@@ -457,6 +551,11 @@ export class Bundle {
     }
   }
 
+  /** Everything has its simpler shapes, so that a picture costs what it will cost from now on. */
+  get settled(): boolean {
+    return this.rough.length === 0 && this.carved.length === 0 && this.carver.idle
+  }
+
   /** Sends everything again, after the graphics card has lost it. */
   resend(): void {
     for (const page of this.pages) page.resend()
@@ -464,6 +563,7 @@ export class Bundle {
 
   dispose(): void {
     this.release()
+    this.carver.dispose()
     for (const page of this.pages.splice(0)) page.dispose()
     this.known.clear()
     this.pageOf.clear()
@@ -480,9 +580,8 @@ export class Bundle {
   private meet(mesh: Drawn): void {
     const piece = this.known.get(mesh)
     if (!piece) {
-      const loner = this.loners.get(mesh)
-      if (loner) this.guard(mesh, loner)
-      else if (canJoin(mesh)) this.newcomers.push(mesh)
+      if (canJoin(mesh) && !this.restless.has(mesh)) this.newcomers.push(mesh)
+      else this.loners.meet(mesh)
       return
     }
     const page = this.pageOf.get(piece) as Page
@@ -503,7 +602,7 @@ export class Bundle {
     const mirrored = moved ? piece.matrix.determinant() < 0 : piece.mirrored
     piece.changing = version === piece.version ? 0 : piece.changing + 1
     if (piece.changing > RESTLESS.pictures && piece.vertices > RESTLESS.vertices) {
-      this.loners.set(mesh, { version: 0, bounds: new THREE.Sphere() })
+      this.restless.add(mesh)
       this.forget(mesh, piece)
       return
     }
@@ -514,6 +613,7 @@ export class Bundle {
         this.newcomers.push(mesh)
         return
       }
+      page.forget(piece)
       if (version !== piece.version) measure(piece)
       piece.version = version
       piece.mirrored = mirrored
@@ -529,16 +629,20 @@ export class Bundle {
     mesh.layers.mask = 0
   }
 
-  /** Lends a restless mesh its true bounds for one picture, so that it is left out wherever nobody sees it. */
-  private guard(mesh: Drawn, loner: { version: number; readonly bounds: THREE.Sphere }): void {
-    if (mesh.frustumCulled) return
-    const version = versionOf(mesh.geometry)
-    if (version !== loner.version) {
-      loner.version = version
-      mesh.geometry.boundingSphere = bound(mesh.geometry, loner.bounds)
+  /** Has carved what came in lately, and takes in what has been carved: a little between any two pictures. */
+  private carve(): void {
+    for (let left = BITE; left > 0 && this.rough.length > 0; ) {
+      const piece = this.rough.shift() as Piece
+      const page = this.pageOf.get(piece)
+      if (!page || piece.changing > 0) continue
+      const { version } = piece
+      this.carver.order(page.shape(piece), (carving) => this.carved.push({ piece, version, carving }))
+      left -= piece.vertices
     }
-    mesh.frustumCulled = true
-    this.loose.push(mesh)
+    for (let left = BITE; left > 0 && this.carved.length > 0; ) {
+      const { piece, version, carving } = this.carved.shift() as (typeof this.carved)[number]
+      if (piece.version === version) left -= this.pageOf.get(piece)?.refine(piece, carving) ?? 0
+    }
   }
 
   /** Finds room for new pieces, all at once so that things that arrive together share a page. */
@@ -547,20 +651,29 @@ export class Bundle {
     const drafts = meshes.map((mesh) => {
       const { geometry, material } = mesh
       const matrix = mesh.matrixWorld.clone()
-      const bounds = bound(geometry, new THREE.Sphere())
+      const scale = matrix.getMaxScaleOnAxis()
+      const room = new THREE.Box3()
+      const bounds = bound(geometry, new THREE.Sphere(), { box: room })
       const draft = {
         geometry,
         material,
         paint: paintOf(material) as Paint,
+        off: 0 as const,
+        simpler: [],
+        shades: [],
+        used: null,
         vertices: (geometry.attributes['position'] as THREE.BufferAttribute).count,
         indices: cornersOf(geometry),
         version: versionOf(geometry),
         changing: 0,
         mirrored: matrix.determinant() < 0,
         matrix,
+        scale,
         bounds,
         sphere: new THREE.Sphere(),
-        ...split(geometry, bounds, matrix.getMaxScaleOnAxis()),
+        room,
+        box: new THREE.Box3(),
+        ...split(geometry, listOf(geometry), bounds, scale),
         casts: mesh.castShadow,
         takes: mesh.receiveShadow,
         shown: true,
@@ -587,7 +700,7 @@ export class Bundle {
         }
       }
       if (!piece) {
-        const page = new Page(this.group, Math.max(PAGE.vertices, Math.ceil(vertices * SPARE)), Math.max(PAGE.indices, Math.ceil(indices * SPARE)), Math.max(PAGE.pieces, Math.ceil((drafts.length - i) * SPARE)))
+        const page = new Page(this.group, Math.max(PAGE.vertices, Math.ceil(vertices * SPARE)), Math.max(PAGE.indices, Math.ceil(indices * SPARE * VERSIONS)), Math.max(PAGE.pieces, Math.ceil((drafts.length - i) * SPARE)))
         this.pages.push(page)
         piece = page.take(draft) as Piece
         this.pageOf.set(piece, page)
@@ -595,6 +708,7 @@ export class Bundle {
       vertices -= draft.vertices
       indices -= draft.indices
       pieces.push(piece)
+      if (piece.indices >= WORTH.triangles * 3) this.rough.push(piece)
       if (!alive) return
       const mesh = meshes[i] as Drawn
       this.known.set(mesh, piece)
@@ -619,17 +733,21 @@ export class Bundle {
     this.pages.splice(this.pages.indexOf(page), 1)
   }
 
-  /** Lists what a camera sees, sheet by sheet. */
-  private look(camera: THREE.Camera): void {
+  /** Lists what a camera sees, sheet by sheet, and as simply as nobody can tell; `pixel` is the size of one at a distance of a metre. */
+  private look(camera: THREE.Camera, pixel: number): void {
     FRUSTUM.setFromProjectionMatrix(PROJECTION.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     EYE.setFromMatrixPosition(camera.matrixWorld)
+    this.loners.show(EYE, pixel)
+    const tiny = (TINY * pixel) ** 2
     for (const page of this.pages) {
       for (const sheet of page.sheets.values()) sheet.seen.length = 0
       for (const piece of page.pieces) {
         const { sphere } = piece
         if (!piece.shown || !FRUSTUM.intersectsSphere(sphere)) continue
         piece.away = EYE.distanceToSquared(sphere.center)
-        if (sphere.radius * sphere.radius > piece.away * TINY * TINY) piece.sheet.seen.push(piece)
+        if (sphere.radius * sphere.radius < piece.away * tiny) continue
+        if (piece.simpler.length > 0) piece.used = simplest(piece.simpler, (UNSEEN * pixel * piece.box.distanceToPoint(EYE)) / piece.scale, piece.used)
+        piece.sheet.seen.push(piece)
       }
       for (const sheet of page.sheets.values()) sheet.lay()
     }
@@ -640,41 +758,28 @@ function cornersOf(geometry: THREE.BufferGeometry): number {
   return geometry.index?.count ?? (geometry.attributes['position'] as THREE.BufferAttribute).count
 }
 
-/** The ball around the corners of a geometry as they are now, or around some of them. */
-function bound(geometry: THREE.BufferGeometry, into: THREE.Sphere, some?: ArrayLike<number>): THREE.Sphere {
-  const at = geometry.attributes['position'] as THREE.BufferAttribute
-  const count = some?.length ?? at.count
-  const { center } = into
-  BOX.makeEmpty()
-  for (let i = 0; i < count; i++) BOX.expandByPoint(CORNER.fromBufferAttribute(at, some ? (some[i] as number) : i))
-  BOX.getCenter(center)
-  let most = 0
-  for (let i = 0; i < count; i++) most = Math.max(most, center.distanceToSquared(CORNER.fromBufferAttribute(at, some ? (some[i] as number) : i)))
-  into.radius = Math.sqrt(most)
-  return into
-}
-
-/** Corner numbers of a stretch of triangles in a given order. */
-function cornersIn(geometry: THREE.BufferGeometry, order: Uint32Array, start: number, count: number): Uint32Array {
+/** The corners of a geometry, triangle by triangle. */
+function listOf(geometry: THREE.BufferGeometry): Uint32Array {
   const own = geometry.getIndex()
-  return Uint32Array.from({ length: count }, (_, k) => {
-    const i = (order[Math.floor((start + k) / 3)] as number) * 3 + (k % 3)
-    return own ? own.getX(i) : i
-  })
+  return Uint32Array.from({ length: cornersOf(geometry) }, (_, i) => own?.getX(i) ?? i)
 }
 
-/** Sorts the triangles of something large into cells, so that a part of it that nobody sees can be left out. */
-function split(geometry: THREE.BufferGeometry, { center, radius }: THREE.Sphere, scale: number): Pick<Piece, 'cells' | 'order'> {
-  const triangles = Math.floor(cornersOf(geometry) / 3)
+/** Corners of a stretch of triangles in a given order. */
+function cornersIn(corners: Uint32Array, order: Uint32Array, start: number, count: number): Uint32Array {
+  return Uint32Array.from({ length: count }, (_, k) => corners[(order[Math.floor((start + k) / 3)] as number) * 3 + (k % 3)] as number)
+}
+
+/** Sorts triangles of something large into cells, so that a part of it that nobody sees can be left out. */
+function split(geometry: THREE.BufferGeometry, corners: Uint32Array, { center, radius }: THREE.Sphere, scale: number): Pick<Piece, 'cells' | 'order'> {
+  const triangles = Math.floor(corners.length / 3)
   if (radius * scale < LARGE.radius || triangles < LARGE.triangles) return { cells: [], order: null }
   const at = geometry.attributes['position'] as THREE.BufferAttribute
-  const own = geometry.getIndex()
   const size = LARGE.cell / scale
   const heaps = new Map<string, number[]>()
   const middle = new THREE.Vector3()
   for (let t = 0; t < triangles; t++) {
     middle.set(0, 0, 0)
-    for (let k = 0; k < 3; k++) middle.add(CORNER.fromBufferAttribute(at, own ? own.getX(t * 3 + k) : t * 3 + k))
+    for (let k = 0; k < 3; k++) middle.add(CORNER.fromBufferAttribute(at, corners[t * 3 + k] as number))
     middle.multiplyScalar(1 / 3).sub(center).multiplyScalar(1 / size).round()
     const key = `${middle.x} ${middle.y} ${middle.z}`
     const heap = heaps.get(key)
@@ -685,7 +790,7 @@ function split(geometry: THREE.BufferGeometry, { center, radius }: THREE.Sphere,
   let start = 0
   const cells = [...heaps.values()].map((heap) => {
     const count = heap.length * 3
-    const cell: Cell = { start, count, bounds: bound(geometry, new THREE.Sphere(), cornersIn(geometry, order, start, count)), sphere: new THREE.Sphere() }
+    const cell: Cell = { start, count, bounds: bound(geometry, new THREE.Sphere(), { some: cornersIn(corners, order, start, count) }), sphere: new THREE.Sphere() }
     start += count
     return cell
   })
@@ -694,19 +799,26 @@ function split(geometry: THREE.BufferGeometry, { center, radius }: THREE.Sphere,
 
 /** Takes in where the corners of a piece have got to. */
 function measure(piece: Piece): void {
-  const { geometry, bounds, cells, order } = piece
-  bound(geometry, bounds)
-  if (order) for (const { start, count, bounds: own } of cells) bound(geometry, own, cornersIn(geometry, order, start, count))
+  const { geometry, bounds, room, cells, order } = piece
+  bound(geometry, bounds, { box: room })
+  const corners = order && listOf(geometry)
+  if (corners) for (const { start, count, bounds: own } of cells) bound(geometry, own, { some: cornersIn(corners, order, start, count) })
   enclose(piece)
 }
 
 /** Brings the place of a piece in the world up to date. What sways in the wind may lean out of its bounds. */
-function enclose({ bounds, matrix, sphere, paint, cells }: Pick<Piece, 'bounds' | 'matrix' | 'sphere' | 'paint' | 'cells'>): void {
-  const lean = 1 + 2.5 * paint.sway
+function enclose(piece: Pick<Piece, 'bounds' | 'matrix' | 'scale' | 'sphere' | 'room' | 'box' | 'paint' | 'cells' | 'simpler' | 'shades'>): void {
+  const { bounds, matrix, sphere, room, box, paint, cells, simpler, shades } = piece
+  const lean = leaning(paint.sway)
+  piece.scale = matrix.getMaxScaleOnAxis()
+  box.copy(room).applyMatrix4(matrix)
   sphere.copy(bounds).applyMatrix4(matrix)
   sphere.radius *= lean
-  for (const cell of cells) {
-    cell.sphere.copy(cell.bounds).applyMatrix4(matrix)
-    cell.sphere.radius += sphere.radius * (lean - 1)
+  if (cells.length === 0) return
+  for (const version of [{ cells }, ...simpler, ...shades]) {
+    for (const cell of version.cells) {
+      cell.sphere.copy(cell.bounds).applyMatrix4(matrix)
+      cell.sphere.radius += sphere.radius * (lean - 1)
+    }
   }
 }

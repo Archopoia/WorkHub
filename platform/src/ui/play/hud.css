@@ -36,27 +36,27 @@ html:has(.play) {
   position: absolute;
 }
 
+/* As big as what it carries, so that this can be kept on the screen as a whole; it stands on its point, a little above it. */
 .pin {
   top: 0;
   left: 0;
-  width: 0;
-  height: 0;
+  width: max-content;
+  padding-bottom: 14px;
   will-change: transform;
 }
 
 .pin > * {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  transform: translate(-50%, -14px);
+  transform: translate(-50%, calc(-100% - 14px));
 }
 
-/* Something goes down for a moment, or stays down as long as it has to be held. */
+/* Something goes down for a moment, or stays down as long as it has to be held; for whoever wants nothing to move it is down. */
 .hud .key {
   animation: tap 1.5s ease-in-out infinite;
 }
 
 .hud .key[data-hold='true'] {
+  translate: 0 4px;
+  box-shadow: 0 1px 0 var(--ink);
   animation: hold 2.4s ease-in-out infinite;
 }
 
@@ -235,10 +235,15 @@ html:has(.play) {
 }
 
 .pad [data-wanted='true'] {
+  box-shadow: 0 0 0 6px rgb(255 230 146 / 0.75);
   animation: wanted 1.4s ease-in-out infinite;
 }
 
 @keyframes wanted {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 230 146 / 0.75);
+  }
   50% {
     box-shadow: 0 0 0 9px rgb(255 230 146 / 0.75);
   }

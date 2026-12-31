@@ -10,6 +10,7 @@ import { Hands } from '@/game/hands/Hands'
 import { Haul } from '@/game/hands/Haul'
 import { Item, Socket } from '@/game/hands/Item'
 import type { Reachable } from '@/game/hands/reach'
+import { Strap } from '@/game/hands/Strap'
 
 const STEP = 1 / 60
 const WIDE = { left: 0, top: 0, right: 844, bottom: 390, width: 844, height: 390 }
@@ -21,6 +22,8 @@ function controls(): {
   taps: Array<[number, number]>
   key(code: string, down?: boolean, more?: object): Event
   pointer(type: 'down' | 'move' | 'up' | 'cancel', x: number, y: number, more?: object): void
+  /** A finger goes down on a round button. */
+  thumb(verb: Verb, x: number, y: number, pointerId?: number): void
   wheel(deltaY: number): void
   pad(buttons: readonly number[], axes?: readonly number[], more?: object): void
   frames(seconds: number, rate?: number): InputFrame[]
@@ -47,9 +50,12 @@ function controls(): {
     taps,
     key: (code, down = true, more = {}) => send(page, down ? 'keydown' : 'keyup', { code, key: code.replace('Key', '').toLowerCase(), target: null, ...more }),
     pointer: (type, x, y, more = {}) => void send(type === 'down' ? surface : page, `pointer${type}`, { clientX: x, clientY: y, pointerId: 1, pointerType: 'touch', button: 0, buttons: 1, target: surface, ...more }),
+    thumb: (verb, x, y, pointerId = 9) => input.touch(verb, { pointerId, pointerType: 'touch', clientX: x, clientY: y } as PointerEvent),
     wheel: (deltaY) => void send(surface, 'wheel', { deltaY }),
     pad: (buttons, axes = [0, 0, 0, 0], more = {}) => {
-      pads = [null, { connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: buttons.includes(i) })), ...more }]
+      const one = (down: readonly number[], pushed: readonly number[]): object => ({ connected: true, mapping: 'standard', axes: pushed, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })), ...more })
+      // The first one lies on the table.
+      pads = [null, one([], [0, 0.02, 0, 0]), one(buttons, axes)]
     },
     frames: (seconds, rate = 60) =>
       Array.from({ length: Math.round(seconds * rate) }, () => {
@@ -60,6 +66,8 @@ function controls(): {
   }
 }
 
+/** Something happens to the window as a whole. */
+const windowGets = (type: string): boolean => window.dispatchEvent(new Event(type))
 const sum = (frames: readonly InputFrame[], of: 'lookX' | 'lookY'): number => frames.reduce((s, f) => s + f[of], 0)
 const last = (frames: readonly InputFrame[]): InputFrame => frames[frames.length - 1] as InputFrame
 
@@ -115,6 +123,42 @@ describe('the keyboard', () => {
     expect(input.poll(STEP).moveY).toBe(0)
   })
 
+  it('neither walks on nor drops anything when the window has lost the keyboard, and hears a step again that has never ended', () => {
+    const { key, input, verbs } = controls()
+    key('KeyW')
+    key('KeyE')
+    windowGets('blur')
+    expect(input.poll(STEP).moveY).toBe(0)
+    expect(input.isHeld('use')).toBe(true)
+    for (const code of ['KeyW', 'KeyE']) key(code, true, { repeat: true })
+    expect(input.poll(STEP).moveY).toBe(1)
+    expect(verbs).toEqual(['use'])
+    key('KeyE')
+    key('KeyE', false)
+    expect(input.isHeld('use')).toBe(false)
+  })
+
+  it('does not walk on after a shortcut of a Mac, where the end of other keys is not told', () => {
+    const { key, input } = controls()
+    key('KeyW')
+    key('MetaLeft', true, { key: 'Meta', metaKey: true })
+    key('MetaLeft', false, { key: 'Meta' })
+    expect(input.poll(STEP).moveY).toBe(0)
+  })
+
+  it('shows keys to somebody who uses them, and not for the one that opens the page', () => {
+    const { key, pointer, input } = controls()
+    expect(input.mouseAlone).toBe(true)
+    key('Escape')
+    expect(input.mouseAlone).toBe(true)
+    key('KeyD')
+    expect(input.mouseAlone).toBe(false)
+    // The button on a pair of headphones is a key as well.
+    pointer('down', 600, 200)
+    key('MediaPlayPause')
+    expect(input.device).toBe('touch')
+  })
+
   it('learns what is printed on its keys', () => {
     const { key } = controls()
     expect(letterOn('KeyQ', keyNames.getState())).toBe('Q')
@@ -128,28 +172,69 @@ describe('the keyboard', () => {
 })
 
 describe('a page over the world', () => {
-  it('hears nothing meanwhile, and nothing goes on afterwards that was held before', () => {
+  it('hears nothing meanwhile, and what is down afterwards is what has stayed down', () => {
     const { key, pointer, pad, input, verbs, frames } = controls()
     key('KeyW')
-    input.press('use')
+    key('KeyD')
     pointer('down', 60, 200)
     pointer('move', 60, 120)
     input.enabled = false
     key('KeyQ')
     key('Escape')
+    key('KeyD', false)
     pad([0])
     expect(last(frames(0.2))).toMatchObject({ moveX: 0, moveY: 0, lookX: 0 })
-    expect(verbs).toEqual(['use'])
     input.enabled = true
-    expect(input.isHeld('use')).toBe(false)
     // The button that chose "go on" is still down: that is no jump.
-    expect(last(frames(0.2))).toMatchObject({ moveX: 0, moveY: 0 })
-    expect(verbs).toEqual(['use'])
+    expect(last(frames(0.2))).toMatchObject({ moveX: 0, moveY: 1 })
+    expect(verbs).toEqual([])
+    key('KeyW', false)
     pad([])
-    frames(0.1)
+    expect(last(frames(0.1)).moveY).toBe(0)
     pad([0])
     frames(0.1)
-    expect(verbs).toEqual(['use', 'jump'])
+    expect(verbs).toEqual(['jump'])
+  })
+
+  it('leaves hands closed that were closed, however they were held, until the next press comes up', () => {
+    const { key, pointer, thumb, pad, input, frames } = controls()
+    const mouse = (buttons: number): object => ({ pointerType: 'mouse', button: 2, buttons })
+    const ways: Record<string, (down: boolean) => void> = {
+      key: (down) => key('KeyE', down),
+      mouse: (down) => pointer(down ? 'down' : 'up', 400, 200, mouse(down ? 2 : 0)),
+      thumb: (down) => (down ? thumb('use', 760, 320) : pointer('up', 760, 320, { pointerId: 9 })),
+      gamepad: (down) => {
+        pad(down ? [2] : [])
+        input.poll(STEP)
+      },
+    }
+    for (const [name, hold] of Object.entries(ways)) {
+      hold(true)
+      input.enabled = false
+      frames(0.1)
+      hold(false)
+      input.enabled = true
+      frames(1)
+      expect(input.isHeld('use'), name).toBe(true)
+      hold(true)
+      frames(0.1)
+      expect(input.isHeld('use'), name).toBe(true)
+      hold(false)
+      expect(input.isHeld('use'), name).toBe(false)
+    }
+  })
+
+  it('opens them as always when the key has been down all the time', () => {
+    const { key, input } = controls()
+    key('KeyE')
+    input.enabled = false
+    // "Go on" is chosen with the other key for the hands; that it comes up means nothing.
+    key('Enter')
+    input.enabled = true
+    key('Enter', false)
+    expect(input.isHeld('use')).toBe(true)
+    key('KeyE', false)
+    expect(input.isHeld('use')).toBe(false)
   })
 
   it('does not take the key that closes it for a new press', () => {
@@ -201,18 +286,93 @@ describe('a touch screen', () => {
     expect(input.poll(STEP).moveY).toBeLessThan(0)
   })
 
-  it('takes a short touch for a tap, and neither a long one nor a slide', () => {
+  it('takes a short touch for a tap wherever it lands, and neither a long one nor a slide', () => {
     const { pointer, taps, frames } = controls()
+    for (const x of [120, 600]) {
+      pointer('down', x, 200)
+      frames(0.4)
+      pointer('move', x + 6, 204)
+      pointer('up', x + 6, 204)
+      pointer('down', x, 200)
+      frames(1.2)
+      pointer('up', x, 200)
+      pointer('down', x, 200)
+      pointer('move', x + 40, 200)
+      pointer('up', x + 40, 200)
+    }
+    expect(taps).toEqual([[126, 204], [606, 204]])
+  })
+
+  it('neither steers nor turns differently when it is turned itself under two thumbs', () => {
+    const { pointer, input, frames } = controls()
+    pointer('down', 100, 300)
+    pointer('move', 100, 260)
+    pointer('down', 600, 200, { pointerId: 2 })
+    pointer('move', 640, 200, { pointerId: 2 })
+    const { moveX, moveY } = last(frames(STEP))
+    windowGets('resize')
+    pointer('move', 620, 90)
+    pointer('move', 90, 600, { pointerId: 2 })
+    expect(last(frames(STEP))).toMatchObject({ moveX, moveY, lookX: 0, lookY: 0 })
+    pointer('move', 620, 170)
+    expect(input.poll(STEP).moveY).toBeLessThan(0)
+  })
+
+  it('holds on as long as one finger is on a round button', () => {
+    const { pointer, thumb, input, verbs } = controls()
+    thumb('use', 760, 320, 3)
+    thumb('use', 770, 330, 4)
+    pointer('up', 770, 330, { pointerId: 4 })
+    expect(input.isHeld('use')).toBe(true)
+    pointer('up', 760, 320, { pointerId: 3 })
+    expect(input.isHeld('use')).toBe(false)
+    expect(verbs).toEqual(['use'])
+  })
+
+  it('drops nothing when the browser takes the fingers away', () => {
+    const { pointer, thumb, taps, input } = controls()
+    pointer('down', 100, 300)
+    thumb('use', 760, 320)
+    pointer('cancel', 100, 300)
+    pointer('cancel', 760, 320, { pointerId: 9 })
+    expect(input.isHeld('use')).toBe(true)
+    expect(taps).toEqual([])
+    // A tap on the world opens them, and so does the button.
     pointer('down', 600, 200)
-    pointer('move', 606, 204)
-    pointer('up', 606, 204)
-    pointer('down', 600, 200)
-    frames(0.7)
     pointer('up', 600, 200)
-    pointer('down', 600, 200)
-    pointer('move', 640, 200)
-    pointer('up', 640, 200)
-    expect(taps).toEqual([[606, 204]])
+    expect(input.isHeld('use')).toBe(false)
+    expect(taps).toHaveLength(1)
+  })
+
+  it('pulls and looks around with the one thumb that holds on, unless another one steers', () => {
+    const { pointer, thumb, input, frames } = controls()
+    thumb('use', 760, 250)
+    pointer('move', 760, 260, { pointerId: 9 })
+    expect(input.poll(STEP).moveY).toBeCloseTo(0)
+    pointer('move', 760, 330, { pointerId: 9 })
+    expect(input.poll(STEP)).toMatchObject({ moveX: 0, moveY: -1 })
+    pointer('down', 100, 300)
+    pointer('move', 100, 200)
+    pointer('move', 760, 335, { pointerId: 9 })
+    expect(input.poll(STEP).moveY).toBe(1)
+    pointer('up', 100, 200)
+    pointer('up', 760, 335, { pointerId: 9 })
+    expect(input.poll(STEP)).toMatchObject({ moveX: 0, moveY: 0 })
+    input.endFrame()
+    thumb('lens', 700, 330)
+    pointer('move', 740, 330, { pointerId: 9 })
+    expect(sum(frames(STEP), 'lookX')).toBeGreaterThan(0.1)
+    expect(input.isHeld('lens')).toBe(true)
+    pointer('up', 740, 330, { pointerId: 9 })
+    expect(input.isHeld('lens')).toBe(false)
+  })
+
+  it('does not take a finger for a tap while another one keeps the hands closed', () => {
+    const { pointer, thumb, taps } = controls()
+    thumb('use', 760, 320)
+    pointer('down', 100, 300)
+    pointer('up', 100, 300)
+    expect(taps).toEqual([])
   })
 })
 
@@ -301,6 +461,14 @@ describe('a gamepad', () => {
     input.poll(STEP)
     window.dispatchEvent(new Event('gamepaddisconnected'))
     expect(verbs).toEqual(['use', 'back'])
+    // Nothing slips out of the hands for that.
+    pad([])
+    input.poll(STEP)
+    expect(input.isHeld('use')).toBe(true)
+    pad([2])
+    input.poll(STEP)
+    pad([])
+    input.poll(STEP)
     expect(input.isHeld('use')).toBe(false)
   })
 })
@@ -374,9 +542,8 @@ describe('hands', () => {
   }
   const quiet = { contact: () => {}, hear: () => {} }
   const lever = (): Haul => {
-    const gate = new Haul({ id: 'gate', stance: () => ({ x: 0, z: 0, yaw: 0 }), right: new THREE.Object3D(), effort: 'pull', value: 0, min: 0, max: 2, notches: [0, 1, 2], speed: 1, moved: () => {}, way: () => [0, 1] }, quiet)
-    gate.spec.right.position.set(0, 1, -0.6)
-    return gate
+    const right = new THREE.Object3D()
+    return new Haul({ id: 'gate', stance: () => ({ x: 0, z: 0, yaw: 0 }), right, effort: 'pull', value: 0, min: 0, max: 2, notches: [0, 1, 2], speed: 1, moved: (v) => void right.position.set(0, 1, -0.6 + 0.1 * v), way: () => [0, 1] }, quiet)
   }
   const jar = (z: number): Item => {
     const item = new Item({ id: 'jar', kind: 'jar', object: new THREE.Group(), carry: 'front', radius: 0.25, height: 0.5 }, { floorAt: () => 0, block: () => () => {} } as never, quiet)
@@ -557,47 +724,82 @@ describe('hands', () => {
     expect(hands.hauling).toBe(false)
   })
 
-  it('still hold after a pause what they held before, until the next press comes up again', () => {
+  /** Time passes for the hands and for what they hold; `z` is where the stick points. */
+  const pass = (gate: Haul, seconds: number, z = 0): void => {
+    for (let i = 0; i < Math.round(seconds / STEP); i++) {
+      go(1, 0, z)
+      gate.tick(STEP)
+    }
+  }
+  const tap = (gate: Haul): void => {
+    hands.press()
+    pass(gate, 0.1)
+    hands.lift()
+  }
+
+  it('haul something heavy to its next resting place with a tap, and open by themselves', () => {
     const gate = lever()
     hands.offer(gate)
-    const pull = (ticks: number, z = 0): void => {
-      for (let i = 0; i < ticks; i++) {
-        go(1, 0, z)
-        gate.tick(STEP)
-      }
+    for (const notch of [1, 2, 0]) {
+      pass(gate, 0.3)
+      tap(gate)
+      expect(hands.hauling).toBe(true)
+      pass(gate, 3)
+      expect(gate.value).toBe(notch)
+      expect(hands.hauling).toBe(false)
     }
+  })
+
+  it('go on with it when somebody taps again and again, and open for a longer press', () => {
+    const gate = lever()
+    hands.offer(gate)
+    go(1)
+    for (let i = 0; i < 3; i++) {
+      tap(gate)
+      pass(gate, 0.15)
+    }
+    pass(gate, 1.6)
+    expect(gate.value).toBe(1)
+    pass(gate, 0.6)
+    expect(hands.hauling).toBe(false)
+    tap(gate)
+    pass(gate, 0.4)
+    expect(gate.value).toBeGreaterThan(1)
+    hands.press()
+    pass(gate, 0.5)
+    hands.lift()
+    pass(gate, 0.2)
+    expect(hands.hauling).toBe(false)
+  })
+
+  it('leave the way to the stick after a tap, and let go of what does not move so that nobody is stuck to it', () => {
+    const gate = lever()
+    hands.offer(gate)
+    go(1)
+    tap(gate)
+    pass(gate, 2, 1)
+    // Past the first resting place, because somebody pulls.
+    expect(gate.value).toBeGreaterThan(1.5)
+    pass(gate, 1.5, 1)
+    expect(gate.value).toBe(2)
+    expect(hands.hauling).toBe(false)
+    const { z } = player.position
+    pass(gate, 0.5, 1)
+    expect(player.position.z).toBeGreaterThan(z + 0.5)
+  })
+
+  it('show the key again to somebody who has only touched something heavy', () => {
+    const gate = lever()
+    hands.offer(gate)
     go(1)
     hands.press()
-    pull(60, 1)
-    const half = gate.value
-    expect(half).toBeGreaterThan(0.2)
-    expect(half).toBeLessThan(1)
-    // The page opens; the key comes up behind it.
-    hands.stay()
+    pass(gate, 0.5)
     hands.lift()
-    pull(20, 1)
-    expect(hands.hauling).toBe(true)
-    expect(gate.value).toBeGreaterThan(half)
-    pull(120)
-    expect(hands.hauling).toBe(true)
-    // Nobody has asked for more: it rests at its notch and does not go on by itself.
-    expect(gate.value).toBeCloseTo(1)
-    hands.press()
-    go(10)
-    expect(hands.hauling).toBe(true)
-    hands.lift()
-    go(10)
-    expect(hands.hauling).toBe(false)
-    // Whoever plays with taps lets go with a tap.
-    go(30)
-    hands.press()
-    go(10)
-    hands.stay()
-    hands.lift()
-    go(30)
-    const eye = new THREE.Vector3(0.4, 2.8, 6)
-    hands.tap(new THREE.Ray(eye, new THREE.Vector3(6, 0, -6).sub(eye).normalize()))
-    expect(hands.hauling).toBe(false)
+    pass(gate, 0.3)
+    expect([hands.hauling, hands.knows('haul')]).toEqual([false, false])
+    tap(gate)
+    pass(gate, 0.2)
+    expect(hands.knows('haul')).toBe(true)
   })
 
   it('understand which thing a tap is meant for, and when it is a way to go', () => {
@@ -628,18 +830,75 @@ describe('hands', () => {
     expect(hands.load).toBeNull()
   })
 
-  it('keep a heavy thing after a tap until the next one, or until one goes somewhere else', () => {
+  it('haul with a tap on the thing as with a short press, and open at once for a way that leads elsewhere', () => {
     const gate = lever()
     hands.offer(gate)
     const eye = new THREE.Vector3(0.4, 2.8, 6)
     const through = (x: number, y: number, z: number): THREE.Ray => new THREE.Ray(eye, new THREE.Vector3(x, y, z).sub(eye).normalize())
-    for (const [second, meant] of [[through(0, 1, -0.6), true], [through(6, 0, -6), false]] as const) {
-      go(30)
-      expect(hands.tap(through(0, 1, -0.6))).toBe(true)
-      go(60)
-      expect(hands.hauling).toBe(true)
-      expect(hands.tap(second)).toBe(meant)
-      expect(hands.hauling).toBe(false)
+    pass(gate, 0.5)
+    expect(hands.tap(through(0, 1, -0.6))).toBe(true)
+    pass(gate, 0.6)
+    // Once more on the same thing changes nothing.
+    expect(hands.tap(through(0, 1, -0.6))).toBe(true)
+    pass(gate, 2)
+    expect([gate.value, hands.hauling]).toEqual([1, false])
+    expect(hands.tap(through(0, 1, -0.6))).toBe(true)
+    pass(gate, 0.6)
+    expect(hands.tap(through(6, 0, -6))).toBe(false)
+    expect(hands.hauling).toBe(false)
+  })
+
+  it('keep a strap without a key held down, use it with every press or tap, and open for whoever pulls back', () => {
+    let pressed = 0
+    const strap = new Strap({ id: 'strap', at: (out) => out.set(0.3, 1, -0.4), stance: () => ({ x: 0, z: 0, yaw: 0 }), pressed: () => void pressed++ }, quiet)
+    hands.offer(strap)
+    const press = (): void => {
+      hands.press()
+      go(6)
+      hands.lift()
+      go(24)
     }
+    const eye = new THREE.Vector3(0.4, 2.8, 6)
+    const through = (x: number, y: number, z: number): THREE.Ray => new THREE.Ray(eye, new THREE.Vector3(x, y, z).sub(eye).normalize())
+    go(1)
+    press()
+    expect([hands.hauling, hands.knows('lead'), hands.knows('haul'), pressed]).toEqual([true, true, false, 0])
+    go(300)
+    press()
+    press()
+    // Who is led does not steer; and a finger that bounces does not undo what it has just done.
+    go(60, 1, -0.2)
+    hands.press()
+    hands.lift()
+    hands.press()
+    hands.lift()
+    go(30)
+    expect([hands.hauling, pressed]).toEqual([true, 3])
+    expect(hands.tap(through(5, 0, -9))).toBe(true)
+    expect([hands.hauling, pressed]).toEqual([true, 4])
+    go(60, 0, 1)
+    expect([hands.hauling, strap.holder]).toEqual([false, null])
+    expect(noted.at(-1)).toMatchObject({ do: 'lead', id: 'strap' })
+    player.place(0, 0, 0)
+    go(1)
+    press()
+    expect(hands.hauling).toBe(true)
+    expect(hands.tap(through(0.3, 1, -0.4))).toBe(true)
+    expect([hands.hauling, pressed]).toEqual([false, 4])
+  })
+
+  it('know where to go for what a tap out of reach is meant for', () => {
+    hands.offer(thing('jar', 0, -8))
+    const eye = new THREE.Vector3(0.4, 2.8, 6)
+    const through = (x: number, y: number, z: number): THREE.Ray => new THREE.Ray(eye, new THREE.Vector3(x, y, z).sub(eye).normalize())
+    const met = hands.find('jar') as Reachable
+    const jar = through(0.3, met.at(new THREE.Vector3()).y, -8)
+    expect(hands.tap(jar)).toBe(false)
+    expect(hands.aim(jar, 40)).toMatchObject({ x: 0, z: -8 })
+    // Near enough for the hands, and not further than that.
+    expect(hands.aim(jar, 40)?.near).toBeLessThan(met.reach)
+    // A wall stands before it, or it is meant for the ground.
+    expect(hands.aim(jar, 10)).toBeNull()
+    expect(hands.aim(through(3, 0, -8), 40)).toBeNull()
   })
 })

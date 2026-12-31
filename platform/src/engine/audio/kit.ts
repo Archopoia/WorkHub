@@ -24,6 +24,8 @@ function piece<R extends Recipe>(recipe: R, params: Params<R>, takes: number, ga
 
 /** Tuned things keep their pitch and are heard from afar. */
 const TUNED: Manner = { stray: 0, room: 0.6, reach: 24 }
+/** So little stray that nobody hears another note, only that it is not the same blow again. */
+const HARDLY = 0.004
 const FAR: Manner = { stray: 0, room: 0.9, reach: 70 }
 /** Big enough to be followed across a yard. */
 const WIDE: Manner = { reach: 11 }
@@ -75,6 +77,11 @@ export interface Word {
 
 function word(pieces: Piece | readonly Piece[], least = 0.4, gap = 0): Word {
   return { pieces: 'takes' in pieces ? [pieces] : pieces, least, gap, from: 0 }
+}
+
+/** One of two answers. Both are equally loud, however firmly a place asks for one of them. */
+function answer<R extends Recipe>(recipe: R, params: Params<R>, gain: number): Word {
+  return word(piece(recipe, params, 3, gain, { ...WIDE, stray: HARDLY }), 1)
 }
 
 /** The strength is a height, not a force: the same loudness from the lowest to the highest. */
@@ -131,8 +138,8 @@ export const WORDS = {
   water: word(piece('surge', {}, 2, 0.31, { reach: 20 })),
   'pool-up': pool(true),
   'pool-down': pool(false),
-  heron: word(piece('dipper', { dry: false }, 3, 0.27, WIDE)),
-  'heron-dry': word(piece('dipper', { dry: true }, 3, 0.31, WIDE)),
+  heron: answer('dipper', { dry: false }, 0.27),
+  'heron-dry': answer('dipper', { dry: true }, 0.31),
   eel: word(piece('gulps', {}, 3, 0.2, WIDE)),
   ladle: word(piece('ladle', {}, 3, 0.26, WIDE)),
   // Works.
@@ -143,8 +150,8 @@ export const WORDS = {
   roll: word(piece('roll', {}, 3, 0.3, WIDE)),
   clack: word([KIT.detent, KIT.seat], 0.5),
   knock: word(range(3).map((i) => piece('knock', { weight: i / 2 }, 3, 0.31, WIDE)), 0.4),
-  tock: word(piece('tap', { rings: false }, 3, 0.3, WIDE)),
-  ring: word(piece('tap', { rings: true }, 3, 0.3, WIDE)),
+  tock: answer('tap', { rings: false }, 0.3),
+  ring: answer('tap', { rings: true }, 0.3),
   pop: word(piece('pop', {}, 3, 0.3, WIDE)),
   crack: word(piece('crack', {}, 3, 0.28, WIDE)),
   crumble: word(piece('crumble', {}, 2, 0.25, WIDE)),
@@ -157,8 +164,8 @@ export const WORDS = {
   'sounding-stone': scale(STAIR.map((pitch) => piece('soundingStone', { pitch }, 1, 0.24, { stray: 0, room: 0.7, reach: 14 }))),
   drum: word([piece('jarDrum', { low: false }, 3, 0.31, WIDE), piece('jarDrum', { low: true }, 3, 0.31, WIDE)], 0.5),
   broom: word(piece('sweep', {}, 3, 0.16, WIDE)),
-  bell: word(piece('camelBell', {}, 2, 0.25, { ...TUNED, stray: 0.02 })),
-  'goat-bell': word(piece('goatBell', {}, 5, 0.2, WIDE)),
+  bell: word(piece('camelBell', {}, 2, 0.25, { ...TUNED, stray: HARDLY })),
+  'goat-bell': word(piece('goatBell', {}, 5, 0.2, { ...WIDE, stray: HARDLY })),
   gong: word(piece('shellGong', {}, 2, 0.29, TUNED)),
   pigment: scale(PIGMENTS.map((notes) => piece('sparkle', { notes }, 1, 0.11, { stray: 0, reach: 8 }))),
   // Tables and ovens.

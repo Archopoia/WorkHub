@@ -1,6 +1,6 @@
 export { Sound, type Line, type SoundOptions } from './Sound'
 export type { Air } from './Ambience'
-export type { Bus, Place, Volumes } from './Desk'
+export type { Bus, Place, Volumes, Where } from './Desk'
 export { WORDS, type SoundName } from './kit'
 export { MOODS, type Mood } from './murmur'
 export { ACTS, RING, type Act, type Scene } from './score'

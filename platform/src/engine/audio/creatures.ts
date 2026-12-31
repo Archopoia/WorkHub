@@ -73,7 +73,7 @@ const SONGS: Record<Bird, (out: Float32Array, rate: number, rng: Rng) => void> =
   },
   // Hoo-HOO-hoo, all breath.
   dove(out, rate, rng) {
-    const hz = rng.range(410, 480)
+    const hz = hertz(rng.pick([69, 74]))
     const beat = [0.22, 0.42, 0.3]
     let at = 0.02
     beat.forEach((length, i) => {
@@ -83,7 +83,7 @@ const SONGS: Record<Bird, (out: Float32Array, rate: number, rng: Rng) => void> =
   },
   // Three round knocks on an empty gourd.
   hoopoe(out, rate, rng) {
-    const hz = rng.range(520, 590)
+    const hz = hertz(rng.pick([71, 74]))
     const n = rng.int(3, 4)
     for (let i = 0; i < n; i++) whistle(out, rate, rng, { at: 0.02 + i * 0.185, length: 0.115, from: hz * 0.97, to: hz, arch: 0.03, force: i === 0 ? 0.8 : 1 }, 0.22)
   },
@@ -115,7 +115,7 @@ export function dune(_: object, rng: Rng): Take {
   const rate = DARK
   const seconds = 13
   const out = tape(rate, seconds)
-  const hz = rng.pick([73.4, 82.4, 98])
+  const hz = hertz(rng.pick([38, 40, 45]))
   const sway = wander(rng, rate, 0.7)
   const grit = wander(rng, rate, 5)
   let phase = 0

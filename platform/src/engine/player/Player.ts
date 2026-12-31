@@ -6,7 +6,7 @@ import type { World } from '@/engine/World'
 import { lerp } from '@/world/noise'
 import { Glider, Mount, type MountLook } from './Mount'
 import { Mover, wrap, type MoveIntent } from './Mover'
-import { freeHands, goesBackwards, PLAYER, stepInto, type HandsOn, type Stance, type Worker } from './stance'
+import { Carried, freeHands, goesBackwards, PLAYER, SEAT, stepInto, type HandsOn, type Posture, type Stance, type Worker } from './stance'
 
 /** How deep a loaded skiff lies in the water, metres. */
 const DRAUGHT = 0.16
@@ -14,6 +14,14 @@ const DRAUGHT = 0.16
 export interface PlayerLook {
   figure: FigureLook
   mount: MountLook
+}
+
+/** How the traveller lets themselves be carried. */
+export interface Ride extends Posture {
+  /** Asked when they want to get off, by a step or a jump. Without it they stay on until they are let down. */
+  off?(by: 'step' | 'jump'): boolean
+  /** They are off again, whoever decided it. */
+  left?(): void
 }
 
 /**
@@ -32,8 +40,8 @@ export class Player implements Worker {
   busy: HandsOn | null = null
   /** What idle hands do: reach towards something that could be used. */
   cue: HandsOn | null = null
-  /** They sit on something this high, metres; the next step makes them get up. */
-  seated: number | null = null
+  /** What carries them. */
+  private carrier: (Carried & { ride?: Ride }) | null = null
   /** Depth of the water at a point, metres. The skiff floats on it; feet stand on the ground below. */
   water: (x: number, z: number) => number = () => 0
   private glider: Glider
@@ -87,6 +95,7 @@ export class Player implements Worker {
   }
 
   place(x: number, z: number, yaw = 0): void {
+    this.board(null)
     this.mover.place(x, z, yaw)
     this.before.copy(this.mover.position)
     this.shown.copy(this.mover.position)
@@ -98,24 +107,68 @@ export class Player implements Worker {
     this.figure.settle()
   }
 
+  /** Something carries them. */
+  get aboard(): boolean {
+    return this.carrier !== null
+  }
+
+  /**
+   * Gets onto something that carries them, by a step or a leap: a bench that sinks, a raft, a kite.
+   * Its origin is where the feet rest and its front looks along -z. Null lets them down right there.
+   */
+  board(on: THREE.Object3D | null, ride: Ride = {}): void {
+    const { carrier, mover } = this
+    if (carrier) {
+      this.carrier = null
+      mover.release()
+      carrier.ride?.left?.()
+    }
+    if (!on) return
+    if (mover.mode === 'skiff') mover.toggleSkiff()
+    this.carrier = Object.assign(new Carried(on, mover.position, mover.yaw), { ride })
+  }
+
+  /** Sits down right here, on something so many metres high. The next step makes them get up. */
+  sit(high: number): void {
+    const here = new THREE.Object3D()
+    here.position.copy(this.mover.position)
+    here.rotation.y = -this.mover.yaw
+    this.board(here, { high, off: () => true })
+  }
+
+  /** Is thrown into the air, metres per second. */
+  toss(up: number): void {
+    this.board(null)
+    this.mover.release(up)
+  }
+
   tick(intent: MoveIntent, dt: number): void {
     const m = this.mover
     this.before.copy(m.position)
     this.yawBefore = m.yaw
-    const wasOnFoot = m.mode === 'foot' && m.grounded
-    if (this.hold || !wasOnFoot || intent.jump || Math.hypot(intent.x, intent.z) > 0.2) this.seated = null
-    if (this.hold) this.workAt(this.hold, dt)
-    else if (this.seated === null) m.step(intent, dt)
-    else m.velocity.set(0, 0, 0)
+    if (this.carrier && this.off(this.carrier, intent)) this.board(null)
+    const onFoot = m.mode === 'foot' && m.grounded && !this.carrier
+    if (this.carrier) {
+      this.carrier.follow(dt)
+      m.carry(this.carrier.position, this.carrier.yaw, dt)
+    } else if (this.hold) this.workAt(this.hold, dt)
+    else m.step(intent, dt)
     // A step up or down is climbed over a moment instead of in one frame.
     const rise = m.position.y - this.before.y
-    if (wasOnFoot && m.mode === 'foot' && m.grounded && Math.abs(rise) > 0.09 && Math.abs(rise) < 0.7) {
+    if (onFoot && m.mode === 'foot' && m.grounded && Math.abs(rise) > 0.09 && Math.abs(rise) < 0.7) {
       this.stair -= rise
       this.before.y = m.position.y
     }
     this.landed = Math.max(this.landed, m.landed)
     this.yawRate = lerp(this.yawRate, wrap(m.yaw - this.yawBefore) / dt, 0.2)
     this.busy?.advance?.(this, dt)
+  }
+
+  /** Whether they leave what carries them: work calls, or they want to and may. */
+  private off({ ride }: { ride?: Ride }, { x, z, jump }: MoveIntent): boolean {
+    if (this.hold) return true
+    if (!jump && Math.hypot(x, z) <= 0.2) return false
+    return ride?.off?.(jump ? 'jump' : 'step') ?? false
   }
 
   private workAt(stance: Stance, dt: number): void {
@@ -130,6 +183,7 @@ export class Player implements Worker {
   frame(dt: number, alpha: number): void {
     this.time += dt
     const m = this.mover
+    const { carrier } = this
     const skiffing = m.mode === 'skiff'
     this.shown.lerpVectors(this.before, m.position, alpha)
     this.stair *= Math.exp(-13 * dt)
@@ -141,17 +195,27 @@ export class Player implements Worker {
     else this.normal.set(0, 1, 0)
     this.rideHeight = lerp(this.rideHeight, skiffing ? this.mount.deck : 0, 1 - Math.exp(-14 * dt))
     const f = this.figure
-    f.motion.mode = skiffing ? 'skiff' : m.mode !== 'foot' ? m.mode : this.seated === null ? 'ground' : 'sit'
-    f.motion.seat = this.seated ?? 0
-    f.motion.speed = m.speed
+    const { mode = 'sit', high = SEAT, walking = false } = carrier?.ride ?? {}
+    f.motion.mode = carrier ? mode : skiffing ? 'skiff' : m.mode !== 'foot' ? m.mode : 'ground'
+    f.motion.seat = high
+    f.motion.speed = carrier && !walking ? 0 : m.speed
     f.motion.velocity.copy(m.velocity)
     f.motion.back = goesBackwards(m.velocity, m.yaw)
     f.motion.turning = this.yawRate
     f.motion.landed = Math.max(f.motion.landed, this.landed)
     this.landed = 0
-    f.object.position.copy(this.shown).addScaledVector(this.normal, this.rideHeight)
-    f.object.rotation.set(0, -this.shownYaw, 0)
-    f.ground = skiffing ? null : this.footing
+    if (carrier) {
+      // Exactly where the thing is in this picture, tilted as it is.
+      carrier.follow(0)
+      this.shown.copy(carrier.position)
+      this.shownYaw = carrier.yaw
+      f.object.position.copy(carrier.position)
+      f.object.quaternion.copy(carrier.turn)
+    } else {
+      f.object.position.copy(this.shown).addScaledVector(this.normal, this.rideHeight)
+      f.object.rotation.set(0, -this.shownYaw, 0)
+    }
+    f.ground = skiffing || carrier ? null : this.footing
     freeHands(f)
     ;(this.busy ?? this.cue)?.pose(this, dt)
     f.update(dt)

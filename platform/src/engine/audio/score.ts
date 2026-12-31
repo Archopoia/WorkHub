@@ -470,6 +470,14 @@ function draft(scene: Scene, index: number, rng: Rng): Phrase {
 
 const IONIAN = [0, 2, 4, 5, 7, 9, 11]
 
+/**
+ * Home of the bright scale each region opens into. That scale must have the four notes which belong
+ * to everybody, because the water that comes back sounds in them, and only those on A, C, D and G
+ * do. So it stands on the region's own home note where that is one of these, and otherwise it is
+ * the major scale that has the same notes as the region.
+ */
+const HOME: Readonly<Record<DomainId, number>> = { reasoning: 62, planning: 57, rigour: 62, tenacity: 62, cooperation: 67, influence: 62, adaptability: 60, creativity: 67 }
+
 /** Question, question with its answer, summit, home: [beat, beats, step]. Two beats to a stride. */
 const THEME: ReadonlyArray<readonly [number, number, number]> = [
   [0, 2, 0], [2, 2, 4], [4, 1, 3], [5, 1, 5], [6, 2, 1],
@@ -499,10 +507,7 @@ export interface Bloom extends Phrase {
   home: number
 }
 
-/**
- * A spring comes back. Whatever the region's scale, the music opens into the bright one on
- * the same home note: first the ground stirs, then the question is asked, and answered.
- */
+/** A spring comes back. Whatever the region's scale, the music opens into a bright one: first the ground stirs, then the question is asked, and answered. */
 export function bloom(where: DomainId, seconds: number, rng: Rng): Bloom {
   const region = REGIONS[where]
   const whole = seconds >= 23
@@ -513,7 +518,7 @@ export function bloom(where: DomainId, seconds: number, rng: Rng): Bloom {
   const beat = (seconds * 0.57) / beats
   const page = new Page(rng, beat, 0.8)
   const lift = begins / beat
-  const home = into(region.tonic, 57)
+  const home = HOME[where]
   const melody = (step: number): number => home + Math.floor(step / 7) * 12 + (IONIAN[step % 7] as number)
   /** Where a beat of the full theme falls in this version; null when it is left out. */
   const place = (b: number): number | null => {

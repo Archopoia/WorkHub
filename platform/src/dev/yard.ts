@@ -137,7 +137,7 @@ function build(ctx: StageContext<Form, State, Step>): Stage {
     bo.gesture('bow')
     did('give')
   })
-  ctx.perch(-4, -4, 1.7)
+  ctx.perch({ x: -4, z: -4, y: 1.7 })
   ctx.set({ object: mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.7, 8).translate(0, 0.85, 0), PAINT.bone), solids: [{ x: 0, z: 0, radius: 0.14, top: 1.7 }] }, -4, -4)
   ctx.herd.scent = ctx.at(0, -80, 1)
 

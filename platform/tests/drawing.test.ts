@@ -2,10 +2,14 @@ import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRng } from '@/core/rng'
 import type { Prop } from '@/engine/kit/prop'
+import { Loop } from '@/engine/Loop'
 import { instanced, tintedInk } from '@/engine/nature/instancing'
 import { Scatter } from '@/engine/nature/Scatter'
 import type { Solid } from '@/engine/player/Mover'
 import { Bundle, Room } from '@/engine/render/Bundle'
+import { carve, OFF, type Carving, type Shape } from '@/engine/render/carve'
+import { shapeOf } from '@/engine/render/Carver'
+import { simplest } from '@/engine/render/corners'
 import { Governor, QUALITIES, type Pace } from '@/engine/render/Governor'
 import { ink, PIECE, paintOf, type InkOptions, type Paint } from '@/engine/render/InkMaterial'
 import { RangedMesh } from '@/engine/render/RangedMesh'
@@ -19,6 +23,29 @@ import { BLOOM, DAMP, GRASS, LifeField } from '@/world/LifeField'
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('the heartbeat', () => {
+  it('draws nothing for a beat of the screen in which no time has gone by', async () => {
+    let beat: (now: number) => void = () => undefined
+    vi.stubGlobal('requestAnimationFrame', (fn: typeof beat) => {
+      beat = fn
+      return 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const loop = new Loop()
+    const drawn: number[] = []
+    loop.onFrame((dt) => drawn.push(dt))
+    loop.start()
+    for (const now of [1000, 990, 1010, 1010, 1030]) {
+      beat(now)
+      await new Promise((r) => setTimeout(r))
+    }
+    loop.stop()
+    expect(drawn.map((dt) => Math.round(dt * 1000))).toEqual([20, 20])
+  })
 })
 
 /** What a machine needs for one picture, in milliseconds, at a level and after so many seconds. */
@@ -368,7 +395,7 @@ describe('the bundle', () => {
       // Reads back what the bundle hands to the graphics card, the way the vertex shader does.
       picture(camera = view) {
         scene.updateMatrixWorld()
-        bundle.gather(scene, camera)
+        bundle.gather(scene, camera, 1080)
         const found: Triangle[] = []
         for (const sheet of sheets()) {
           const { geometry, material } = sheet
@@ -486,7 +513,7 @@ describe('the bundle', () => {
     for (let i = 0; i < 60; i++) {
       for (const cloth of [flag, pennant]) (cloth.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
       scene.updateMatrixWorld()
-      bundle.gather(scene, view)
+      bundle.gather(scene, view, 1080)
       // Between these two calls three.js draws whatever still is in its layer, and leaves out what it knows to be outside of the picture.
       own.push(`${flag.layers.mask} ${pennant.layers.mask} ${flag.frustumCulled}`)
       bundle.release()
@@ -494,6 +521,225 @@ describe('the bundle', () => {
     expect(own[0]).toBe('0 0 false')
     expect(own.at(-1)).toBe('1 0 true')
     expect(flag.frustumCulled).toBe(false)
+  })
+})
+
+/** Surface of a list of triangles, or of those that are wanted. */
+function surface({ position }: Shape, list: Uint32Array, wanted: (t: number) => boolean = () => true): number {
+  const corner = (i: number): THREE.Vector3 => new THREE.Vector3().fromArray(position, (list[i] as number) * 3)
+  let sum = 0
+  for (let t = 0; t < list.length; t += 3) if (wanted(t)) sum += new THREE.Triangle(corner(t), corner(t + 1), corner(t + 2)).getArea()
+  return sum
+}
+
+/** Gives every corner of a geometry a colour. */
+function dyed(geometry: THREE.BufferGeometry, colorAt: (p: THREE.Vector3) => string): THREE.BufferGeometry {
+  const at = geometry.getAttribute('position')
+  const color = new Float32Array(at.count * 3)
+  for (let i = 0; i < at.count; i++) new THREE.Color(colorAt(new THREE.Vector3().fromBufferAttribute(at, i))).toArray(color, i * 3)
+  return geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
+}
+
+describe('simpler shapes for what is far away', () => {
+  const shaped = (geometry: THREE.BufferGeometry, scale = 1): Shape => shapeOf(geometry, geometry.hasAttribute('color'), scale) as Shape
+  const every = ({ seen, shade }: Carving): Uint32Array[] => [...seen, ...shade]
+  /** A tube that stands on the ground, one bone below its knee and one above. */
+  const limb = (): THREE.BufferGeometry => {
+    const geometry = new THREE.CylinderGeometry(0.06, 0.06, 1, 10, 20).translate(0, 0.5, 0)
+    const at = geometry.getAttribute('position')
+    const above = Array.from({ length: at.count }, (_, i) => THREE.MathUtils.clamp((at.getY(i) - 0.45) / 0.1, 0, 1))
+    geometry.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(above.flatMap(() => [0, 1, 0, 0])), 4))
+    return geometry.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from(above.flatMap((a) => [1 - a, a, 0, 0])), 4))
+  }
+
+  it('lie where the thing lies, in fewer and fewer triangles', async () => {
+    const ball = shaped(new THREE.SphereGeometry(1, 60, 40))
+    const { whole, seen, shade } = await carve(ball)
+    expect(whole).toHaveLength(ball.index.length)
+    expect(surface(ball, whole)).toBeCloseTo(surface(ball, ball.index), 4)
+    for (const [lists, offs] of [[seen, OFF.seen], [shade, OFF.shade]] as const) {
+      let before = ball.index.length
+      lists.forEach((list, i) => {
+        expect(list.length).toBeLessThan(before * 0.7)
+        before = list.length
+        for (let t = 0; t < list.length; t += 3) {
+          const middle = new THREE.Vector3()
+          for (let k = 0; k < 3; k++) middle.add(new THREE.Vector3().fromArray(ball.position, (list[t + k] as number) * 3))
+          expect(1 - middle.length() / 3).toBeLessThan((offs[i] as number) * 2)
+        }
+      })
+    }
+  })
+
+  it('may be off by so many metres, however large the thing is drawn', async () => {
+    const [small, large] = await Promise.all([1, 10].map((scale) => carve(shaped(new THREE.SphereGeometry(1, 60, 40), scale)))) as [Carving, Carving]
+    expect(small.seen[0]?.length).toBeLessThan((large.seen[0]?.length ?? 0) / 3)
+  })
+
+  it('keep the borders between colours', async () => {
+    const wavy = shaped(dyed(new THREE.PlaneGeometry(4, 4, 40, 40).toNonIndexed(), () => '#d9a066'))
+    // Triangle by triangle, so that no triangle has two colours.
+    const red = (t: number): boolean => {
+      const [x, y] = [0, 1].map((k) => [0, 1, 2].reduce((sum, c) => sum + (wavy.position[(t + c) * 3 + k] as number), 0) / 3) as [number, number]
+      return x > Math.round(Math.sin(y * 2) * 6) / 10
+    }
+    for (let t = 0; t < wavy.part.length; t += 3) if (red(t)) for (let c = 0; c < 3; c++) wavy.color.set([200, 20, 20, 255], (t + c) * 4)
+    const isRed = (list: Uint32Array) => (t: number): boolean => wavy.color[(list[t] as number) * 4 + 1] === 20
+    const { seen } = await carve(wavy)
+    for (const [i, list] of seen.entries()) {
+      expect(list.length).toBeLessThan(wavy.index.length / 4)
+      for (let t = 0; t < list.length; t++) expect(isRed(list)(t)).toBe(isRed(list)(t - (t % 3)))
+      expect(Math.abs(surface(wavy, list, isRed(list)) - surface(wavy, wavy.index, isRed(wavy.index)))).toBeLessThan((OFF.seen[i] as number) * 3)
+    }
+  })
+
+  it('let no pole, rope or stake get thin or melt away', async () => {
+    const pole = shaped(new THREE.CylinderGeometry(0.05, 0.05, 4, 9, 14, true))
+    for (const list of every(await carve(pole))) {
+      expect(list.length).toBeLessThan(pole.index.length / 2)
+      expect(surface(pole, list)).toBeGreaterThan(surface(pole, pole.index) * 0.9)
+    }
+  })
+
+  it('know both sides of a leaf for the eye, and one of them for the light', async () => {
+    const top = new THREE.PlaneGeometry(1.2, 0.5, 12, 6)
+    const at = top.getAttribute('position')
+    for (let i = 0; i < at.count; i++) at.setZ(i, 0.15 * at.getX(i) ** 2)
+    top.computeVertexNormals()
+    const count = at.count
+    const leaf = new THREE.BufferGeometry()
+    leaf.setAttribute('position', new THREE.BufferAttribute(Float32Array.from([...at.array, ...at.array]), 3))
+    leaf.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from([...top.getAttribute('normal').array, ...Array.from(top.getAttribute('normal').array, (n) => -n)]), 3))
+    const index = Array.from((top.index as THREE.BufferAttribute).array)
+    leaf.setIndex([...index, ...index.map((_, k) => (index[k - (k % 3) + (2 - (k % 3))] as number) + count)])
+    const shape = shaped(leaf)
+    const { seen, shade } = await carve(shape)
+    const side = surface(shape, shape.index) / 2
+    for (const list of seen) {
+      const under = (t: number): boolean => (list[t] as number) >= count
+      expect(list.length).toBeLessThan(shape.index.length / 3)
+      expect(surface(shape, list, under)).toBeGreaterThan(side * 0.9)
+      expect(surface(shape, list, (t) => !under(t))).toBeGreaterThan(side * 0.9)
+    }
+    for (const list of shade) {
+      expect(list.length).toBeLessThan(shape.index.length / 6)
+      expect(surface(shape, list)).toBeGreaterThan(side * 0.65)
+      expect(surface(shape, list)).toBeLessThan(side * 1.05)
+    }
+  })
+
+  it('bend where the thing bends', async () => {
+    const arm = shaped(limb())
+    for (const list of every(await carve(arm))) {
+      expect(list.length).toBeLessThan(arm.index.length * 0.6)
+      for (let t = 0; t < list.length; t += 3) {
+        const heights = [0, 1, 2].map((k) => arm.position[(list[t + k] as number) * 3 + 1] as number)
+        expect(Math.min(...heights) < 0.3 && Math.max(...heights) > 0.7).toBe(false)
+      }
+    }
+  })
+
+  /** A scene whose shapes are carved here and not in a worker. `picture` shows it to `view` and calls `during` when three.js would draw it. */
+  function stage(): { scene: THREE.Scene; bundle: Bundle; picture(during?: () => void): Promise<void> } {
+    const scene = new THREE.Scene()
+    const bundle = new Bundle({ order: (shape, done) => void carve(shape).then(done), idle: true, dispose: () => undefined })
+    scene.add(bundle.group)
+    const view = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 6000)
+    return {
+      scene,
+      bundle,
+      async picture(during) {
+        scene.updateMatrixWorld()
+        bundle.gather(scene, view, 1080)
+        during?.()
+        bundle.release()
+        await new Promise((r) => setTimeout(r))
+      },
+    }
+  }
+
+  /** Triangles that meshes of the bundle draw: what the viewer sees, or what throws shadows. */
+  const drawn = (bundle: Bundle, shade = false): number => {
+    let corners = 0
+    for (const mesh of bundle.group.children) if (mesh instanceof RangedMesh && mesh.castShadow === shade && mesh.visible) for (let d = 0; d < mesh._multiDrawCount; d++) corners += mesh._multiDrawCounts[d] as number
+    return corners / 3
+  }
+
+  it('stand in for what is far away, never for what is near or has changed', async () => {
+    const { scene, bundle, picture } = stage()
+    const vase = new THREE.Mesh(new THREE.SphereGeometry(1, 60, 40), ink({ color: '#c96f4a' }))
+    const triangles = (vase.geometry.index as THREE.BufferAttribute).count / 3
+    vase.castShadow = true
+    scene.add(vase)
+    const seen: number[] = []
+    for (const far of [5, 5, 5, 60, 200, 600, 5]) {
+      vase.position.z = -far
+      await picture(() => seen.push(drawn(bundle)))
+    }
+    expect(seen.slice(0, 3)).toEqual([triangles, triangles, triangles])
+    expect(seen.at(-1)).toBe(triangles)
+    for (const i of [3, 4, 5]) expect(seen[i]).toBeLessThan((seen[i - 1] as number) * 0.7)
+    // A map of the sun shows nothing finer than its texels, however near the viewer is.
+    const shadow = new SunShadow()
+    const eye = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 6000)
+    eye.updateMatrixWorld()
+    shadow.plan(new THREE.Vector3(0.3, 1, 0.2), eye, 0)
+    const caster = bundle.group.children.find((o) => o.castShadow) as THREE.Mesh
+    const cast = (): number => {
+      caster.onBeforeShadow(...([null, null, null, shadow.getCamera(0)] as unknown as Parameters<typeof caster.onBeforeShadow>))
+      return drawn(bundle, true)
+    }
+    await picture(() => expect(cast()).toBeLessThan(triangles * 0.5))
+    const at = vase.geometry.getAttribute('position') as THREE.BufferAttribute
+    at.setX(400, 1.4)
+    at.needsUpdate = true
+    await picture(() => expect(cast()).toBe(triangles))
+    vase.position.z = -60
+    await picture(() => expect(drawn(bundle)).toBe(triangles))
+  })
+
+  it('stand in for people and plants for the time of a picture, and leave out who is too small to be seen', async () => {
+    const { scene, bundle, picture } = stage()
+    const geometry = limb()
+    const person = new THREE.SkinnedMesh(geometry, ink({ color: '#224488' }))
+    const bones = [new THREE.Bone(), new THREE.Bone()]
+    person.add(...bones)
+    person.bind(new THREE.Skeleton(bones))
+    person.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 0.6)
+    const herb = new THREE.SphereGeometry(0.4, 24, 16)
+    const herbs = new THREE.InstancedMesh(herb, ink({ color: '#77aa55', sway: 0.2 }), 12)
+    for (let i = 0; i < 12; i++) herbs.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(i) * 6, 0, Math.sin(i) * 6))
+    herbs.frustumCulled = false
+    scene.add(person, herbs)
+    const own = [geometry.index?.count, herb.index?.count] as [number, number]
+    const seen: (number | null)[][] = []
+    for (const far of [8, 8, 8, 70, 1200]) {
+      person.position.z = herbs.position.z = -far
+      await picture(() => {
+        seen.push([person, herbs].map((mesh) => (mesh.layers.mask === 0 ? null : (mesh.geometry.index?.count ?? 0))))
+        expect(herbs.frustumCulled).toBe(herbs.layers.mask === 1)
+        // Every copy lies within the bounds that three.js asks for.
+        expect(herbs.boundingSphere?.radius).toBeGreaterThan(6.4)
+        expect(herbs.boundingSphere?.radius).toBeLessThan(7)
+        bundle.shade(0.1)
+        if (seen.length > 3) expect(herbs.geometry.index?.count).toBeLessThan(own[1] / 3)
+      })
+      expect([person.geometry, herbs.geometry, person.layers.mask, herbs.layers.mask, herbs.frustumCulled]).toEqual([geometry, herb, 1, 1, false])
+    }
+    expect(seen.slice(0, 3)).toEqual([own, own, own])
+    expect(seen[3]?.[0]).toBeLessThan(own[0] * 0.6)
+    expect(seen[3]?.[1]).toBeLessThan(own[1] * 0.7)
+    expect(seen[4]).toEqual([null, null])
+    // Whose corners are rewritten is drawn as it is.
+    ;(herb.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
+    herbs.position.z = -70
+    await picture(() => expect(herbs.geometry).toBe(herb))
+  })
+
+  it('are chosen by what is allowed, and not given up at once', () => {
+    const versions = [{ off: 0.02 }, { off: 0.06 }, { off: 0.2 }] as const
+    expect([0.01, 0.02, 0.059, 0.07, 5].map((off) => simplest(versions, off, null)?.off)).toEqual([undefined, 0.02, 0.02, 0.06, 0.2])
+    expect([0.02, 0.018, 0.016].map((off) => simplest(versions, off, versions[0])?.off)).toEqual([0.02, 0.02, undefined])
   })
 })
 

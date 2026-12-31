@@ -11,6 +11,11 @@ export interface PostSpec {
   /** Where a rope is tied, world space. */
   at: THREE.Vector3
   reach?: number
+  /** Somebody there will not have a rope of this coil right now: it stays in the hand that offers it. */
+  declines?(coil: string): boolean
+  declined?(coil: string, by: Worker): void
+  /** A rope that is tied here cannot be taken again. */
+  keeps?(coil: string): boolean
 }
 
 /** A stake, a rail, a ring in a wall: something a rope can be tied to. */
@@ -33,8 +38,11 @@ export class Post implements Destination {
     return load instanceof Rope && load.coil.accepts(this.id)
   }
 
-  receive(load: Load): void {
-    if (load instanceof Rope) load.tie(this)
+  receive(load: Load, by: Worker): void {
+    if (!(load instanceof Rope)) return
+    const coil = load.coil.id
+    if (this.spec.declines?.(coil)) this.spec.declined?.(coil, by)
+    else load.tie(this)
   }
 }
 
@@ -45,6 +53,8 @@ export interface CoilSpec {
   at: THREE.Vector3
   /** How many ropes can be out at the same time. */
   count: number
+  /** How far the middle of a rope hangs down once it is tied, metres, until it is told otherwise; tight when absent. */
+  hang?: number
   accepts(post: string): boolean
   /** The posts its ropes are tied to, whenever that changes. */
   changed?(posts: readonly string[], by: Worker | null): void
@@ -153,8 +163,12 @@ export class Rope implements Load, Reachable {
   private bearer: Worker | null = null
   private readonly trail: THREE.Vector3[] = []
   private readonly hand = new THREE.Vector3()
-  /** 0 lies on the ground, 1 drawn tight between coil and post. */
+  /** 0 lies on the ground, 1 drawn up between coil and post. */
   private tight = 0
+  /** How far its middle hangs down when it is drawn up, metres: now, at the end, and how fast that changes. */
+  private slack: number
+  private slackTo: number
+  private give = 0
   /** Rolls back into its coil. */
   private leaving = 0
   private readonly mesh: THREE.Mesh
@@ -171,6 +185,7 @@ export class Rope implements Load, Reachable {
   ) {
     this.id = `${coil.id}.rope${Rope.made++}`
     this.reach = 1.8
+    this.slack = this.slackTo = coil.spec.hang ?? 0
     const g = new THREE.BufferGeometry()
     const count = (STEPS + 1) * SIDES
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage))
@@ -197,7 +212,8 @@ export class Rope implements Load, Reachable {
 
   /** A tied end can be taken into the hand again. */
   open(): boolean {
-    return this.post !== null && this.bearer === null && (this.coil.spec.enabled?.() ?? true)
+    const { post, coil } = this
+    return post !== null && this.bearer === null && !post.spec.keeps?.(coil.id) && (coil.spec.enabled?.() ?? true)
   }
 
   begin(by: Worker): Held | null {
@@ -248,6 +264,19 @@ export class Rope implements Load, Reachable {
     this.dirty = true
   }
 
+  /** Has its middle hang down so far, metres, once so many seconds have passed: 0 pulls it straight. */
+  hang(metres: number, seconds = 0.8): void {
+    this.slackTo = metres
+    this.give = Math.abs(metres - this.slack) / Math.max(1e-3, seconds)
+  }
+
+  /** The point a share of its length from the coil, 0 to 1, for whatever rides along it. World space. */
+  along(share: number, out: THREE.Vector3): THREE.Vector3 {
+    const at = clamp(share, 0, 1) * STEPS
+    const k = Math.min(STEPS - 1, Math.floor(at))
+    return out.lerpVectors(this.line[k] as THREE.Vector3, this.line[k + 1] as THREE.Vector3, at - k)
+  }
+
   pose(worker: Worker): void {
     const { reach } = worker.figure
     const c = Math.cos(worker.shownYaw)
@@ -267,8 +296,11 @@ export class Rope implements Load, Reachable {
   }
 
   frame(dt: number): void {
+    const left = this.slackTo - this.slack
+    const giving = left !== 0
+    if (giving) this.slack = Math.abs(left) <= this.give * dt ? this.slackTo : this.slack + Math.sign(left) * this.give * dt
     if (this.leaving === 0 && this.post && this.tight < 1) this.tight = Math.min(1, this.tight + dt / 0.55)
-    else if (!this.bearer && !this.dirty) return
+    else if (!this.bearer && !this.dirty && !giving) return
     this.dirty = false
     this.shape()
   }
@@ -336,8 +368,11 @@ export class Rope implements Load, Reachable {
       const p = (this.line[k] as THREE.Vector3).lerpVectors(a, b, clamp((want - l0) / Math.max(1e-4, l1 - l0), 0, 1))
       if (straight > 0) {
         T.lerpVectors(from, to, u)
+        const high = T.y
         // Even a tight rope hangs a little, and it twangs when it comes tight.
-        T.y -= Math.sin(u * Math.PI) * (0.012 * span + 0.12 * Math.sin(straight * 14) * (1 - straight))
+        T.y -= Math.sin(u * Math.PI) * (0.012 * span + this.slack + 0.12 * Math.sin(straight * 14) * (1 - straight))
+        // A slack one lies on whatever is under it.
+        if (this.slack > 0.2) T.y = Math.max(T.y, Math.min(high, this.floor(T.x, T.z, high) + THICK))
         p.lerp(T, straight)
       }
     }

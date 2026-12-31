@@ -3,16 +3,16 @@ import { clamp, lerp, smoothstep } from '@/world/noise'
 import { ink, inkGlobals } from '@/engine/render/InkMaterial'
 import { cutFigure } from './cut'
 import type { FigureLook } from './look'
-import { ANKLE, createBones, JOINT_NAMES, JOINTS, SHIN, THIGH, type Bones } from './skeleton'
+import {
+  bear, Bearing, blind, C, draw, foldKnees, follow, Grasp, grasp, layered, lengthOf, newPose, poseAir, poseFeet, poseGlide, poseLie, poseSeat, poseSkiff,
+  rateOf, REST_HIP, type Gesture, type Pose, type Spot,
+} from './poses'
+import { createBones, JOINT_NAMES, JOINTS, type Bones } from './skeleton'
 import { Strand } from './Strand'
 
-export type FigureMode = 'ground' | 'air' | 'glide' | 'skiff' | 'sit'
+export type { Gesture } from './poses'
 
-/** Everything a body can say without words. */
-export type Gesture =
-  | 'wave' | 'point' | 'here' | 'sweep' | 'beckon' | 'halt' | 'whistle' | 'nod' | 'refuse' | 'shrug' | 'think' | 'listen'
-  | 'give' | 'take' | 'pat' | 'drink' | 'carry' | 'work' | 'write' | 'spyglass' | 'kneel'
-  | 'cheer' | 'clap' | 'bow' | 'crossed' | 'mourn' | 'sigh' | 'flinch'
+export type FigureMode = 'ground' | 'air' | 'glide' | 'skiff' | 'sit' | 'lie'
 
 /** What the body is told about the world; the figure decides how that looks. */
 export interface FigureMotion {
@@ -31,29 +31,17 @@ export interface FigureMotion {
   stoop: number
   /** Impact of the last landing, decays inside the figure. */
   landed: number
-  /** Seat height above the feet, for sitting. */
+  /** Height above the feet of what they sit or lie on. Near 0 is the ground, from about 0.55 the legs dangle. */
   seat: number
 }
 
-/** Named animation channels; every pose fills a flat array so poses can be mixed. */
-const CHANNELS = [
-  'hipY', 'hipZ', 'hipRX', 'hipRY', 'hipRZ',
-  'spineRX', 'spineRY', 'spineRZ',
-  'chestRX', 'chestRY', 'chestRZ',
-  'headRX', 'headRY', 'headRZ',
-  'armRX', 'armRY', 'armRZ', 'foreRX', 'foreRY', 'handRX', 'handRZ',
-  'armLX', 'armLY', 'armLZ', 'foreLX', 'foreLY', 'handLX', 'handLZ',
-  'legRX', 'legRZ', 'shinRX', 'footRX',
-  'legLX', 'legLZ', 'shinLX', 'footLX',
-] as const
-type Channel = (typeof CHANNELS)[number]
-const C = Object.fromEntries(CHANNELS.map((n, i) => [n, i])) as Record<Channel, number>
-const N = CHANNELS.length
-type Pose = Float32Array
+/** What a gesture is about: a point in the world that may move while the gesture lasts, and half the thickness of the thing there, in metres. */
+export interface About {
+  at: THREE.Vector3
+  radius?: number
+}
 
-const REST_HIP = JOINTS.hips.at[1]
-const HIP_TO_LEG = JOINTS.hips.at[1] - JOINTS.legR.at[1]
-const MODES: FigureMode[] = ['ground', 'air', 'glide', 'skiff', 'sit']
+const MODES: FigureMode[] = ['ground', 'air', 'glide', 'skiff', 'sit', 'lie']
 
 interface ActiveGesture {
   name: Gesture
@@ -63,15 +51,35 @@ interface ActiveGesture {
   /** Held until released, or played once. */
   hold: boolean
   leaving: boolean
+  about: About | null
+  /** The same thing seen from the body. */
+  spot: Spot
 }
 
-const ONCE_LENGTH: Partial<Record<Gesture, number>> = {
-  wave: 1.9, point: 1.8, here: 1.7, sweep: 2.1, halt: 1.6, whistle: 1.1, nod: 1.1, refuse: 1.3, give: 1.5, take: 1.2, pat: 1.6, drink: 1.8,
-  cheer: 1.8, clap: 1.7, shrug: 1.4, bow: 1.7, beckon: 1.6, sigh: 2, flinch: 0.9, listen: 2.2,
-}
+/** From the shoulder to the elbow, to the wrist, and on to the middle of the palm. */
+const UPPER = 0.27
+const LOWER = 0.25
+const PALM = 0.05
+/** Half the thickness of a hand that lies flat on something. */
+const THICK = 0.024
 
-/** Said with the head alone, so the arms can go on with what they do. */
-const HEAD_ONLY: ReadonlySet<Gesture> = new Set<Gesture>(['nod', 'refuse'])
+/** What is left in front of a garment that lies over the knees. */
+const HEMS: Record<FigureLook['garment'], number> = { robe: 0.62, coat: 0.86, tunic: 1, poncho: 1 }
+
+// Reused for every body and every picture, so that nobody leaves litter behind.
+const M = new THREE.Matrix4()
+const Q = new THREE.Quaternion()
+const Q2 = new THREE.Quaternion()
+const LOCAL = new THREE.Vector3()
+const HAND = new THREE.Vector3()
+const ELBOW = new THREE.Vector3()
+const HINT = new THREE.Vector3()
+const AXIS = new THREE.Vector3()
+const PALMS = new THREE.Vector3()
+const FINGERS = new THREE.Vector3()
+const AIM = new THREE.Vector3()
+const X = new THREE.Vector3(1, 0, 0)
+const hands = new Grasp()
 
 /** A person: one skinned mesh, animated from formulas instead of clips. */
 export class Figure {
@@ -91,14 +99,15 @@ export class Figure {
 
   private readonly skeleton: THREE.Skeleton
   private readonly strands: Strand[] = []
-  private readonly weights: Record<FigureMode, number> = { ground: 1, air: 0, glide: 0, skiff: 0, sit: 0 }
-  private readonly out: Pose = new Float32Array(N)
-  private readonly scratch: Pose = new Float32Array(N)
+  private readonly weights: Record<FigureMode, number> = { ground: 1, air: 0, glide: 0, skiff: 0, sit: 0, lie: 0 }
+  private readonly bearing = new Bearing()
+  private readonly out: Pose = newPose()
+  private readonly scratch: Pose = newPose()
   private readonly gestures: ActiveGesture[] = []
-  private phase = 0
   private time: number
   private readonly seed: number
   private squash = 0
+  private stoop = 0
   private blink = 2
   private headYaw = 0
   private headPitch = 0
@@ -106,9 +115,6 @@ export class Figure {
   private reachL = 0
   private readonly heldR = new THREE.Vector3()
   private readonly heldL = new THREE.Vector3()
-  private lean = 0
-  private strain = 0
-  private stoop = 0
   private readonly air = new THREE.Vector3()
   private look: FigureLook
 
@@ -116,6 +122,9 @@ export class Figure {
     this.look = look
     this.seed = seed * 1.618
     this.time = seed * 3.7
+    this.bearing.seed = this.seed
+    this.bearing.knees = Math.sin(seed * 5.1) > 0.2 ? 1 : 0
+    this.bearing.slope = (forward, side) => this.groundOffset(forward, side)
     this.bones = createBones()
     this.bones.root.updateMatrixWorld(true)
     this.skeleton = new THREE.Skeleton(JOINT_NAMES.map((n) => this.bones[n]))
@@ -150,16 +159,21 @@ export class Figure {
     for (const s of this.strands) s.reset()
   }
 
-  gesture(name: Gesture, hold = false): void {
-    if (!HEAD_ONLY.has(name)) for (const g of this.gestures) if (g.name !== name && !HEAD_ONLY.has(g.name)) g.leaving = true
+  /**
+   * Does something, once or until it is released. With `about` it is done to a thing in the world and the hands
+   * close on it. A gesture takes the place of the one before; nod, refuse, sleep, footwave and footfish go on top.
+   */
+  gesture(name: Gesture, hold = false, about: About | null = null): void {
+    if (!layered(name)) for (const g of this.gestures) if (g.name !== name && !layered(g.name)) g.leaving = true
     const known = this.gestures.find((g) => g.name === name)
     if (known) {
       known.leaving = false
       known.hold = hold
+      known.about = about
       if (!hold) known.t = 0
       return
     }
-    this.gestures.push({ name, t: 0, weight: 0, hold, leaving: false })
+    this.gestures.push({ name, t: 0, weight: 0, hold, leaving: false, about, spot: { x: 0, y: 0, z: 0, radius: 0 } })
   }
 
   release(name?: Gesture): void {
@@ -173,27 +187,53 @@ export class Figure {
     return out
   }
 
+  /** World position of the middle of a palm, as it was drawn last. */
+  hand(side: 'right' | 'left', out: THREE.Vector3): THREE.Vector3 {
+    return out.set(0, -PALM, 0).applyMatrix4((side === 'right' ? this.bones.handR : this.bones.handL).matrixWorld)
+  }
+
+  /** World position of the lips, as they were drawn last. */
+  mouth(out: THREE.Vector3): THREE.Vector3 {
+    return out.setFromMatrixPosition(this.bones.mouth.matrixWorld)
+  }
+
   update(dt: number): void {
     this.time += dt
-    const m = this.motion
-    for (const mode of MODES) this.weights[mode] = approach(this.weights[mode], m.mode === mode ? 1 : 0, mode === 'air' ? 9 : 7, dt)
+    const { motion: m, weights, bearing: b, out, scratch } = this
     let total = 0
-    for (const mode of MODES) total += this.weights[mode]
-    this.out.fill(0)
+    for (const mode of MODES) total += weights[mode] = approach(weights[mode], m.mode === mode ? 1 : 0, mode === 'air' ? 9 : 7, dt)
+    b.settle()
+    b.time = this.time
+    b.pace = m.speed / this.look.size
+    b.back = m.back
+    b.rise = m.velocity.y
+    b.seat = m.seat / this.look.size
+    b.squash = this.squash
+    b.strain = approach(b.strain, m.strain, 7, dt)
+    b.stoop = this.stoop = approach(this.stoop, m.stoop, 11, dt)
+    b.turning = lerp(b.turning, clamp(m.turning, -3, 3), 1 - Math.exp(-6 * dt))
+    b.seated = weights.sit / total
+    b.lying = weights.lie / total
+    this.readGestures(dt)
+    b.stride(dt)
+    out.fill(0)
     for (const mode of MODES) {
-      const w = this.weights[mode] / total
+      const w = weights[mode] / total
       if (w < 0.004) continue
-      this.scratch.fill(0)
-      if (mode === 'ground') this.poseGround(this.scratch, dt)
-      else if (mode === 'air') this.poseAir(this.scratch)
-      else if (mode === 'glide') this.poseGlide(this.scratch)
-      else if (mode === 'skiff') this.poseSkiff(this.scratch)
-      else this.poseSit(this.scratch)
-      for (let i = 0; i < N; i++) this.out[i] = (this.out[i] as number) + (this.scratch[i] as number) * w
+      scratch.fill(0)
+      if (mode === 'ground') poseFeet(scratch, b)
+      else if (mode === 'air') poseAir(scratch, b)
+      else if (mode === 'glide') poseGlide(scratch, b, m.turning)
+      else if (mode === 'skiff') poseSkiff(scratch, b, m.speed, m.turning)
+      else if (mode === 'sit') poseSeat(scratch, b)
+      else poseLie(scratch, b)
+      for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + (scratch[i] as number) * w
     }
-    this.applyGestures(dt)
-    this.applyGaze(dt)
+    foldKnees(out, b.lying)
+    const blindness = this.applyGestures()
+    this.applyGaze(dt, 1 - blindness)
     this.write()
+    this.applyGrasps()
     this.applyReach(dt)
     this.applyFace(dt)
     this.applyCloth(dt)
@@ -221,90 +261,6 @@ export class Figure {
     this.strands.push(new Strand(this.bones, { joints: ['tip'], tail: 0.3, drag: 0.02, stiffness: 14, gravity: 0, clearance: -1 }))
   }
 
-  // ---------------------------------------------------------------- poses
-
-  private poseGround(p: Pose, dt: number): void {
-    const v = this.motion.speed / this.look.size
-    const go = smoothstep(0.05, 0.7, v)
-    const run = smoothstep(4, 5.8, v)
-    const cadence = lerp(0.62 + 0.29 * v, 0.95 + 0.17 * v, run)
-    this.phase = (this.phase + dt * cadence * go * (this.motion.back ? -1 : 1) + 1) % 1
-    const duty = lerp(lerp(0.62, 0.5, smoothstep(1.2, 3.4, v)), 0.32, run)
-    const half = Math.min(0.62, (v * duty) / Math.max(0.3, cadence) / 2)
-    const lift = lerp(0.05 + 0.03 * v, 0.24, run)
-    const breath = Math.sin(this.time * 1.55)
-    const sway = Math.sin(this.time * 0.43 + this.seed)
-
-    this.strain = approach(this.strain, this.motion.strain, 7, dt)
-    this.stoop = approach(this.stoop, this.motion.stoop, 11, dt)
-    const push = Math.max(0, this.strain)
-    const pull = Math.max(0, -this.strain)
-    const { stoop } = this
-    // Feet go in front of the body to pull and stay behind it to push.
-    const brace = pull * 0.17 - push * 0.24
-    const stand = REST_HIP - 0.012 - run * 0.03 - this.squash * 0.26 - pull * 0.09 - push * 0.06 - stoop * 0.4
-    const right = this.footTarget(this.phase, duty, half, lift, run, go)
-    const left = this.footTarget((this.phase + 0.5) % 1, duty, half, lift, run, go)
-    const spread = Math.max(pull, push) * 0.1 * (1 - go) + stoop * 0.07
-    right.x += brace + spread
-    left.x += brace - spread
-    const slopeR = this.groundOffset(right.x, 0.095)
-    const slopeL = this.groundOffset(left.x, -0.095)
-    let hip = stand
-    for (const [f, off] of [[right, slopeR], [left, slopeL]] as const) {
-      if (f.stance < 0.5) continue
-      const reach = THIGH + SHIN - 0.012
-      hip = Math.min(hip, off + f.y + ANKLE + Math.sqrt(Math.max(0.05, reach * reach - f.x * f.x)) + HIP_TO_LEG)
-    }
-    hip += run * go * 0.035 * Math.sin(this.phase * Math.PI * 4 + 1.1) + breath * 0.003 * (1 - go)
-    p[C.hipY] = hip - REST_HIP
-    p[C.hipZ] = 0
-    this.leg(p, 'R', right.x, right.y + slopeR, hip, right.pitch)
-    this.leg(p, 'L', left.x, left.y + slopeL, hip, left.pitch)
-    p[C.legRZ] = 0.03
-    p[C.legLZ] = -0.03
-
-    const cycle = this.phase * Math.PI * 2
-    const swing = Math.cos(cycle) * go
-    const amp = lerp(0.18 + 0.12 * v, 0.95, run)
-    this.lean = lerp(this.lean, clamp(this.motion.turning, -3, 3), 1 - Math.exp(-6 * dt))
-    const tilt = this.lean * 0.05 * smoothstep(1, 6, v)
-    p[C.hipRX] = -0.05 * go - 0.12 * run + pull * 0.3 - push * 0.44 - stoop * 0.5
-    p[C.hipRY] = swing * lerp(0.13, 0.2, run)
-    p[C.hipRZ] = Math.sin(cycle) * 0.035 * go - tilt + sway * 0.012 * (1 - go)
-    p[C.spineRX] = -0.03 * go - 0.08 * run - this.squash * 0.5 - pull * 0.12 - stoop * 0.5
-    p[C.spineRY] = -swing * 0.12
-    p[C.chestRX] = breath * 0.012 * (1 - go) - 0.03 * run - pull * 0.06 - stoop * 0.22
-    p[C.chestRY] = -swing * lerp(0.16, 0.26, run)
-    p[C.headRX] = 0.06 * go + 0.17 * run - pull * 0.12 + push * 0.34 + stoop * 0.3
-    p[C.headRY] = swing * 0.12
-    const hang = 0.1 + 0.05 * go
-    p[C.armRX] = -swing * amp - run * 0.12
-    p[C.armLX] = swing * amp - run * 0.12
-    p[C.armRZ] = hang + breath * 0.008
-    p[C.armLZ] = -hang - breath * 0.008
-    p[C.foreRX] = lerp(0.18 + 0.08 * go, 1.42, run) + Math.max(0, -swing) * 0.35 * go
-    p[C.foreLX] = lerp(0.18 + 0.08 * go, 1.42, run) + Math.max(0, swing) * 0.35 * go
-    p[C.handRX] = 0.08
-    p[C.handLX] = 0.08
-  }
-
-  /** Foot path relative to the body: x forward, y up from flat ground. */
-  private footTarget(phase: number, duty: number, half: number, lift: number, run: number, go: number): { x: number; y: number; pitch: number; stance: number } {
-    if (phase < duty) {
-      const u = phase / duty
-      const x = lerp(half, -half, u)
-      const heel = smoothstep(0.62, 1, u)
-      return { x, y: heel * 0.055 * go, pitch: (0.22 * (1 - smoothstep(0, 0.22, u)) - heel * 0.62) * go, stance: 1 }
-    }
-    const s = (phase - duty) / (1 - duty)
-    const e = s * s * (3 - 2 * s)
-    const x = lerp(-half, half, e)
-    const y = (Math.sin(Math.PI * Math.pow(s, lerp(0.85, 0.62, run))) * lift + (1 - s) * 0.055) * go
-    const pitch = (lerp(-0.62, 0.25, smoothstep(0.1, 0.85, s)) - run * 0.45 * Math.sin(Math.PI * s)) * go
-    return { x, y, pitch, stance: 0 }
-  }
-
   private groundOffset(forward: number, side: number): number {
     if (!this.ground) return 0
     const o = this.object
@@ -317,293 +273,158 @@ export class Figure {
     return clamp((this.ground(x, z) - o.position.y) / s, -0.42, 0.42)
   }
 
-  /** Two-bone solution in the walking plane. */
-  private leg(p: Pose, side: 'R' | 'L', forward: number, up: number, hip: number, pitch: number): void {
-    const drop = hip - HIP_TO_LEG - (up + ANKLE)
-    const d = clamp(Math.hypot(forward, drop), 0.22, THIGH + SHIN - 0.004)
-    const knee = Math.PI - Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN), -1, 1))
-    const aim = Math.atan2(forward, drop)
-    const thigh = aim + Math.acos(clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1))
-    p[C[`leg${side}X`]] = thigh
-    p[C[`shin${side}X`]] = -knee
-    p[C[`foot${side}X`]] = knee - thigh + pitch
-  }
-
-  private poseAir(p: Pose): void {
-    const rise = clamp(this.motion.velocity.y / 6, -1, 1)
-    p[C.hipY] = 0
-    p[C.legRX] = 0.75 + rise * 0.25
-    p[C.shinRX] = -1.15 - rise * 0.2
-    p[C.legLX] = -0.12 - rise * 0.2
-    p[C.shinLX] = -0.55
-    p[C.footRX] = -0.2
-    p[C.footLX] = -0.45
-    p[C.spineRX] = -0.1
-    p[C.headRX] = rise < 0 ? -0.18 : 0.12
-    p[C.armRX] = 0.35
-    p[C.armLX] = -0.25
-    p[C.armRZ] = 0.75 - rise * 0.35
-    p[C.armLZ] = -0.75 + rise * 0.35
-    p[C.foreRX] = 0.55
-    p[C.foreLX] = 0.55
-  }
-
-  private poseGlide(p: Pose): void {
-    const s = Math.sin(this.time * 2.1)
-    p[C.hipRX] = -0.62
-    p[C.hipRZ] = -clamp(this.motion.turning, -2, 2) * 0.16
-    p[C.legRX] = -0.12 + s * 0.05
-    p[C.legLX] = -0.2 - s * 0.05
-    p[C.shinRX] = -0.35
-    p[C.shinLX] = -0.5
-    p[C.footRX] = -0.6
-    p[C.footLX] = -0.6
-    p[C.headRX] = 0.42
-    p[C.armRZ] = 1.42 + s * 0.03
-    p[C.armLZ] = -1.42 - s * 0.03
-    p[C.armRX] = 0.25
-    p[C.armLX] = 0.25
-    p[C.foreRX] = 0.12
-    p[C.foreLX] = 0.12
-  }
-
-  private poseSkiff(p: Pose): void {
-    const hum = Math.sin(this.time * 13) * 0.004 * smoothstep(4, 18, this.motion.speed)
-    const crouch = 0.13 + this.squash * 0.3 + smoothstep(10, 26, this.motion.speed) * 0.07
-    const hip = REST_HIP - crouch + hum
-    p[C.hipY] = hip - REST_HIP
-    this.leg(p, 'R', 0.2, 0, hip, 0)
-    this.leg(p, 'L', -0.26, 0, hip, 0)
-    p[C.legRZ] = 0.1
-    p[C.legLZ] = -0.12
-    const turn = clamp(this.motion.turning, -2.4, 2.4)
-    p[C.hipRX] = -0.16 - smoothstep(8, 26, this.motion.speed) * 0.12
-    p[C.hipRZ] = -turn * 0.12
-    p[C.spineRY] = turn * 0.12
-    p[C.headRX] = 0.16
-    p[C.headRY] = turn * 0.14
-    p[C.armRX] = 1.12
-    p[C.armRZ] = 0.12
-    p[C.foreRX] = 0.42
-    p[C.armLX] = 0.95
-    p[C.armLZ] = -0.2
-    p[C.foreLX] = 0.62
-  }
-
-  private poseSit(p: Pose): void {
-    const breath = Math.sin(this.time * 1.4 + this.seed)
-    p[C.hipY] = this.motion.seat + 0.08 - REST_HIP
-    p[C.legRX] = 1.42
-    p[C.legLX] = 1.36
-    p[C.legRZ] = 0.14
-    p[C.legLZ] = -0.14
-    p[C.shinRX] = -1.36
-    p[C.shinLX] = -1.44
-    p[C.footRX] = -0.04
-    p[C.footLX] = 0.06
-    p[C.spineRX] = -0.07 + breath * 0.012
-    p[C.chestRX] = breath * 0.01
-    p[C.armRX] = 0.52
-    p[C.armLX] = 0.5
-    p[C.armRZ] = 0.1
-    p[C.armLZ] = -0.1
-    p[C.foreRX] = 0.92
-    p[C.foreLX] = 0.95
-  }
-
   // ---------------------------------------------------------------- overlays
 
-  private applyGestures(dt: number): void {
-    for (let i = this.gestures.length - 1; i >= 0; i--) {
-      const g = this.gestures[i] as ActiveGesture
+  /** How far every gesture has got, what it is about, and what it needs of the legs. */
+  private readGestures(dt: number): void {
+    const { gestures, bearing } = this
+    for (let i = gestures.length - 1; i >= 0; i--) {
+      const g = gestures[i] as ActiveGesture
       g.t += dt
-      const length = ONCE_LENGTH[g.name] ?? 2
-      if (!g.hold && g.t > length - 0.35) g.leaving = true
-      g.weight = approach(g.weight, g.leaving ? 0 : 1, g.leaving ? 6 : 8, dt)
+      if (!g.hold && g.t > lengthOf(g.name) - 0.35) g.leaving = true
+      g.weight = approach(g.weight, g.leaving ? 0 : 1, g.leaving ? 6 : rateOf(g.name), dt)
       if (g.leaving && g.weight < 0.01) {
-        this.gestures.splice(i, 1)
+        gestures.splice(i, 1)
         continue
       }
-      this.gesturePose(g)
+      if (g.about) this.sight(g.about, g.spot)
+      if (!layered(g.name)) bearing.busy = Math.max(bearing.busy, g.weight)
     }
+    for (const g of gestures) bear(g.name, g.weight, g.t, bearing, g.about && g.spot)
   }
 
-  private mix(channel: Channel, value: number, w: number): void {
-    const i = C[channel]
-    this.out[i] = lerp(this.out[i] as number, value, w)
+  /** A point of the world in the axes of the body, in metres of somebody of 1.78 m. */
+  private sight({ at, radius = 0 }: About, spot: Spot): void {
+    const { position, rotation } = this.object
+    const { size } = this.look
+    const c = Math.cos(rotation.y)
+    const s = Math.sin(rotation.y)
+    const dx = (at.x - position.x) / size
+    const dz = (at.z - position.z) / size
+    spot.x = dx * c - dz * s
+    spot.z = dx * s + dz * c
+    spot.y = (at.y - position.y) / size
+    spot.radius = radius / size
   }
 
-  private gesturePose({ name, t, weight: w }: ActiveGesture): void {
-    const set = (values: Partial<Record<Channel, number>>, k = w): void => {
-      for (const [c, v] of Object.entries(values) as Array<[Channel, number]>) this.mix(c, v, k)
+  /** Lays the gestures over the pose, those on top last. Returns how little of the head is left for looking about. */
+  private applyGestures(): number {
+    const { gestures, bearing, out } = this
+    let blindness = 0
+    for (let i = gestures.length - 1; i >= 0; i--) {
+      const g = gestures[i] as ActiveGesture
+      if (blind(g.name)) blindness = Math.max(blindness, g.weight)
+      if (layered(g.name)) continue
+      draw(g.name, out, g.weight, g.t, bearing, g.about && g.spot)
+      if (g.about && grasp(g.name, g.spot, g.t, hands)) follow(out, hands, g.weight)
     }
-    const osc = (f: number, a: number): number => Math.sin(t * f) * a
-    switch (name) {
-      case 'wave':
-        set({ armRX: 0.25, armRZ: 2.35, foreRX: 0.55 + osc(11, 0.35), foreRY: 0.4, handRZ: osc(11, 0.25), chestRZ: 0.05 })
-        break
-      case 'point':
-        set({ armRX: 1.52, armRZ: 0.06, foreRX: 0.05, handRX: 0, chestRY: -0.22, headRY: -0.05 })
-        break
-      case 'give':
-        set({ armRX: 1.05, armRZ: 0.02, foreRX: 0.45, handRX: 0.35, armLX: 0.85, armLZ: -0.05, foreLX: 0.7, spineRX: -0.14 })
-        break
-      case 'think':
-        set({ armRX: 0.72, armRZ: -0.28, foreRX: 2.12, handRX: 0.2, armLX: 0.55, armLZ: 0.32, foreLX: 1.45, headRX: -0.1 + osc(0.9, 0.03), headRZ: 0.08 })
-        break
-      case 'crossed':
-        set({ armRX: 0.52, armRZ: -0.3, foreRX: 1.62, foreRY: 0.35, armLX: 0.62, armLZ: 0.32, foreLX: 1.55, foreLY: -0.35, spineRX: 0.04 })
-        break
-      case 'cheer':
-        set({ armRX: 0.2, armRZ: 2.6 + osc(9, 0.15), foreRX: 0.35, armLX: 0.2, armLZ: -2.6 - osc(9, 0.15), foreLX: 0.35, headRX: 0.2, hipY: Math.abs(osc(9, 0.05)) - 0.02 })
-        break
-      case 'shrug':
-        set({ armRX: 0.35, armRZ: 0.42, foreRX: 1.35, foreRY: -0.8, handRX: -0.5, armLX: 0.35, armLZ: -0.42, foreLX: 1.35, foreLY: 0.8, handLX: -0.5, headRZ: 0.14 })
-        break
-      case 'carry':
-        set({ armRX: 0.72, armRZ: 0.02, foreRX: 1.02, armLX: 0.72, armLZ: -0.02, foreLX: 1.02, spineRX: 0.05 })
-        break
-      case 'work':
-        set({ armRX: 0.95 + osc(5.2, 0.22), armRZ: 0.1, foreRX: 0.75 - osc(5.2, 0.3), armLX: 0.85, armLZ: -0.1, foreLX: 0.8, spineRX: -0.24, headRX: -0.1 })
-        break
-      case 'spyglass':
-        set({ armRX: 1.28, armRZ: 0.12, foreRX: 1.72, armLX: 1.42, armLZ: 0.12, foreLX: 0.95, headRX: 0.02, spineRX: 0.03 })
-        break
-      case 'kneel': {
-        const hip = 0.5
-        this.mix('hipY', hip - REST_HIP, w)
-        set({ legRX: 1.42, shinRX: -1.55, footRX: 0.12, legLX: -0.12, shinLX: -1.5, footLX: -0.35, spineRX: -0.2, armRX: 0.75, foreRX: 0.6, armLX: 0.6, foreLX: 0.75, headRX: -0.16 })
-        break
-      }
-      case 'bow':
-        set({ spineRX: -0.42 * Math.sin(Math.min(1, t / 1.5) * Math.PI), chestRX: -0.25 * Math.sin(Math.min(1, t / 1.5) * Math.PI), headRX: -0.15, armRX: 0.72, armRZ: -0.35, foreRX: 1.65 })
-        break
-      case 'beckon':
-        set({ armRX: 1.35, armRZ: 0.2, foreRX: 0.65 + osc(8, 0.5), handRX: osc(8, 0.4) })
-        break
-      case 'here':
-        set({ armRX: 0.78 + osc(7, 0.07), armRZ: 0.08, foreRX: 0.12, handRX: -0.1, headRX: -0.22, spineRX: -0.1 })
-        break
-      case 'sweep': {
-        const across = Math.sin(clamp(t / 1.7, 0, 1) * Math.PI - Math.PI / 2)
-        set({ armRX: 1.42, armRZ: 0.1 + across * 0.75, foreRX: 0.12, handRX: -0.15, chestRY: -across * 0.32, headRY: -across * 0.4 })
-        break
-      }
-      case 'halt':
-        set({ armRX: 1.38, armRZ: 0.05, foreRX: 0.22, handRX: 1.25, spineRX: 0.05 })
-        break
-      case 'whistle':
-        set({ armRX: 0.86, armRZ: -0.22, foreRX: 2.2, handRX: 0.15, chestRX: 0.1, headRX: 0.14 })
-        break
-      case 'nod':
-        set({ headRX: -0.12 + osc(11, 0.24) })
-        break
-      case 'refuse':
-        set({ headRY: osc(10, 0.45), headRX: -0.08 })
-        break
-      case 'listen':
-        set({ armRX: 0.95, armRZ: 0.35, foreRX: 2.15, headRZ: -0.22, headRY: 0.3 })
-        break
-      case 'take':
-        set({ armRX: 1.12, armRZ: 0.04, foreRX: 0.3, handRX: -0.4, spineRX: -0.1 })
-        break
-      case 'pat':
-        set({ armRX: 0.92 + osc(9, 0.12), armRZ: 0.05, foreRX: 0.35 - osc(9, 0.12), handRX: -0.3, spineRX: -0.16, headRX: -0.24 })
-        break
-      case 'drink':
-        set({ armRX: 0.88, armRZ: -0.2, foreRX: 2.05, armLX: 0.88, armLZ: 0.2, foreLX: 2.05, headRX: 0.3 * smoothstep(0.3, 0.9, t) })
-        break
-      case 'clap':
-        set({ armRX: 0.85, armRZ: -0.12 + osc(17, 0.12), foreRX: 1.15, armLX: 0.85, armLZ: 0.12 - osc(17, 0.12), foreLX: 1.15, headRX: 0.08 })
-        break
-      case 'sigh':
-        set({ headRX: -0.34, chestRX: 0.12 * Math.sin(clamp(t / 0.9, 0, 1) * Math.PI) - 0.1, spineRX: -0.12 })
-        break
-      case 'flinch':
-        set({ armRX: 0.9, armRZ: 0.35, foreRX: 1.7, armLX: 0.9, armLZ: -0.35, foreLX: 1.7, spineRX: 0.24, headRX: 0.1, hipY: -0.07 })
-        break
-      case 'write':
-        set({ armLX: 0.62, armLZ: 0.05, foreLX: 1.32, armRX: 0.68, armRZ: -0.12, foreRX: 1.38 + osc(9, 0.06), handRZ: osc(13, 0.12), headRX: -0.36, spineRX: -0.05 })
-        break
-      case 'mourn':
-        set({ headRX: -0.48, spineRX: -0.16, chestRX: -0.12, armRX: 0.3, armLX: 0.3, foreRX: 0.7, foreLX: 0.7, armRZ: -0.1, armLZ: 0.1 })
-        break
+    for (let i = gestures.length - 1; i >= 0; i--) {
+      const g = gestures[i] as ActiveGesture
+      if (layered(g.name)) draw(g.name, out, g.weight, g.t, bearing, g.about && g.spot)
     }
+    return blindness
   }
 
-  private applyGaze(dt: number): void {
+  private applyGaze(dt: number, free: number): void {
+    const { out, motion } = this
     let yaw = 0
     let pitch = 0
     if (this.gaze) {
       const o = this.object
       const dx = this.gaze.x - o.position.x
       const dz = this.gaze.z - o.position.z
-      const dy = this.gaze.y - (o.position.y + 1.66 * this.look.size)
-      const body = -o.rotation.y
-      let a = Math.atan2(dx, -dz) - body
+      const dy = this.gaze.y - (o.position.y + ((this.bearing.lying > 0.5 ? 0.2 : 1.66) + (out[C.hipY] as number) * (1 - this.bearing.lying)) * this.look.size)
+      let a = Math.atan2(dx, -dz) + o.rotation.y
       a = Math.atan2(Math.sin(a), Math.cos(a))
-      if (Math.abs(a) < 2.2) {
+      if (this.bearing.lying > 0.5) {
+        // On their back they look up; whoever stands beside them is to the side.
+        yaw = clamp(Math.atan2(Math.sin(a) * Math.hypot(dx, dz), Math.max(0.1, dy)), -1.15, 1.15)
+      } else if (Math.abs(a) < 2.2) {
         yaw = clamp(a, -1.15, 1.15)
         pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 0.6)
       }
-    } else if (this.motion.mode === 'ground' && this.motion.speed < 0.2) {
+    } else if ((motion.mode === 'ground' || motion.mode === 'sit') && motion.speed < 0.2) {
       const g = Math.sin(this.time * 0.31 + this.seed * 2) + Math.sin(this.time * 0.17 + this.seed)
       yaw = smoothstep(0.7, 1.4, Math.abs(g)) * Math.sign(g) * 0.42
     }
-    this.headYaw = approach(this.headYaw, yaw, 5, dt)
-    this.headPitch = approach(this.headPitch, pitch, 5, dt)
-    const i = C.headRY
-    this.out[i] = (this.out[i] as number) - this.headYaw * 0.68
-    this.out[C.chestRY] = (this.out[C.chestRY] as number) - this.headYaw * 0.24
-    this.out[C.headRX] = (this.out[C.headRX] as number) + this.headPitch * 0.8
+    this.headYaw = approach(this.headYaw, yaw * free, 5, dt)
+    this.headPitch = approach(this.headPitch, pitch * free, 5, dt)
+    out[C.headRY] = (out[C.headRY] as number) - this.headYaw * 0.68
+    out[C.chestRY] = (out[C.chestRY] as number) - this.headYaw * 0.24
+    out[C.headRX] = (out[C.headRX] as number) + this.headPitch * 0.8
     if (this.talking) {
       const n = Math.sin(this.time * 5.3 + this.seed) * Math.sin(this.time * 1.7)
-      this.out[C.headRX] = (this.out[C.headRX] as number) + n * 0.055
-      this.out[C.headRZ] = (this.out[C.headRZ] as number) + Math.sin(this.time * 2.3 + this.seed) * 0.03
+      out[C.headRX] = (out[C.headRX] as number) + n * 0.055
+      out[C.headRZ] = (out[C.headRZ] as number) + Math.sin(this.time * 2.3 + this.seed) * 0.03
       if (this.gestures.length === 0) {
         const g = 0.5 + 0.5 * Math.sin(this.time * 1.9 + this.seed)
-        this.out[C.foreRX] = (this.out[C.foreRX] as number) + 0.75 * g
-        this.out[C.armRX] = (this.out[C.armRX] as number) + 0.22 * g
-        this.out[C.foreRY] = (this.out[C.foreRY] as number) - 0.4 * g
+        out[C.foreRX] = (out[C.foreRX] as number) + 0.75 * g
+        out[C.armRX] = (out[C.armRX] as number) + 0.22 * g
+        out[C.foreRY] = (out[C.foreRY] as number) - 0.4 * g
       }
     }
   }
 
+  private value(channel: number): number {
+    return this.out[channel] as number
+  }
+
   private write(): void {
     const b = this.bones
-    const o = this.out
-    const v = (c: Channel): number => o[C[c]] as number
     this.squash = Math.max(this.squash, clamp((this.motion.landed - 3) / 9, 0, 1))
     this.motion.landed = 0
-    b.hips.position.set(0, REST_HIP + v('hipY'), v('hipZ'))
-    b.hips.rotation.set(v('hipRX'), v('hipRY'), v('hipRZ'))
-    b.spine.rotation.set(v('spineRX'), v('spineRY'), v('spineRZ'))
-    b.chest.rotation.set(v('chestRX'), v('chestRY'), v('chestRZ'))
-    b.neck.rotation.set(v('headRX') * 0.4, v('headRY') * 0.4, v('headRZ') * 0.4)
-    b.head.rotation.set(v('headRX') * 0.6, v('headRY') * 0.6, v('headRZ') * 0.6)
-    b.armR.rotation.set(v('armRX'), v('armRY'), v('armRZ'), 'ZXY')
-    b.armL.rotation.set(v('armLX'), v('armLY'), v('armLZ'), 'ZXY')
-    b.foreR.rotation.set(v('foreRX'), v('foreRY'), 0)
-    b.foreL.rotation.set(v('foreLX'), v('foreLY'), 0)
-    b.handR.rotation.set(v('handRX'), 0, v('handRZ'))
-    b.handL.rotation.set(v('handLX'), 0, v('handLZ'))
-    // Legs stay in world pitch: undo the tilt of the hips.
-    const tilt = v('hipRX')
-    b.legR.rotation.set(v('legRX') - tilt, -v('hipRY') * 0.8, v('legRZ'))
-    b.legL.rotation.set(v('legLX') - tilt, -v('hipRY') * 0.8, v('legLZ'))
-    b.shinR.rotation.set(v('shinRX'), 0, 0)
-    b.shinL.rotation.set(v('shinLX'), 0, 0)
-    b.footR.rotation.set(v('footRX'), 0, 0)
-    b.footL.rotation.set(v('footLX'), 0, 0)
+    const tilt = this.value(C.hipRX)
+    b.hips.position.set(this.value(C.hipX), REST_HIP + this.value(C.hipY), this.value(C.hipZ))
+    b.hips.rotation.set(tilt, this.value(C.hipRY), this.value(C.hipRZ))
+    b.spine.rotation.set(this.value(C.spineRX), this.value(C.spineRY), this.value(C.spineRZ))
+    b.chest.rotation.set(this.value(C.chestRX), this.value(C.chestRY), this.value(C.chestRZ))
+    b.neck.rotation.set(this.value(C.headRX) * 0.4, this.value(C.headRY) * 0.4, this.value(C.headRZ) * 0.4)
+    b.head.rotation.set(this.value(C.headRX) * 0.6, this.value(C.headRY) * 0.6, this.value(C.headRZ) * 0.6)
+    b.armR.rotation.set(this.value(C.armRX), this.value(C.armRY), this.value(C.armRZ), 'ZXY')
+    b.armL.rotation.set(this.value(C.armLX), this.value(C.armLY), this.value(C.armLZ), 'ZXY')
+    b.foreR.rotation.set(this.value(C.foreRX), this.value(C.foreRY), 0)
+    b.foreL.rotation.set(this.value(C.foreLX), this.value(C.foreLY), 0)
+    b.handR.rotation.set(this.value(C.handRX), 0, this.value(C.handRZ))
+    b.handL.rotation.set(this.value(C.handLX), 0, this.value(C.handLZ))
+    // Legs stay in world pitch: undo the tilt of the hips, and their swing as long as the feet are below them.
+    const swing = this.value(C.hipRY) * 0.8 * (1 - this.bearing.lying)
+    b.legR.rotation.set(this.value(C.legRX) - tilt, this.value(C.legRY) - swing, this.value(C.legRZ), 'XZY')
+    b.legL.rotation.set(this.value(C.legLX) - tilt, this.value(C.legLY) - swing, this.value(C.legLZ), 'XZY')
+    b.shinR.rotation.set(this.value(C.shinRX), 0, 0)
+    b.shinL.rotation.set(this.value(C.shinLX), 0, 0)
+    b.footR.rotation.set(this.value(C.footRX), 0, 0)
+    b.footL.rotation.set(this.value(C.footLX), 0, 0)
     // Cloth is pushed by whichever thigh is further out.
-    const r = v('legRX') - tilt
-    const l = v('legLX') - tilt
+    const r = this.value(C.legRX) - tilt
+    const l = this.value(C.legLX) - tilt
     b.skirtF.rotation.x = Math.max(0, r, l) * 0.82
-    b.skirtB.rotation.x = Math.min(0, r + v('shinRX') * 0.35, l + v('shinLX') * 0.35) * 0.82
-    b.skirtR.rotation.z = 0.04 + Math.max(0, v('legRZ')) * 0.8
-    b.skirtL.rotation.z = -0.04 + Math.min(0, v('legLZ')) * 0.8
+    b.skirtB.rotation.x = Math.min(0, r + this.value(C.shinRX) * 0.35, l + this.value(C.shinLX) * 0.35) * 0.82
+    b.skirtR.rotation.z = 0.04 + Math.max(0, this.value(C.legRZ)) * 0.8
+    b.skirtL.rotation.z = -0.04 + Math.min(0, this.value(C.legLZ)) * 0.8
     b.skirtR.rotation.x = r * 0.4
     b.skirtL.rotation.x = l * 0.4
+    // Long cloth falls over a raised knee instead of standing out like a tent.
+    const raised = smoothstep(0.35, 1.1, Math.max(r, l))
+    const over = lerp(1, HEMS[this.look.garment], raised)
+    b.skirtF.scale.y = over
+    b.skirtR.scale.y = b.skirtL.scale.y = lerp(1, over, 0.5)
+  }
+
+  /** Closes the hands on the things that gestures are about. */
+  private applyGrasps(): void {
+    const { position, rotation } = this.object
+    const { size } = this.look
+    for (const g of this.gestures) {
+      if (!g.about || !grasp(g.name, g.spot, g.t, hands)) continue
+      const c = Math.cos(rotation.y) * size
+      const s = Math.sin(rotation.y) * size
+      for (let side = 1; side >= -1; side -= 2) {
+        const hand = side > 0 ? hands.right : hands.left
+        if (hand.share === 0) continue
+        AIM.set(position.x + hand.x * c + hand.z * s, position.y + hand.y * size, position.z - hand.x * s + hand.z * c)
+        this.solveArm(side, AIM, g.weight * hand.share, hands.wide, hands.flat, hands.turn * (Math.PI / 2))
+      }
+    }
   }
 
   private applyReach(dt: number): void {
@@ -612,43 +433,63 @@ export class Figure {
     if (left) this.heldL.copy(left)
     this.reachR = approach(this.reachR, right ? firm : 0, 10, dt)
     this.reachL = approach(this.reachL, left ? firm : 0, 10, dt)
-    if (this.reachR > 0.01) this.solveArm('R', this.heldR, this.reachR)
-    if (this.reachL > 0.01) this.solveArm('L', this.heldL, this.reachL)
+    if (this.reachR > 0.01) this.solveArm(1, this.heldR, this.reachR)
+    if (this.reachL > 0.01) this.solveArm(-1, this.heldL, this.reachL)
   }
 
-  private solveArm(side: 'R' | 'L', target: THREE.Vector3, w: number): void {
-    const arm = this.bones[`arm${side}`]
-    const fore = this.bones[`fore${side}`]
-    const parent = arm.parent as THREE.Object3D
-    parent.updateWorldMatrix(true, false)
-    const local = target.clone().applyMatrix4(parent.matrixWorld.clone().invert()).sub(arm.position)
-    const a = 0.27
-    const b = 0.3
-    const d = clamp(local.length(), 0.12, a + b - 0.004)
-    const bend = Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))
-    const hand = new THREE.Vector3(0, -a - b * Math.cos(bend), -b * Math.sin(bend)).normalize()
-    const dir = local.normalize()
-    const q = new THREE.Quaternion().setFromUnitVectors(hand, dir)
+  /** Bends an arm until the palm is where it is wanted, by a weight; the palm closes round the point or lies `flat` on it, turned by an angle from facing down. */
+  private solveArm(side: number, target: THREE.Vector3, w: number, wide = 0, flat = 0, turn = 0): void {
+    const { bones } = this
+    const arm = side > 0 ? bones.armR : bones.armL
+    const fore = side > 0 ? bones.foreR : bones.foreL
+    bones.chest.updateWorldMatrix(true, false)
+    LOCAL.copy(target)
+    const { size } = this.look
+    if (flat > 0) {
+      const yaw = -this.object.rotation.y
+      FINGERS.set(Math.sin(yaw) * Math.cos(turn), Math.sin(turn), -Math.cos(yaw) * Math.cos(turn))
+      PALMS.set(Math.sin(yaw) * Math.sin(turn), -Math.cos(turn), -Math.cos(yaw) * Math.sin(turn))
+      LOCAL.addScaledVector(PALMS, -THICK * size * flat).addScaledVector(FINGERS, -PALM * size * flat)
+    }
+    LOCAL.applyMatrix4(M.copy(bones.chest.matrixWorld).invert()).sub(arm.position)
+    const lower = LOWER + PALM * (1 - flat)
+    const d = clamp(LOCAL.length(), 0.12, UPPER + lower - 0.004)
+    const bend = Math.PI - Math.acos(clamp((UPPER * UPPER + lower * lower - d * d) / (2 * UPPER * lower), -1, 1))
+    HAND.set(0, -UPPER - lower * Math.cos(bend), -lower * Math.sin(bend)).normalize()
+    const dir = LOCAL.normalize()
+    Q.setFromUnitVectors(HAND, dir)
     // Swing the elbow down and outwards around the shoulder-hand line.
-    const elbow = new THREE.Vector3(0, -a, 0).applyQuaternion(q)
-    const hint = new THREE.Vector3(side === 'R' ? 0.55 : -0.55, -1, 0.35)
-    const flat = (v: THREE.Vector3): THREE.Vector3 => v.addScaledVector(dir, -v.dot(dir)).normalize()
-    const e = flat(elbow)
-    const h = flat(hint)
-    const angle = Math.atan2(new THREE.Vector3().crossVectors(e, h).dot(dir), clamp(e.dot(h), -1, 1))
-    q.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, angle))
-    arm.quaternion.slerp(q, w)
-    fore.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), bend), w)
+    ELBOW.set(0, -UPPER, 0).applyQuaternion(Q)
+    HINT.set(side * lerp(0.55, 1, wide), lerp(-1, -0.25, wide), lerp(0.35, 0.1, wide))
+    ELBOW.addScaledVector(dir, -ELBOW.dot(dir)).normalize()
+    HINT.addScaledVector(dir, -HINT.dot(dir)).normalize()
+    const angle = Math.atan2(AXIS.crossVectors(ELBOW, HINT).dot(dir), clamp(ELBOW.dot(HINT), -1, 1))
+    Q.premultiply(Q2.setFromAxisAngle(dir, angle))
+    arm.quaternion.slerp(Q, w)
+    fore.quaternion.slerp(Q2.setFromAxisAngle(X, bend), w)
+    if (flat > 0) {
+      const hand = side > 0 ? bones.handR : bones.handL
+      fore.updateWorldMatrix(true, false)
+      // A palm looks inwards, the fingers point down the arm.
+      HINT.copy(PALMS).multiplyScalar(-side)
+      ELBOW.copy(FINGERS).negate()
+      M.makeBasis(HINT, ELBOW, AXIS.crossVectors(HINT, ELBOW))
+      Q.setFromRotationMatrix(M)
+      Q2.setFromRotationMatrix(M.extractRotation(fore.matrixWorld)).invert()
+      hand.quaternion.slerp(Q.premultiply(Q2), w * flat)
+    }
   }
 
   private applyFace(dt: number): void {
+    const lids = this.value(C.lids)
+    const jaw = this.value(C.jaw)
     this.squash = approach(this.squash, 0, 5, dt)
     this.blink -= dt
     if (this.blink < -0.13) this.blink = 1.6 + ((Math.sin(this.time * 91.7 + this.seed) + 1) / 2) * 3.4
-    this.bones.eyes.scale.y = this.blink < 0 ? 0.12 : 1
+    this.bones.eyes.scale.y = Math.min(this.blink < 0 ? 0.12 : 1, 1 - lids * 0.88)
     this.bones.brows.position.y = JOINTS.brows.at[1] - JOINTS.head.at[1] + this.mood * 0.009
     const open = this.talking ? 1 + Math.max(0, Math.sin(this.time * 17 + this.seed) * Math.sin(this.time * 6.1)) * 4.6 : 1
-    this.bones.mouth.scale.set(this.talking ? 0.82 : 1, open, 1)
+    this.bones.mouth.scale.set(this.talking ? 0.82 : 1 - jaw * 0.2, open + jaw * 6.5, 1)
   }
 
   private applyCloth(dt: number): void {

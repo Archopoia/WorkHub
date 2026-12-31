@@ -37,6 +37,9 @@ const UP = new THREE.Vector3(0, 1, 0)
 const NORTH = new THREE.Vector3(0, 0, 1)
 const CORNERS = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const
 
+/** Share of a texel by which a simpler shape may be off without its shadow telling. */
+const UNSEEN = 0.65
+
 /** Square of light that one map covers: a box in the axes of the light. Also decides what is worth drawing into it. */
 class Beam extends THREE.Frustum {
   readonly right = new THREE.Vector3()
@@ -50,6 +53,8 @@ class Beam extends THREE.Frustum {
   below = 1
   /** Smaller bodies leave no mark on this map, metres. */
   least = 0
+  /** Nothing finer than this shows on it, metres. */
+  off = 0
   /** A finer map whose bodies this one leaves out: whoever is far enough inside of it is never looked for here. */
   finer: Beam | null = null
   /** Outline of what the viewer sees, across the light: for every side its normal and its distance. A shadow never leaves the outline of its body. */
@@ -100,6 +105,8 @@ export class SunShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
   ground: (x: number, z: number) => number = () => 0
   /** The coarse map is drawn again after so many pictures. */
   every = 2
+  /** Called right before a map is drawn, with the size of what is too fine to show on it, metres. */
+  onMap: (off: number) => void = () => undefined
   /** For the shader, map by map: offset along the surface in metres, offset in depth, and the size of a texel. */
   readonly _cascadeData = [new THREE.Vector4(), new THREE.Vector4()]
   private readonly cameras = [new THREE.OrthographicCamera(), new THREE.OrthographicCamera()] as const
@@ -213,6 +220,7 @@ export class SunShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
     beam.up.copy(Y)
     beam.back.copy(Z)
     beam.half = half
+    beam.off = texel * UNSEEN
     beam.x = Math.round(X.dot(at) / texel) * texel
     beam.y = Math.round(Y.dot(at) / texel) * texel
     beam.z = Z.dot(at)
@@ -261,7 +269,9 @@ export class SunShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
     return index === 0 ? this.beams[0] : this.beams[1]
   }
 
+  /** The renderer asks for this once for every map, right before it draws it. */
   override getViewport(index: number): THREE.Vector4 {
+    this.onMap(index === 0 ? this.beams[0].off : this.beams[1].off)
     return index === 0 ? this.tiles[0] : this.tiles[1]
   }
 
@@ -270,8 +280,8 @@ export class SunShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
   }
 }
 
-/** What a map shows of the world, for bodies that decide themselves which of their parts they draw into it. */
-export function beamOf(camera: THREE.Camera): THREE.Frustum | null {
+/** What a map shows of the world, and nothing finer than `off` metres, for bodies that decide themselves which of their parts they draw into it. */
+export function beamOf(camera: THREE.Camera): (THREE.Frustum & { readonly off: number }) | null {
   const beam: unknown = camera.userData['beam']
   return beam instanceof Beam ? beam : null
 }

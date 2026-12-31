@@ -8,26 +8,30 @@ import { declareObservables } from '@/science/calibration'
 import { correlation, mean, variance } from '@/science/checks/numbers'
 import { type EvidenceKind, type Observable, type StationId } from '@/science/evidence'
 import { logistic, phi } from '@/science/gaussian'
-import { faultsAt, faultsOf } from '@/science/lab/faults'
+import { faultsAt, faultsOf, firstWeek } from '@/science/lab/faults'
 import { ahead, dealtAt, groupsAt, growthOf, practiceAt, twinsOf, versions } from '@/science/lab/pairs'
 import { edges, picked } from '@/science/lab/edges'
 import { AFTER, recovered, rightly, shownAround, shownAt, together, weighAgain, type Lean, type Shown } from '@/science/lab/found'
-import { againstPast, exposure, givenIn, leaks, recall, weekly, type Given } from '@/science/lab/monitors'
+import { forecasts, hollowOf, questions } from '@/science/lab/lived'
+import { againstPast, exposure, leaks, recall, watch, weekly, type Given } from '@/science/lab/monitors'
 import { comeBack, firstSteps, live, visit, type Life } from '@/science/lab/play'
 import { arrive, AS_ASSUMED, draw, GAMING, HABITS, skillOn, type Inhabitant, type World } from '@/science/lab/population'
-import { changedSince, earned, LabReport, lies, PART_IDS, PARTS } from '@/science/lab/report'
+import { changedSince, earned, headlines, LabReport, lies, PART_IDS, PARTS } from '@/science/lab/report'
 import { claimed, isOpening, sharesRead, skillsAt, speaks } from '@/science/lab/reads'
 import { run, type Order, type Progress } from '@/science/lab/run'
 import { shape } from '@/science/lab/shape'
 import { firstVisits, numbersAt, thingsAt } from '@/science/lab/things'
+import type { Answer } from '@/science/lab/worker'
 import { worlds } from '@/science/lab/worlds'
 import { present } from '@/science/people'
+import { REGISTRY, type Answer as Settled } from '@/science/registry'
 import { calibrateStation } from '@/science/simulate'
 import { Study } from '@/science/study'
 import { FACET_IDS, priorCorrelation, type FacetId } from '@/science/taxonomy'
 import type { VisitRecord } from '@/journey/model'
 import { termsFor } from '@/journey/ledger'
 import type { PlaceCard } from '@/quests/catalogue'
+import { SKILLS_AT_MOST } from '@/quests/model'
 import { STATIONS } from '@/stations'
 import type { Deal, Policy, Rules, Station } from '@/stations/contract'
 import { faults, textsIn } from './fixtures/wording'
@@ -99,7 +103,7 @@ function whole<S, T>(trial: Generator<S, T>): { slices: S[]; result: T } {
   return { slices, result: step.value }
 }
 const crowdOf = (n: number, seed: string, world?: World): Inhabitant[] => Array.from({ length: n }, (_, i) => draw(`p-${i}`, createRng(seed).fork(i), world))
-const about = (o: { of100: { value: number } } | { pairs: { of100: { value: number } } } | undefined): number => (o ? ('pairs' in o ? o.pairs : o).of100.value : Number.NaN)
+const about = (o: { pairs: { of100: { value: number } } } | undefined): number => o?.pairs.of100.value ?? Number.NaN
 
 const water = made('cistern', [{ loads: { cause: 1 }, of: 9 }, { loads: { systems: 1 }, of: 6 }])
 /** The first steps at the hub, and a place that is there for free play alone. */
@@ -190,14 +194,17 @@ describe('a place and what is read there', () => {
     expect([water, steps, wander].map(isOpening)).toEqual([false, true, false])
   })
 
-  it('is asked about all of them, so that every part of it is played', () => {
+  it('is asked about all of them when it is tried, so that every part of it is played, and about nothing in free play', () => {
     const someone = draw('p-1', createRng('asked'))
-    expect(visit(someone, AS_ASSUMED, { station: water, day: 0, band: 2, family: 0 }, createRng('asked')).deal.about).toEqual(['cause', 'systems'])
+    const asked = (more: { free?: boolean; about?: FacetId[] }): FacetId[] | undefined => visit(someone, AS_ASSUMED, { station: water, day: 0, band: 2, family: 0, ...more }, createRng('asked')).deal.about
+    expect(asked({})).toEqual(['cause', 'systems'])
+    expect(asked({ about: ['systems'] })).toEqual(['systems'])
+    expect(asked({ free: true })).toBeUndefined()
   })
 })
 
 describe('a life in the platform', () => {
-  const places = [steps, wander, water, made('oasis', [{ loads: { systems: 1 }, of: 12 }], 3), made('tales', [{ loads: { support: 1 }, of: 16 }])]
+  const places = [steps, wander, water, made('oasis', [{ loads: { systems: 1, judgement: 0.5, prioritising: 0.5, learning: 0.5, persistence: 0.5 }, of: 12 }], 3), made('tales', [{ loads: { support: 1 }, of: 16 }])]
   const spoken = places.slice(2)
   const life = (more: Partial<Life> = {}): Life => ({ people: 150, weeks: 80, ...more })
   const mixed = whole(live(places, life({ habits: { usual: 1, learner: 1, trainer: 1, sharer: 1, rusher: 1 } }), createRng('life')))
@@ -207,6 +214,18 @@ describe('a life in the platform', () => {
     expect(Study.parse(mixed.result)).toEqual(mixed.result)
     expect(mixed.slices.at(-1)?.visits).toBe(mixed.result.people.reduce((s, p) => s + p.visits.length, 0))
     expect(mixed.result.people.length).toBe(150)
+  })
+
+  it('asks every place on the road of a job about the skills of that job alone, and at most three of them', () => {
+    const counted = mixed.result.people.flatMap((p) => p.visits.filter((v) => v.counted && v.station !== 'baseline'))
+    for (const p of spoken) {
+      const asked = counted.filter((v) => v.station === p.id).map((v) => v.deal.about ?? [])
+      expect(asked.every((about) => about.length > 0 && about.every((f) => claimed(p).includes(f))), p.id).toBe(true)
+      // Over a year, everything a place looks at is asked about by some job.
+      expect(new Set(asked.flat()).size, p.id).toBe(claimed(p).length)
+      expect(Math.max(...asked.map((about) => about.length)), p.id).toBe(Math.min(SKILLS_AT_MOST, claimed(p).length))
+    }
+    expect(mixed.result.people.flatMap((p) => p.visits.filter((v) => v.deal.free)).every((v) => v.deal.about === undefined)).toBe(true)
   })
 
   it('is the same for the same seed, and another one for another', () => {
@@ -274,12 +293,17 @@ describe('a life in the platform', () => {
   })
 
   it('lets solutions get around where people tell others, and nothing in the record says so', () => {
-    const crowded = whole(live([water], { people: 1500, weeks: 40, habits: { sharer: 1 } }, createRng('sharers'))).result
-    const fresh = givenIn(crowded).filter((g) => g.fresh && crowded.people.find((p) => p.person === g.person)?.visits[0]?.familiar === 0)
-    const early = fresh.filter((g) => g.day < 7 * 4).map((g) => g.at)
-    const late = fresh.filter((g) => g.day >= 7 * 20).map((g) => g.at)
-    const error = Math.sqrt(variance(early) / early.length + variance(late) / late.length)
-    expect((mean(late) - mean(early)) / error).toBeGreaterThan(2)
+    // The same people twice, with the same luck on their first visit: once in a crowd that talks, and once in one that does not.
+    const [talks, silent] = (['sharer', 'usual'] as const).map((habit) => {
+      const { people } = whole(live([water], { people: 700, weeks: 40, habits: { [habit]: 1 } }, createRng('sharers'))).result
+      return people.map(({ person, visits }) => ({ person, day: visits[0]?.day ?? 0, familiar: visits[0]?.familiar, hits: mean((visits[0]?.evidence ?? []).map((e) => e.hits / e.of)) }))
+    })
+    const gains = (from: number, to: number): number[] => (talks ?? []).flatMap((one, i) => (one.day >= from && one.day < to ? [one.hits - (silent?.[i]?.hits ?? 0)] : []))
+    // A crowd that has hardly begun has nothing to tell.
+    expect(mean(gains(0, 7))).toBeCloseTo(0, 1)
+    const late = gains(7 * 20, 7 * 40)
+    expect(mean(late) / Math.sqrt(variance(late) / late.length)).toBeGreaterThan(4)
+    expect(talks?.map(({ person, day, familiar }) => ({ person, day, familiar }))).toEqual(silent?.map(({ person, day, familiar }) => ({ person, day, familiar })))
   })
 
   it('deals sets of rules in turn to somebody who comes back, and counts what was known', () => {
@@ -469,12 +493,16 @@ describe('one person and two skills', () => {
 describe('single things', () => {
   it('are caught when they ask for another skill than the one we read in them', () => {
     const wrong = made('canyon', [{ loads: { sequencing: 1 }, of: 12 }, { loads: { ideas: 1 }, of: 12, asks: { negotiation: 1 } }, { loads: { ideas: 1 }, of: 12, asks: { ideas: 0.5, sequencing: 0.5 } }])
-    const [right, other, half] = thingsAt(wrong, whole(firstVisits(wrong, 2500, createRng('wrong'))).result)
+    const [row, ...rest] = thingsAt(wrong, whole(firstVisits(wrong, 2500, createRng('wrong'))).result)
+    const [right, other, half] = row?.each ?? []
+    expect(rest).toEqual([])
     expect(right?.outcome).toBe('holds')
     expect(right?.asks.map((a) => a.skill)).toEqual(['sequencing'])
     expect(other?.outcome).toBe('breaks')
     expect(other?.asks.find((a) => a.skill === 'negotiation')?.needed.value).toBeGreaterThan(0.8)
-    expect(other?.says.en).toContain('we read 100% “Original solutions”. The invented people needed')
+    // The place is told by the thing that is furthest from what we read in it.
+    expect(row?.outcome).toBe('breaks')
+    expect(row?.says.en).toContain('In “Thing 2 of canyon” we read 100% “Original solutions”. The invented people needed')
     expect(half?.outcome).toBe('breaks')
     for (const skill of ['ideas', 'sequencing']) expect(half?.asks.find((a) => a.skill === skill)?.needed.value).toBeCloseTo(0.5, 1)
   }, 90_000)
@@ -489,12 +517,13 @@ describe('single things', () => {
 
   it('are worth one chance when all their chances stand and fall together', () => {
     const lumps = made('canyon', [{ loads: { sequencing: 1 }, of: 8, lumped: true }, { loads: { sequencing: 1 }, of: 8 }])
-    const [lumped, separate] = thingsAt(lumps, whole(firstVisits(lumps, 1500, createRng('lumps'))).result)
+    const [row] = thingsAt(lumps, whole(firstVisits(lumps, 1500, createRng('lumps'))).result)
+    const [lumped, separate] = row?.each ?? []
     expect(lumped?.chances).toBe(8)
     expect(lumped?.worth).toBeCloseTo(1, 0)
-    expect(lumped?.says.en).toContain('Its 8 chances in a visit are worth about 1 separate ones.')
     expect(separate?.worth).toBeGreaterThan(7)
-    expect(separate?.says.en).not.toContain('separate ones')
+    expect(row?.outcome).not.toBe('breaks')
+    expect(row?.says.en).toContain('In a visit “Thing 1 of canyon” gives 8 chances. They go together, and count for about 1.')
   }, 90_000)
 
   it('move nobody when our guesses are right, and everybody when a place is harder than we guessed', () => {
@@ -552,11 +581,11 @@ describe('the same person twice', () => {
     expect(slices).toHaveLength(220)
     const [row] = practiceAt(water, result)
     expect(row?.skills.map((s) => s.skill)).toEqual(['cause', 'systems'])
-    for (const { pairs, plain, best } of row?.skills ?? []) {
-      expect(about(plain)).toBeGreaterThan(about(pairs) + 3)
-      expect(about(pairs)).toBeGreaterThan(44)
-      expect(about(pairs)).toBeLessThan(56)
-      expect(about(best)).toBeGreaterThan(65)
+    for (const { ahead, uncorrected, best } of row?.skills ?? []) {
+      expect(uncorrected.value).toBeGreaterThan(ahead.value + 3)
+      expect(ahead.value).toBeGreaterThan(44)
+      expect(ahead.value).toBeLessThan(56)
+      expect(best.value).toBeGreaterThan(65)
     }
     expect(row?.outcome).not.toBe('breaks')
   }, 90_000)
@@ -586,10 +615,9 @@ describe('worlds that are not as we think', () => {
   it('show ease with games as skill, and hurry as a lack of it, by as much as the place lets through', () => {
     const { result } = whole(versions(endless, [endless], 300, createRng('ease')))
     const [groups] = groupsAt(endless, result)
-    const [only] = groups?.skills ?? []
     // One and a half deviations of ease count .35 each, and of all that a visit shows one part in 2.7475 is taken for skill.
-    expect(only?.pairs.lead.value).toBeCloseTo((1.5 * 0.35) / 2.7475, 1)
-    expect(Math.abs(about(only) - 61)).toBeLessThan(2.5)
+    const s = 1 / 2.7475
+    expect(Math.abs((groups?.skills[0]?.ahead.value ?? 0) - 100 * phi((1.5 * 0.35 * s) / Math.sqrt(2 * s * (1 - s))))).toBeLessThan(2.5)
     expect(groups?.outcome).toBe('breaks')
     const twins = twinsOf([{ station: endless, versions: result }])
     const rusher = twins.find((t) => t.twin === 'rusher')
@@ -601,6 +629,54 @@ describe('worlds that are not as we think', () => {
     expect(grown?.shown.value).toBeLessThan(0.5 / (1 + 0.35 ** 2 + 0.95 ** 2) + 0.05)
     expect(grown?.outcome).toBe('breaks')
   }, 90_000)
+})
+
+describe('forecasts', () => {
+  it('are worth something for the person they are about, and less than nothing for anybody else', () => {
+    const place = made('aqueduct', [{ loads: { precision: 1 }, of: 60 }])
+    const lived = whole(live([place], { people: 900, weeks: 60 }, createRng('forecasts'))).result
+    const [own] = forecasts(lived)
+    expect(own?.kind).toBe('again')
+    expect(own?.beyondEase.low).toBeGreaterThan(1.1)
+    expect(own?.outcome).not.toBe('breaks')
+    // The same results, each of them handed to somebody else who came back.
+    const back = lived.people.filter((p) => p.visits.filter((v) => v.counted).length > 1)
+    const second = new Map(back.map((p, i) => [p.person, back[(i + 1) % back.length]?.visits.filter((v) => v.counted)[1]?.evidence ?? []]))
+    const mixed: Study = { ...lived, people: back.map((p) => ({ ...p, visits: p.visits.filter((v) => v.counted).slice(0, 2).map((v, k) => (k === 1 ? { ...v, evidence: second.get(p.person) ?? [] } : v)) })) }
+    const [other] = forecasts(mixed)
+    expect(other?.beyondEase.high).toBeLessThan(1)
+    expect(other?.outcome).toBe('breaks')
+  }, 90_000)
+})
+
+describe('our own registered questions', () => {
+  const answers = (found: ReadonlyArray<{ at: StationId | null; status: 'not-supported' | 'supported' }>): Settled[] =>
+    REGISTRY.questions.map((question, i) => {
+      const own = i === 0 ? found : []
+      const cases = own.map(({ at, status }) => ({ about: { key: `${at}`, places: at ? [{ station: at, edition: 1 }] : [], skills: [], name: null }, status, says: same('Made for a test.'), learning: null, answering: null }))
+      return { question, status: own.some((c) => c.status === 'not-supported') ? 'not-supported' : 'supported', cases }
+    })
+  const oasis = made('oasis', [{ loads: { systems: 1 }, of: 12 }])
+
+  it('notice an empty place only where one of them says so about that place, and says so nowhere else', () => {
+    const hollow = (empty: Settled[] | null, usual = answers([])): ReturnType<typeof hollowOf> => hollowOf({ usual, mixed: usual, hollow: empty }, 300, [water, oasis])
+    const seen = hollow(answers([{ at: 'oasis', status: 'not-supported' }]))
+    expect(seen.at.map((a) => a.after[0]?.found)).toEqual([0, 1])
+    expect(seen).toMatchObject({ outcome: 'breaks', stopped: 0 })
+    expect(seen.says.en).toContain('notices at 1 of 2 places')
+    expect(hollow(answers([{ at: null, status: 'not-supported' }]))).toMatchObject({ outcome: 'holds' })
+    // A question that is wrong about a crowd in which nothing is wrong tells nobody anything.
+    const always = answers([{ at: 'oasis', status: 'not-supported' }])
+    expect(hollow(always, always).at.map((a) => a.after[0]?.found)).toEqual([0, 0])
+    expect(hollow(null)).toMatchObject({ outcome: 'breaks', stopped: 1 })
+    expect(hollow(null).says.en).toContain('stopped with an error')
+  })
+
+  it('are told as unanswered where one of our checks stopped, and that counts as a break where nothing is wrong', () => {
+    const [first] = questions({ usual: null, mixed: answers([]), hollow: null }, 300)
+    expect(first).toMatchObject({ id: REGISTRY.questions[0]?.id, usual: 'stopped', mixed: 'supported', hollow: 'stopped', outcome: 'breaks' })
+    expect(first?.says.en).toContain('our own check stopped with an error')
+  })
 })
 
 describe('faults that were put in on purpose', () => {
@@ -626,6 +702,27 @@ describe('faults that were put in on purpose', () => {
     expect(found(alone, 'few')[0]?.found).toBeLessThan(0.35)
     expect(found(alone, 'many')[0]?.found).toBeGreaterThan(found(alone, 'few')[0]?.found ?? 1)
   }, 90_000)
+
+  it('are dated by the first look that saw them, and a check that ends with an error has seen nothing', () => {
+    const looks: number[] = []
+    const from = (week: number) => (at: number): boolean => { looks.push(at); return at >= week }
+    expect(firstWeek([4, 8, 13, 26], from(8))).toBe(8)
+    expect(looks).toEqual([26, 13, 8, 4])
+    expect(firstWeek([4, 8, 13, 26], from(1))).toBe(4)
+    expect(firstWeek([4, 8, 13, 26], from(27))).toBeNull()
+    expect(firstWeek([4, 8], () => { throw new Error('not positive definite') })).toBe('stopped')
+    expect(firstWeek([4, 8], (at) => { if (at < 8) throw new Error('not positive definite'); return true })).toBe(8)
+  })
+
+  it('are judged by many stories, and never by one', () => {
+    const after = [100, 25].map((newcomers) => ({ newcomers, found: 0, weeks: null, stopped: 0 }))
+    const never = { many: after, few: after, harder: after, quiet: after, expected: after.map((a) => ({ ...a, found: 1 })), touch: after, gain: after }
+    const outcomes = (people: number, places = 1): unknown => Object.fromEntries(faultsOf(Array.from({ length: places }, () => ({ station: place, found: never })), people).map((f) => [f.fault, `${f.trials} ${f.outcome}`]))
+    expect(outcomes(1600)).toEqual({ many: '200 breaks', few: '200 breaks', harder: '200 breaks', quiet: '200 holds', expected: '100 breaks', touch: '10 breaks', gain: '10 breaks' })
+    // Too few people for more than one long look at a place: that one says nothing, and one at each of ten places does.
+    expect(outcomes(40)).toMatchObject({ touch: '1 open', gain: '1 open' })
+    expect(outcomes(40, 10)).toMatchObject({ touch: '1 breaks', gain: '1 breaks' })
+  })
 
   it('are seldom seen where there are none', () => {
     // Two sets of rules with 52 batches each, and one needless alarm in 465 batches: 1 - e^(-104/465).
@@ -675,6 +772,10 @@ describe('the weekly watch', () => {
     const wide = made('storm', [{ loads: { prioritising: 1 }, of: 5 }], 5)
     const [five] = exposure(met([40, 40, 40, 40, 40]).map((g) => ({ ...g, station: 'storm' as const })), [wide])
     expect(five).toMatchObject({ verdict: 'fine', numbers: { sets: 5, most: { value: 0.2 } } })
+    // Three visits out of four go to one of two places. With three sets of its own instead of two, each of them would be met in a quarter of all visits.
+    const [uneven] = exposure([...met([75, 75]), ...met([25, 25]).map((g) => ({ ...g, person: `${g.person}-too`, station: 'oasis' as const }))], [water, made('oasis', [{ loads: { cause: 1 }, of: 9 }])])
+    expect(uneven).toMatchObject({ verdict: 'act', numbers: { sets: 4, most: { value: 0.375 } } })
+    expect(uneven?.says.en).toContain('It takes 1 more.')
     // Whoever has come back three times has met one, two or all of three sets.
     const back = ['a', 'b', 'c', 'd'].flatMap((p, k) => [0, 1, 2].map((v) => row({ person: `p-${p}`, family: Math.min(v, k) })))
     const [three] = exposure([...met([40, 40, 40]), ...back], [made('cistern', [{ loads: { cause: 1 }, of: 9 }], 3)])
@@ -689,6 +790,16 @@ describe('the weekly watch', () => {
     expect(both?.says.en).toContain('Among those who came back of their own accord it was 75')
     expect(recall(back(200, 100, true))[0]?.verdict).toBe('not-enough-data')
   })
+
+  it('watches newcomers everywhere, and asks what coming back gives only where somebody can come back', () => {
+    const places = [steps, water]
+    const seen = watch(whole(live(places, { people: 700, weeks: 60, habits: { usual: 3, learner: 1 } }, createRng('watch'))).result, places)
+    expect(new Set(seen.weeks.map((w) => w.station))).toEqual(new Set(['baseline', 'cistern']))
+    expect(new Set([...seen.leaks, ...seen.recall].map((w) => w.station))).toEqual(new Set(['cistern']))
+    expect(seen.exposure.map((e) => e.skill)).toEqual(['cause', 'systems'])
+    // Everybody takes the first steps, and hears that they are watched as well.
+    expect(seen.weeks.find((w) => w.station === 'baseline')).toMatchObject({ verdict: 'fine', counted: { have: 700 } })
+  }, 90_000)
 
   it('holds every batch against all that came before it', () => {
     const rng = createRng('past')
@@ -743,7 +854,10 @@ describe('the whole laboratory', () => {
   it('tries every place there is, and takes the first steps for what they are', () => {
     const { result } = first
     const open = ['cistern', 'oasis', 'tales']
-    expect(LabReport.parse(result)).toEqual(result)
+    // What the file holds is shorter, and reads back as the same report.
+    const stored = JSON.stringify(z.encode(LabReport, result))
+    expect(LabReport.parse(JSON.parse(stored))).toEqual(result)
+    expect(stored.length).toBeLessThan(JSON.stringify(result).length)
     // Free play alone leaves nothing that could be tried. The first steps are part of every visit.
     expect(result.places.map((p) => p.station)).toEqual(['baseline', ...open])
     expect(changedSince(result, places)).toEqual([])
@@ -753,7 +867,10 @@ describe('the whole laboratory', () => {
     const [unread, ...more] = result.recovered.filter((r) => r.after.length === 0)
     expect(more).toEqual([])
     expect(unread).toMatchObject({ station: 'tales', skill: 'learning', people: 0, outcome: 'breaks' })
-    expect(result.breaks.filter((b) => b.part === 'recovered').map((b) => b.says.en).join()).toContain('This place says it looks at “Learning')
+    expect(headlines(result, 'breaks').filter((b) => b.part === 'recovered').map((b) => b.says.en).join()).toContain('tales: This place says it looks at “Learning')
+    // All of these places are just as the model believes. Few people are no reason to call a break, and luck does it once in some 600 times.
+    const judged = (['recovered', 'together', 'shape', 'things', 'numbers', 'dealt', 'practice'] as const).flatMap((part) => result[part].filter((r) => r.outcome === 'breaks' && r !== unread).map((r) => `${part}: ${r.says.en}`))
+    expect(judged.length, judged.join('\n')).toBeLessThanOrEqual(1)
     // Two places and all of them together look at more than one skill.
     expect(result.shape.map((r) => r.station)).toEqual(['cistern', null])
     expect(result.questions).toHaveLength(24)
@@ -761,15 +878,31 @@ describe('the whole laboratory', () => {
     expect(result.faults.find((f) => f.fault === 'touch')?.says.en).not.toContain('No other place')
   })
 
-  it('tells in front which part broke and which held, in the words of that part', () => {
+  it('tells in front which part broke and which held, in the words of that part, and of which place', () => {
     const { result } = first
     expect(result.breaks.length).toBeGreaterThan(3)
     for (const outcome of ['breaks', 'holds'] as const) {
-      for (const { part, says } of result[outcome]) {
-        const own = result[part].filter((r) => says.en.endsWith(r.says.en) && says.fr.endsWith(r.says.fr))
-        expect(own.length, says.en).toBeGreaterThan(0)
-        expect(own.every((r) => r.outcome === outcome), says.en).toBe(true)
+      const told = headlines(result, outcome)
+      expect(told.map(({ part, row }) => ({ part, row }))).toEqual(result[outcome])
+      for (const { part, row, says, people, outcome: own } of told) {
+        const found = result[part][row]
+        expect(own).toBe(outcome)
+        expect(people).toBe(found?.people)
+        const place = found && 'station' in found ? result.places.find((p) => p.station === found.station)?.name : undefined
+        expect(says.en).toBe(place ? `${place.en}: ${found?.says.en}` : found?.says.en)
+        expect(says.fr).toBe(place ? `${place.fr} : ${found?.says.fr}` : found?.says.fr)
       }
+    }
+    // One place cannot be confused with another, and needs no name.
+    const alone: LabReport = { ...result, recovered: result.recovered.map((r) => ({ ...r, station: 'tales' })) }
+    expect(headlines(alone, 'breaks').some((b) => b.says.en.startsWith('This place says'))).toBe(true)
+  })
+
+  it('says that something broke wherever anything did, and that it held only where nothing broke or is open', () => {
+    const { result } = first
+    for (const part of ['edges', 'picked', 'shape', 'things', 'numbers', 'practice', 'groups', 'dealt', 'growth'] as const) {
+      expect(result.breaks.some((h) => h.part === part), part).toBe(result[part].some((r) => r.outcome === 'breaks'))
+      expect(result.holds.some((h) => h.part === part), part).toBe(result[part].every((r) => r.outcome === 'holds'))
     }
   })
 
@@ -778,16 +911,19 @@ describe('the whole laboratory', () => {
   })
 
   it('answers through its worker as it does here', async () => {
-    const answers: Array<{ kind: string; report?: unknown }> = []
-    const self = { onmessage: null as ((event: { data: Order }) => void) | null, postMessage: (answer: { kind: string }) => answers.push(answer) }
+    const answers: Answer[] = []
+    const self = { onmessage: null as ((event: { data: Order }) => void) | null, postMessage: (answer: Answer) => answers.push(answer) }
     vi.stubGlobal('self', self)
+    // Two places of our own instead of the real ones, whose number will grow and would make this take ever longer.
+    vi.doMock('@/stations', () => ({ STATIONS: { baseline: steps, cistern: water } }))
     await import('@/science/lab/worker')
     self.onmessage?.({ data: { seed: 'worker', people: 8, crowd: 12 } })
+    vi.doUnmock('@/stations')
     vi.unstubAllGlobals()
     expect(answers.slice(0, -1).every((a) => a.kind === 'progress')).toBe(true)
     const last = answers.at(-1)
     expect(last?.kind).toBe('report')
-    expect(LabReport.parse(last?.report).places.map((p) => p.station)).toEqual(Object.keys(STATIONS))
+    if (last?.kind === 'report') expect(LabReport.parse(z.encode(LabReport, last.report)).places.map((p) => p.station)).toEqual(['baseline', 'cistern'])
   }, 90_000)
 })
 
@@ -848,16 +984,17 @@ describe('what was found last time', () => {
     for (const { at, text } of textsIn(report)) expect(faults(text), at).toEqual([])
   })
 
-  it('gives the numbers that the rules of every place give today: if not, run npm run calibrate', () => {
-    const Learned = z.array(z.object({ observable: z.string(), source: z.literal('simulated'), n: z.int().min(300), slope: z.number(), difficulty: z.array(z.number()) }))
+  it('has learned the numbers of every place by the rules it has today: if not, run npm run calibrate', () => {
+    const Numbers = z.object({ n: z.int().min(1), slope: z.number(), difficulty: z.array(z.number()) })
+    const Learned = z.array(Numbers.extend({ observable: z.string(), source: z.literal('simulated'), n: z.int().min(300), probe: Numbers }))
     const learned = Learned.parse(JSON.parse(readFileSync(file('calibration.json'), 'utf8')))
-    for (const station of Object.values(STATIONS)) {
-      const people = learned.find((c) => c.observable === station.observables[0]?.id)?.n ?? 300
-      for (const now of calibrateStation(station, people)) {
-        const then = learned.find((c) => c.observable === now.observable)
-        expect(then?.slope, now.observable).toBeCloseTo(now.slope, 2)
-        now.difficulty.forEach((d, level) => expect(then?.difficulty[level], now.observable).toBeCloseTo(d, 2))
-      }
+    const things = Object.values(STATIONS).flatMap((s) => s.observables.map((o) => o.id))
+    expect(learned.map((c) => c.observable)).toEqual(things)
+    // So few people are tried again in a moment, and give the very same numbers as long as nothing has changed.
+    const now = Object.values(STATIONS).flatMap((s) => calibrateStation(s, learned[0]?.probe.n ?? 0))
+    for (const { observable, probe } of learned) {
+      const again = now.find((c) => c.observable === observable)
+      for (const [k, v] of [probe.slope, ...probe.difficulty].entries()) expect([again?.slope, ...(again?.difficulty ?? [])][k], observable).toBeCloseTo(v, 6)
     }
   }, 90_000)
 })

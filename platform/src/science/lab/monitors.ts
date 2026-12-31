@@ -82,8 +82,11 @@ export function exposure(given: readonly Given[], stations: readonly Station[]):
     const most = { value: top / visits.length, ...wilson(top, visits.length) }
     const met = back.length === 0 ? null : back.filter((own) => new Set(own.map((g) => `${g.station} ${g.family}`)).size === sets).length / back.length
     const kind = clears({ value: -most.value, low: -most.high, high: -most.low }, -SHARE) === 'act' ? 'act' : 'fine'
+    // A place that is visited more often needs more sets of its own. A hair more than a quarter for each of them is no reason to ask for another.
+    const wanted = ({ id }: Station): number => Math.ceil(visits.filter((g) => g.station === id).length / (SHARE * visits.length) - 0.1)
+    const more = Math.max(1, sum(looking.map((s) => Math.max(0, wanted(s) - s.families.length))))
     const called: Text = { en: `${sets} ${plural(sets, 'set of rules', 'sets of rules', 'en')}`, fr: `${sets} ${plural(sets, 'jeu de règles', 'jeux de règles', 'fr')}` }
-    const says = trBoth(EXPOSED[kind], { skill: facet(skill).name, sets: kind === 'act' ? called : sets, share: bothWays((l) => number(100 * most.value, 0, l)), more: Math.max(1, Math.ceil(1 / SHARE) - sets) })
+    const says = trBoth(EXPOSED[kind], { skill: facet(skill).name, sets: kind === 'act' ? called : sets, share: bothWays((l) => number(100 * most.value, 0, l)), more })
     return { skill, ...answer<Exposure>(kind, says, { have: visits.length, needs: 100, of: 'visits' }, { sets, most, met }, new Set(visits.map((g) => g.person)).size) }
   })
 }

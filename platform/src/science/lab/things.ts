@@ -104,11 +104,11 @@ function asked(station: Station, o: Observable, firsts: readonly First[]): Asked
 }
 
 const SAYS: Record<Outcome | 'item' | 'lumps' | 'numbers', Text> = {
-  holds: { en: 'In “{thing}” we read {read}, and that is what the invented people needed.', fr: 'Dans « {thing} », nous lisons {read}, et c’est bien ce qu’il fallait aux personnes inventées.' },
-  open: { en: 'In “{thing}” we read {read}. The invented people needed {needed}, which may still be the same.', fr: 'Dans « {thing} », nous lisons {read}. Il fallait aux personnes inventées {needed}, ce qui peut encore être la même chose.' },
+  holds: { en: 'Everything noted here asked the invented people for the skills we read in it.', fr: 'Tout ce qui est noté ici demandait aux personnes inventées les compétences que nous y lisons.' },
+  open: { en: 'In “{thing}” we read {read}. The invented people needed {needed}, and it takes more of them to be sure.', fr: 'Dans « {thing} », nous lisons {read}. Il fallait aux personnes inventées {needed}, et il faut plus de monde pour en être sûrs.' },
   breaks: { en: 'In “{thing}” we read {read}. The invented people needed {needed}.', fr: 'Dans « {thing} », nous lisons {read}. Il fallait aux personnes inventées {needed}.' },
   item: { en: '{share}% “{skill}”', fr: '{share} % de « {skill} »' },
-  lumps: { en: 'Its {chances} chances in a visit are worth about {worth} separate ones.', fr: 'Ses {chances} occasions par visite en valent environ {worth} séparées.' },
+  lumps: { en: 'In a visit “{thing}” gives {chances} chances. They go together, and count for about {worth}.', fr: 'Par visite, « {thing} » donne {chances} occasions. Elles vont ensemble, et comptent pour environ {worth}.' },
   numbers: {
     en: 'With our first guesses, somebody exactly in the middle of “{skill}” seems to be ahead of {guessed} of 100 people. With numbers learned from other invented people it is {learned}, and 50 is right.',
     fr: 'Avec nos premières estimations, une personne exactement au milieu pour « {skill} » semble devant {guessed} personnes sur 100. Avec des nombres appris d’autres personnes inventées, c’est {learned}, et 50 est juste.',
@@ -122,21 +122,25 @@ function list(items: ReadonlyArray<{ skill: FacetId; share: number }>): Text {
   return { en: `${each.slice(0, -1).map((t) => t.en).join(', ')} and ${last.en}`, fr: `${each.slice(0, -1).map((t) => t.fr).join(', ')} et ${last.fr}` }
 }
 
-/** Every thing that counts at a place, with the skills it truly asked for. */
+/** Every thing that counts at a place, with the skills it truly asked for. The sentence is about the one that is furthest from what we read in it, and about the one whose chances stand and fall together most. */
 export function thingsAt(station: Station, firsts: readonly First[]): LabReport['things'] {
-  return counting(station).flatMap((o) => {
-    const found = asked(station, o, firsts)
-    if (!found) return []
-    const { asks, chances, worth } = found
-    const outcome = gravest(asks.map((a) => lies(a.needed, a.read - SHADE, a.read + SHADE)))
-    const says = trBoth(SAYS[outcome], { thing: o.name, read: list(asks.map((a) => ({ skill: a.skill, share: a.read }))), needed: list(asks.map((a) => ({ skill: a.skill, share: a.needed.value }))) })
-    return [{
-      station: station.id, observable: o.id, people: firsts.length, outcome,
-      says: worth < 0.9 * chances ? join(says, trBoth(SAYS.lumps, { chances: plain(chances), worth: plain(worth) })) : says,
-      asks: asks.map((a) => ({ skill: a.skill, read: short(a.read), needed: brief(a.needed) })),
-      chances: short(chances), worth: short(worth),
-    }]
+  const found = counting(station).flatMap((o) => {
+    const one = asked(station, o, firsts)
+    return one ? [{ ...one, o, outcome: gravest(one.asks.map((a) => lies(a.needed, a.read - SHADE, a.read + SHADE))) }] : []
   })
+  const outcome = gravest(found.map((f) => f.outcome))
+  const off = ({ asks }: Asked): number => Math.max(...asks.map((a) => Math.abs(a.needed.value - a.read)))
+  const [worst] = found.filter((f) => f.outcome === outcome).sort((a, b) => off(b) - off(a))
+  if (!worst) return []
+  const says = trBoth(SAYS[outcome], { thing: worst.o.name, read: list(worst.asks.map((a) => ({ skill: a.skill, share: a.read }))), needed: list(worst.asks.map((a) => ({ skill: a.skill, share: a.needed.value }))) })
+  const [lumped] = found.filter((f) => f.worth < 0.9 * f.chances).sort((a, b) => a.worth / a.chances - b.worth / b.chances)
+  return [{
+    station: station.id, people: firsts.length, outcome,
+    says: lumped ? join(says, trBoth(SAYS.lumps, { thing: lumped.o.name, chances: plain(lumped.chances), worth: plain(lumped.worth) })) : says,
+    each: found.map(({ o, outcome: own, asks, chances, worth }) => ({
+      observable: o.id, outcome: own, asks: asks.map((a) => ({ skill: a.skill, read: short(a.read), needed: brief(a.needed) })), chances: short(chances), worth: short(worth),
+    })),
+  }]
 }
 
 /** An error of everybody at once that is smaller than this is left alone: it moves nobody past more than two people in a hundred. */

@@ -2,12 +2,15 @@ import * as THREE from 'three'
 import { createRng, hashString, type Rng } from '@/core/rng'
 import type { Outlook } from '@/engine/CameraRig'
 import { place, toWorld, type Placed } from '@/engine/kit/prop'
+import type { Place } from '@/engine/audio'
 import type { Player } from '@/engine/player/Player'
 import type { Stance } from '@/engine/player/stance'
+import type { Updrafts } from '@/engine/player/updrafts'
 import type { World } from '@/engine/World'
 import type { Reading, StationId, VisitConditions } from '@/science/evidence'
 import { graspOf, withGrasp } from '@/stations/common'
 import type { Deal, Station, Timed } from '@/stations/contract'
+import { airAt, facing, type Atmosphere } from '@/world/atmosphere'
 import { BLOOM, DAMP, GRASS } from '@/world/LifeField'
 import { Actor } from './Actor'
 import type { Clockwork } from './Clockwork'
@@ -18,13 +21,17 @@ import { Haul } from './hands/Haul'
 import { Item, Socket } from './hands/Item'
 import type { Destination, Reachable } from './hands/reach'
 import { Coil, coiled, Post, STAKE_TOP, stake } from './hands/Rope'
+import { Strap } from './hands/Strap'
 import type { Herd } from './herd/Herd'
 import type { Recorder } from './Journal'
 import type { Looks } from './Looks'
+import { Passage } from './Passage'
 import type { Pastime, Plume } from './Plume'
+import { Seat } from './Seat'
 import type { StageSound } from './sound'
 import type { SceneContext, Stage, StageBuilder, StageContext, Tale, Vista, Where } from './stage'
 import { Storyteller, type StoryHost } from './Storyteller'
+import { Track } from './Track'
 
 /** Where a place stands. `yaw` turns local +z towards the road the player arrives by. */
 export interface Site {
@@ -70,11 +77,17 @@ export interface StageServices {
   recorder: Recorder
   sound: StageSound
   storyHost: StoryHost
+  updrafts: Updrafts
+  /** The light: where it is going, and how to change it. And how much dust is in the air, 0 to 1. */
+  air: { goal(): Atmosphere; set(air: Atmosphere, seconds: number): void; dust(amount: number): void }
   conditions(): Omit<VisitConditions, 'away'>
   pigment(x: number, y: number, z: number): void
 }
 
 const V = new THREE.Vector3()
+
+/** Seconds in which the light of before comes back after a scene that had its own. */
+const DAYLIGHT = 8
 
 /** Adds to a list until the returned function is called. */
 function listed<T>(list: T[], item: T): () => void {
@@ -102,6 +115,10 @@ export class Scene {
   private readonly vistas: Array<{ spec: Vista; floor: number; view: Outlook }> = []
   /** What matters next, for somebody who seems lost. */
   next: (() => THREE.Vector3) | null = null
+  /** The light as it was before this scene changed it. */
+  private daylight: Atmosphere | null = null
+  /** This scene has put dust into the air. */
+  private dusty = false
 
   constructor(
     protected readonly services: StageServices,
@@ -148,8 +165,18 @@ export class Scene {
     return found
   }
 
+  /** Light and air go back to what they were before this scene changed them. */
+  protected relight(): void {
+    const { air } = this.services
+    if (this.daylight) air.set(this.daylight, DAYLIGHT)
+    this.daylight = null
+    if (this.dusty) air.dust(0)
+    this.dusty = false
+  }
+
   dispose(): void {
     this.leave.abort()
+    this.relight()
     for (const i of this.items) i.dispose()
     for (const c of this.coils) c.dispose()
     for (const a of this.actors) a.dispose()
@@ -164,7 +191,9 @@ export class Scene {
     const [x, z] = this.me()
     const { y } = this.services.player.mover.position
     for (const { spec, floor, view } of this.vistas) {
-      if (Math.abs(x - spec.x) < spec.half[0] && Math.abs(z - spec.z) < spec.half[1] && Math.abs(y - floor) < 1.4 && (spec.enabled?.() ?? true)) return view
+      if (Math.abs(x - spec.x) >= spec.half[0] || Math.abs(z - spec.z) >= spec.half[1] || Math.abs(y - floor) >= 1.4 || !(spec.enabled?.() ?? true)) continue
+      if (typeof spec.to === 'function') view.to.copy(spec.to())
+      return view
     }
     return null
   }
@@ -198,7 +227,7 @@ export class Scene {
     return Math.atan2(bx - ax, -(bz - az))
   }
 
-  private point(w: Where): () => THREE.Vector3 {
+  protected point(w: Where): () => THREE.Vector3 {
     if (w.at) return w.at
     const p = this.at(w.x, w.z, w.y ?? 0)
     return () => p
@@ -209,9 +238,26 @@ export class Scene {
     return undo
   }
 
+  /** A place for the ears; whatever moves is asked again and again. */
+  private heard(where: Where): Place {
+    const at = this.point(where)
+    if (!where.at) return at()
+    return {
+      get x() {
+        return at().x
+      },
+      get y() {
+        return at().y
+      },
+      get z() {
+        return at().z
+      },
+    }
+  }
+
   /** The things a scene is made with; `rng` is for looks. */
   protected toolbox(rng: Rng): SceneContext {
-    const { world, player, hands, herd, company, looks, contact, clock, recorder, sound, pigment } = this.services
+    const { world, player, hands, herd, company, looks, contact, clock, recorder, sound, pigment, updrafts, air } = this.services
     const { site } = this
     const { signal } = this.leave
     const keep = (undo: () => void): (() => void) => this.keep(undo)
@@ -354,15 +400,55 @@ export class Scene {
         keep(remove)
         return watch
       },
+      send: (who, where) => company.station(who, where),
       ask: (who, spec) => offer(askable(who, spec, contact)),
       receiver: (who, accepts, given) => open(receiver(who, accepts, given)),
       examine: ({ x, z, y, at, ...thing }) => keep(looks.add({ ...thing, id: `${this.id}.${thing.id}`, at: at ?? this.point({ x: x as number, z: z as number, y: y ?? 0 }) })),
+      seat: ({ on, ...spec }) => {
+        let carrier = on
+        if (!carrier) {
+          const { x, z, y = 0, yaw = 0 } = spec as { x: number; z: number; y?: number; yaw?: number }
+          carrier = new THREE.Object3D()
+          carrier.position.copy(this.at(x, z, y))
+          carrier.rotation.y = site.yaw - yaw
+        }
+        const seat = new Seat({ ...spec, on: carrier }, player)
+        listed(this.ticks, (dt) => seat.tick(dt))
+        offer(seat)
+        keep(() => seat.leave())
+        return seat
+      },
+      strap: ({ stance, ...spec }) => {
+        const strap = new Strap({ ...spec, stance: () => stanceOf(stance()) }, contact)
+        offer(strap)
+        keep(() => strap.drop())
+        return strap
+      },
+      updraft: ({ x, z, top, ...column }) => {
+        const [wx, wz] = this.world2(x, z)
+        const foot = world.heightAt(wx, wz)
+        return keep(updrafts.add({ ...column, x: wx, z: wz, foot: foot - 1, top: foot + top }))
+      },
+      track: () => {
+        const track = new Track(player)
+        listed(this.ticks, (dt) => track.tick(dt))
+        return track
+      },
+      ferry: (object, way, seconds, how) => {
+        const passage = new Passage(object, way.map(([x, y, z]) => this.at(x, z, y)), seconds, how)
+        const undo = listed(this.ticks, (dt) => passage.tick(dt))
+        const there = until(() => passage.done)
+        // Whoever does not wait for it need not hear that the scene was left either.
+        there.then(undo, undo)
+        return there
+      },
       lead: (where) => {
         this.next = where ? this.point(where) : null
       },
       vista: (spec) => {
         const { to, back = 9, rise = 2.4, pitch = -0.38 } = spec
-        return keep(listed(this.vistas, { spec, floor: this.at(spec.x, spec.z, spec.y ?? 0).y, view: { to: this.at(to[0], to[1]), back, rise, pitch } }))
+        const view: Outlook = { to: typeof to === 'function' ? to().clone() : this.at(to[0], to[1]), back, rise, pitch }
+        return keep(listed(this.vistas, { spec, floor: this.at(spec.x, spec.z, spec.y ?? 0).y, view }))
       },
       me: () => this.me(),
       near: (x, z, radius) => {
@@ -378,6 +464,33 @@ export class Scene {
         V.copy(this.at(x, z, y))
         pigment(V.x, V.y, V.z)
       },
+      sounds: {
+        water: (spec) => {
+          const { at, kind } = spec
+          const way = Array.isArray(at) ? (at as readonly Where[]).map((w) => this.heard(w)) : this.heard(at as Where)
+          return keep(
+            sound.waters.add({
+              kind,
+              at: way,
+              // Asked again and again, because a place lets its water swell and run dry.
+              get size() {
+                return spec.size
+              },
+              ...(spec.wet ? { wet: (along: number) => spec.wet?.(along) ?? 1 } : {}),
+            }),
+          )
+        },
+        fire: (where) => keep(sound.fires.add(this.heard(where))),
+        room: (x, z, radius, depth) => keep(sound.rooms.add({ ...this.flat(x, z), radius, depth })),
+      },
+      hour: (time, seconds = 4) => {
+        this.daylight ??= air.goal()
+        air.set(facing(airAt(time), site.yaw), seconds)
+      },
+      dust: (amount) => {
+        this.dusty = true
+        air.dust(amount)
+      },
     }
   }
 
@@ -389,11 +502,11 @@ export class Scene {
 
 /** Builds one station's place in the world and runs its challenge there. */
 export class StageRunner<F, S, A> extends Scene {
-  private readonly perches: THREE.Vector3[] = []
-  private perched: THREE.Vector3 | null = null
+  private readonly perches: Array<() => THREE.Vector3> = []
+  private perched: (() => THREE.Vector3) | null = null
   private scribbling: Pastime | null = null
   private readonly stage: Stage
-  private readonly form: F
+  readonly form: F
   private current: S
   private readonly record: Timed<A>[] = []
   private startedAt = 0
@@ -403,6 +516,7 @@ export class StageRunner<F, S, A> extends Scene {
   private endedWall: number | null = null
   private terms = { familiar: 0, counts: false }
   private proven: boolean | null = null
+  private counting = true
   private running = false
   /** Milliseconds it took to build, for the performance report. */
   readonly buildTime: number
@@ -416,6 +530,8 @@ export class StageRunner<F, S, A> extends Scene {
     /** The person has proven on an earlier visit that they know this set of rules. */
     readonly known: boolean,
     build: StageBuilder<F, S, A>,
+    /** They have agreed that research keeps what they do, also in free play. */
+    private readonly research = false,
   ) {
     super(services, station.id, site)
     const from = performance.now()
@@ -452,7 +568,7 @@ export class StageRunner<F, S, A> extends Scene {
 
   /** Plays the scene. Resolves with the record when the rules say it is over or the scene ends. */
   async run(terms: { familiar: number; counts: boolean }): Promise<{ record: StationRecord; reading: Reading }> {
-    const { clock, recorder, plume } = this.services
+    const { clock, recorder, plume, sound } = this.services
     if (this.perches.length === 0) throw new Error(`${this.station.id} takes notes without a perch for the scribe`)
     this.terms = terms
     this.startedAt = clock.time
@@ -468,6 +584,8 @@ export class StageRunner<F, S, A> extends Scene {
       this.perched = null
       this.next = null
       plume.come()
+      sound.mood('calm')
+      this.relight()
       this.endedAt = clock.time
       this.endedWall = performance.now()
       recorder.event('station-end', { id: this.station.id, finished: this.station.rules.over(this.form, this.current) })
@@ -484,9 +602,9 @@ export class StageRunner<F, S, A> extends Scene {
     if (this.running) this.scribe()
   }
 
-  /** What is done now is being kept: practice is over, the place is not, and it is no free play. */
+  /** What is done now is being kept: practice is over, the place is not, and it is no free play, unless they have given that to research. */
   get noting(): boolean {
-    return this.running && !this.deal.free && (this.known || this.proven !== null) && !this.station.rules.over(this.form, this.current)
+    return this.running && this.counting && (!this.deal.free || this.research) && (this.known || this.proven !== null) && !this.station.rules.over(this.form, this.current)
   }
 
   /** The scribe sits on the perch nearest to the player. It sleeps through everything that is only practice; while notes are taken its paper is out. */
@@ -494,9 +612,9 @@ export class StageRunner<F, S, A> extends Scene {
     const { player, plume } = this.services
     const p = player.mover.position
     let best = this.perched
-    let least = best ? best.distanceTo(p) - 4 : Number.POSITIVE_INFINITY
+    let least = best ? best().distanceTo(p) - 4 : Number.POSITIVE_INFINITY
     for (const perch of this.perches) {
-      const d = perch.distanceTo(p)
+      const d = perch().distanceTo(p)
       if (d < least) {
         least = d
         best = perch
@@ -529,7 +647,10 @@ export class StageRunner<F, S, A> extends Scene {
         return next
       },
       clock: () => clock.time - this.startedAt,
-      perch: (x, z, y) => listed(this.perches, this.at(x, z, y)),
+      counting: (on) => {
+        this.counting = on
+      },
+      perch: (where) => listed(this.perches, this.point(where)),
     }
   }
 }

@@ -1,7 +1,7 @@
 import type { Rng } from '@/core/rng'
 import { fbm2, noise2 } from '@/world/noise'
 import { BIRDS, type Bird } from './creatures'
-import { Knob, pan, type Desk, type Playing } from './Desk'
+import { Knob, panner, type Desk, type Playing } from './Desk'
 import { ease, limit, mix } from './dsp'
 import { Endless, Layer } from './Endless'
 import type { Foundry } from './Foundry'
@@ -58,13 +58,13 @@ class Ear {
     this.roar = new Layer(desk, this.dark.out, 'lowpass', 0.09)
     this.whistle = new Layer(desk, this.bright.out, 'bandpass', 0.5)
     this.rush = new Layer(desk, this.bright.out, 'bandpass', 0.07)
-    const out = c.createGain()
+    const out = panner(c, side * 0.72) ?? c.createGain()
     for (const layer of [this.body, this.whoosh, this.roar, this.whistle, this.rush]) layer.out.connect(out)
-    pan(c, out, side * 0.72).connect(outdoors)
+    out.connect(outdoors)
     this.hollows = HOLLOW.map(() => new Layer(desk, this.dark.out, 'bandpass', 0.8))
-    const cave = c.createGain()
+    const cave = panner(c, side * 0.5) ?? c.createGain()
     for (const layer of this.hollows) layer.out.connect(cave)
-    pan(c, cave, side * 0.5).connect(desk.bus.ambience)
+    cave.connect(desk.bus.ambience)
   }
 
   tick(now: number, { wind, height, speed, storm, night }: Air, room: number, still: number): void {
@@ -146,8 +146,8 @@ export class Ambience {
     floor.Q.value = -2
     this.outdoors.connect(floor).connect(out).connect(desk.bus.ambience)
     this.ears = ([-1, 1] as const).map((side) => new Ear(desk, foundry, rng.fork(side), side, this.outdoors))
-    const texture = (texture: Order, type: BiquadFilterType, glide: number): { source: Endless; layer: Layer } => {
-      const source = new Endless(desk, foundry, texture, rng.fork(texture.recipe + texture.seed))
+    const texture = (texture: Order, type: BiquadFilterType, glide: number, stray = 0.05): { source: Endless; layer: Layer } => {
+      const source = new Endless(desk, foundry, texture, rng.fork(texture.recipe + texture.seed), { length: 6.5, overlap: 1.6, stray })
       const layer = new Layer(desk, source.out, type, glide)
       layer.out.connect(this.outdoors)
       return { source, layer }
@@ -155,7 +155,8 @@ export class Ambience {
     this.sand = texture(order('drift', { heavy: false }), 'bandpass', 0.3)
     this.leaves = texture(order('foliage', {}), 'lowpass', 0.45)
     this.day = texture(order('insects', { night: false }), 'highpass', 1.2)
-    this.dark = texture(order('insects', { night: true }), 'highpass', 1.2)
+    // Crickets sing notes, and those have to agree with everything else.
+    this.dark = texture(order('insects', { night: true }), 'highpass', 1.2, 0.003)
     this.nextSong = c.currentTime + 4
     this.nextWonder = c.currentTime + 30
   }
@@ -229,8 +230,9 @@ export class Ambience {
       whenReady: () => {
         const buffer = this.foundry.ready(song, this.desk.context)
         if (!buffer || this.still) return
-        const soft = bird === 'swift' || bird === 'warbler' ? 0.6 : 1
-        this.desk.play(buffer, { bus: 'ambience', gain: soft * mix(0.1, 0.022, far), pan: side, cutoff: mix(12000, 3400, far), room: 0.5 + far, speed: 0.97 + 0.06 * ((songs * 0.37) % 1), through: { dry: this.outdoors, wet: this.desk.echo.ambience } })
+        // These two chatter; all others sing notes.
+        const chatters = bird === 'swift' || bird === 'warbler'
+        this.desk.play(buffer, { bus: 'ambience', gain: (chatters ? 0.6 : 1) * mix(0.1, 0.022, far), pan: side, cutoff: mix(12000, 3400, far), room: 0.5 + far, speed: chatters ? 0.97 + 0.06 * ((songs * 0.37) % 1) : 1, through: { dry: this.outdoors, wet: this.desk.echo.ambience } })
       },
     })
     const patience = dark ? 16 : mix(17, 3.2, lively)

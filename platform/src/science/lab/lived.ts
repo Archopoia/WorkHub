@@ -6,13 +6,13 @@ import { foretell, type Foretold } from '../checks/foretell'
 import { ratio, sum } from '../checks/numbers'
 import { heaps } from '../checks/results'
 import { around, type Estimate, type Verdict } from '../checks/verdict'
-import { evaluate, type Answer, type Case, type Status } from '../registry'
+import { evaluate, REGISTRY, type Answer, type Case } from '../registry'
 import type { Study } from '../study'
 import { watch } from './monitors'
 import { live, type Lived } from './play'
 import { AS_ASSUMED, type Habit } from './population'
 import { skillsAt } from './reads'
-import { brief, gravest, join, lies, of100, ordinary, plain, type LabReport, type Outcome } from './report'
+import { brief, gravest, join, lies, of100, ordinary, plain, type LabReport, type Outcome, type Stands } from './report'
 
 /**
  * Whole crowds that live through a year. They show what our forecasts are worth, whether our own
@@ -96,11 +96,12 @@ export function forecasts(study: Study): LabReport['forecasts'] {
   })
 }
 
-const STANDS: Record<Status, Text> = {
+const STANDS: Record<Stands, Text> = {
   supported: { en: 'it holds', fr: 'cela tient' },
   'not-supported': { en: 'we were wrong', fr: 'nous avions tort' },
   undecided: { en: 'not settled', fr: 'rien n’est tranché' },
   'not-enough-data': { en: 'too few people', fr: 'trop peu de monde' },
+  stopped: { en: 'none, because our own check stopped with an error', fr: 'aucune, car notre propre vérification s’est arrêtée sur une erreur' },
 }
 const ANSWERED = {
   three: {
@@ -111,10 +112,7 @@ const ANSWERED = {
     en: 'Only invented people can answer that, because only their skills are known. Their answer is “{usual}”, and it says nothing about real people.',
     fr: 'Seules des personnes inventées peuvent y répondre, car seules leurs compétences sont connues. Leur réponse est « {usual} », et elle ne dit rien des personnes réelles.',
   },
-  open: {
-    en: 'This run cannot answer that. It takes more people, more places, or something that only real people can bring.',
-    fr: 'Cet essai ne peut pas y répondre. Il faut plus de monde, plus de lieux, ou ce que seules des personnes réelles peuvent apporter.',
-  },
+  open: { en: 'This run cannot answer that.', fr: 'Cet essai ne peut pas y répondre.' },
   bar: {
     en: 'So we ask for more than a place can give even where we are right about everything. The thing furthest from it is “{thing}”, with {found}.',
     fr: 'Nous demandons donc plus qu’un lieu ne peut donner, même là où nous avons raison sur tout. La chose la plus loin du compte est « {thing} », avec {found}.',
@@ -132,31 +130,40 @@ const HOLLOW = {
     fr: 'Avec {people} personnes en visite, aucune des questions que nous pouvons leur poser ne le remarque. Il faut un second lieu qui regarde la même compétence.',
   },
   alert: { en: 'With {people} visitors, our own questions notice at every place.', fr: 'Avec {people} personnes en visite, nos propres questions le remarquent dans chaque lieu.' },
+  stopped: { en: 'Our own check stopped with an error before any question was answered.', fr: 'Notre propre vérification s’est arrêtée sur une erreur avant de répondre à une seule question.' },
 } satisfies Record<string, Text>
 
-/** Our registered questions as three crowds answer them. The last two are asked the way visitors will be, whose skills nobody knows. */
+/** Our registered questions as three crowds answer them. The last two are asked the way visitors will be, whose skills nobody knows. Null where one of our checks stopped with an error, which leaves every question to that crowd without an answer. */
 export interface Put {
-  usual: Answer[]
-  mixed: Answer[]
-  hollow: Answer[]
+  usual: Answer[] | null
+  mixed: Answer[] | null
+  hollow: Answer[] | null
 }
 
 /** Puts every registered question to all three crowds. */
 export function put({ usual, mixed, hollow }: Crowds): Put {
   const like = (study: Study): Study => ({ ...study, people: study.people.map(({ truth: _, ...p }) => p) })
-  return { usual: evaluate(usual).answers, mixed: evaluate(like(mixed)).answers, hollow: evaluate(like(hollow)).answers }
+  const ask = (study: Study): Answer[] | null => {
+    try {
+      return evaluate(study).answers
+    } catch {
+      return null
+    }
+  }
+  return { usual: ask(usual), mixed: ask(like(mixed)), hollow: ask(like(hollow)) }
 }
 
 /** What each question answers in each crowd. */
 export function questions({ usual, mixed, hollow }: Put, people: number): LabReport['questions'] {
-  return usual.map(({ question, status, cases }, i) => {
-    const [crowded, empty] = [mixed[i]?.status ?? 'not-enough-data', hollow[i]?.status ?? 'not-enough-data']
+  return REGISTRY.questions.map((question, i) => {
+    const stands = (crowd: Answer[] | null): Stands => crowd?.[i]?.status ?? 'stopped'
+    const [status, crowded, empty] = [stands(usual), stands(mixed), stands(hollow)]
     // Where the world is as we think, a question that says we were wrong is itself wrong.
-    const outcome: Outcome = status === 'supported' ? 'holds' : status === 'not-supported' ? 'breaks' : 'open'
+    const outcome: Outcome = status === 'supported' ? 'holds' : status === 'not-supported' || status === 'stopped' ? 'breaks' : 'open'
     const kind = question.check === 'recovered' ? 'alone' : [status, crowded, empty].every((s) => s === 'not-enough-data') ? 'open' : 'three'
     const says = [trBoth({ en: '“{asks}”', fr: '« {asks} »' }, { asks: question.asks }), trBoth(ANSWERED[kind], { usual: STANDS[status], mixed: STANDS[crowded], hollow: STANDS[empty] })]
     const off = (c: Case): number => Math.abs((c.answering?.value ?? question.expected) - question.expected)
-    const [furthest] = cases.filter((c) => c.status === 'not-supported').sort((a, b) => off(b) - off(a))
+    const [furthest] = (usual?.[i]?.cases ?? []).filter((c) => c.status === 'not-supported').sort((a, b) => off(b) - off(a))
     if (furthest?.about.name && furthest.answering) says.push(ordinary(trBoth(ANSWERED.bar, { thing: furthest.about.name, found: SCALES[question.kind].told(furthest.answering.value) })))
     return { id: question.id, people, outcome, says: join(...says), usual: status, mixed: crowded, hollow: empty }
   })
@@ -167,12 +174,12 @@ export function hollowOf({ usual, hollow }: Put, people: number, places: readonl
   const at = places.map((station) => {
     const mine = skillsAt(station)
     const here = ({ about }: Case): boolean => about.places.some((p) => p.station === station.id) || about.skills.some((s) => mine.includes(s)) || (about.places.length === 0 && about.skills.length === 0)
-    const alert = hollow.some(({ cases }, i) => usual[i]?.status !== 'not-supported' && cases.some((c) => c.status === 'not-supported' && here(c)))
+    const alert = (hollow ?? []).some(({ cases }, i) => usual?.[i]?.status !== 'not-supported' && cases.some((c) => c.status === 'not-supported' && here(c)))
     return { station: station.id, after: [{ newcomers: Math.round(people / WEEKS), found: alert ? 1 : 0, weeks: null }] }
   })
   const blind = at.filter((a) => a.after.every((x) => x.found === 0)).length
-  const says = trBoth(HOLLOW[blind === 0 ? 'alert' : places.length === 1 ? 'only' : 'blind'], { people, blind, all: places.length })
-  return { fault: 'hollow', people, trials: 1, outcome: blind === 0 ? 'holds' : 'breaks', says: join(HOLLOW.what, says), at }
+  const says = trBoth(HOLLOW[!hollow ? 'stopped' : blind === 0 ? 'alert' : places.length === 1 ? 'only' : 'blind'], { people, blind, all: places.length })
+  return { fault: 'hollow', people, trials: 1, stopped: hollow ? 0 : 1, outcome: blind === 0 ? 'holds' : 'breaks', says: join(HOLLOW.what, says), at }
 }
 
 type Seen = LabReport['watch'][number]

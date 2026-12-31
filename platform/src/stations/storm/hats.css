@@ -1,0 +1,39 @@
+/*
+ * The table of the page without a world. On a phone the name of a hat, its numbers and its rope have to stand
+ * side by side. And nothing in it moves when a hat sits, flies off or comes up, or a button would slip away
+ * from under the finger that presses it several times in a row.
+ */
+.plain .hats table {
+  table-layout: fixed;
+  width: min(29rem, 100%);
+}
+.plain .hats :is(th, td) {
+  width: 22%;
+  padding-inline: clamp(0.2rem, 1.2vw, 0.7rem);
+  line-height: 1.25;
+}
+.plain .hats :is(th, td):first-child {
+  width: 32%;
+}
+.plain .hats :is(th, td):last-child {
+  width: 24%;
+}
+.plain .hats thead th {
+  font-size: clamp(0.8125rem, 3.6vw, 1.0625rem);
+}
+.plain .hats tbody tr {
+  height: 3.8rem;
+}
+.plain .hats th small {
+  display: block;
+  font-weight: 400;
+}
+/* A hat that needs nobody any more steps back. */
+.plain .hats tbody tr:not(:has(button)) th {
+  font-weight: 400;
+}
+.plain .hats .act {
+  width: 100%;
+  margin: 0;
+  padding-inline: 0.2rem;
+}

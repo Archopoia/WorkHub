@@ -99,6 +99,15 @@ export function atmosphereOf(hour: Hour, region: number | null, strength = 0.75)
   return { ...base, palette: mixPalettes(base.palette, accent, k) }
 }
 
+const ROUND: readonly Hour[] = ['dawn', 'noon', 'dusk', 'night']
+
+/** The air at any time of a day: 0 dawn, 1 noon, 2 dusk, 3 night, 4 dawn again, and everything in between. */
+export function airAt(time: number, region: number | null = null): Atmosphere {
+  const from = Math.floor(time)
+  const hour = (i: number): Atmosphere => atmosphereOf(ROUND[((i % 4) + 4) % 4] as Hour, region)
+  return from === time ? hour(from) : mixAtmospheres(hour(from), hour(from + 1), time - from)
+}
+
 /** Moves smoothly from one mood to another. */
 export function mixAtmospheres(a: Atmosphere, b: Atmosphere, t: number): Atmosphere {
   const m = (x: number, y: number): number => x + (y - x) * t

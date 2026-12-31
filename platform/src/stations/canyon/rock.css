@@ -1,0 +1,203 @@
+/* The rock on paper, in metres: rose tops, slits in blue shade, and turquoise where the river has run. */
+.canyon {
+  display: block;
+  stroke: var(--ink);
+  stroke-width: 0.45;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.canyon .top {
+  fill: var(--paint-rose);
+}
+.canyon .open {
+  stroke-linecap: butt;
+}
+.canyon .pit {
+  fill: var(--ink);
+}
+.canyon .slit,
+.canyon .hall {
+  --floor: var(--paint-lavender);
+}
+.canyon .high {
+  --floor: var(--paint-bone);
+}
+.canyon .wet {
+  --floor: var(--paint-turquoise);
+}
+.canyon .high.wet {
+  --floor: var(--paint-sky);
+}
+.canyon .slit {
+  stroke: var(--floor);
+  stroke-width: 4.6;
+  stroke-linecap: butt;
+}
+.canyon .hall {
+  fill: var(--floor);
+  stroke: none;
+}
+.canyon .ripples {
+  stroke: var(--paper);
+  stroke-width: 0.5;
+  stroke-dasharray: 1.8 1.5;
+}
+.canyon .steps {
+  stroke-width: 4.6;
+  stroke-linecap: butt;
+}
+.canyon .ledge {
+  fill: var(--ink);
+  stroke-width: 0.6;
+}
+
+.canyon .thing,
+.canyon .kite,
+.canyon .traveller {
+  stroke-width: 1.3;
+}
+.canyon .thin,
+.canyon .rim,
+.canyon .ring {
+  stroke-width: 1.5;
+}
+.canyon .wood {
+  fill: var(--paint-wood);
+}
+.canyon .iron {
+  fill: var(--paint-iron);
+}
+.canyon .gold {
+  fill: var(--paint-gold);
+}
+.canyon .light {
+  fill: var(--paint-lemon);
+}
+.canyon .sand {
+  fill: var(--paint-ochre);
+}
+.canyon .clay {
+  fill: var(--paint-terracotta);
+}
+.canyon .stone {
+  fill: var(--paint-cream);
+}
+.canyon .dark {
+  fill: var(--ink);
+}
+.canyon .bough {
+  stroke: var(--paint-bark);
+  stroke-width: 2.4;
+}
+.canyon .rim {
+  fill: var(--paint-cream);
+}
+.canyon .paddles {
+  stroke: var(--paint-bark);
+  stroke-width: 3;
+  stroke-dasharray: 2.4 3.836;
+  stroke-linecap: butt;
+}
+.canyon .limbs {
+  stroke-width: 6.4;
+}
+.canyon .flesh {
+  stroke: var(--paint-moss);
+  stroke-width: 3.8;
+}
+.canyon .kite .cloth {
+  fill: var(--paint-gold);
+}
+.canyon .kite .tail {
+  stroke-width: 1.8;
+}
+.canyon .traveller {
+  fill: var(--paint-crimson);
+}
+.canyon text {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 0.9;
+  paint-order: stroke;
+  font-size: 2.7px;
+  font-weight: 650;
+  text-anchor: middle;
+}
+
+.canyon.rock {
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  margin: 0.8rem 0 0.3rem;
+}
+.canyon.below .ledge {
+  stroke-width: 0.3;
+}
+.canyon.below {
+  width: 13rem;
+  height: 13rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.canyon.emblem {
+  display: inline-block;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+@media (max-width: 40rem) {
+  .canyon text {
+    font-size: 3.6px;
+  }
+}
+
+.plain .drawn {
+  font-size: 0.9375rem;
+}
+.plain details {
+  margin: 0.8rem 0;
+}
+.plain summary {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.plain .ways {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plain .floor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.6rem;
+  margin: 0.8rem 0;
+}
+.plain .floor [role='group'] {
+  display: grid;
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+.plain .floor .act {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.25rem 0;
+  text-align: left;
+}
+.plain .floor .act svg {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

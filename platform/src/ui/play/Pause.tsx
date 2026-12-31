@@ -84,12 +84,20 @@ export function PausePage({ station, family, counted, onResume, onPlain, onLeave
     // Somebody with a gamepad starts on the main button: the lower button goes on, the cross goes from there.
     const main = page?.querySelector<HTMLElement>('.k-main')
     ;(hud.getState().device === 'gamepad' && main ? main : title.current)?.focus({ preventScroll: true })
-    return () => page?.close()
+    // The question on top may be closed by the browser itself, with the way back of a phone.
+    const answered = (e: Event): void => {
+      if (e.target !== page) setLeaving(false)
+    }
+    page?.addEventListener('close', answered, true)
+    return () => {
+      page?.removeEventListener('close', answered, true)
+      page?.close()
+    }
   }, [])
   // Whoever does not stop after all is back on the button that asked.
   const asked = useRef(false)
   useEffect(() => {
-    if (asked.current && !leaving) stop.current?.querySelector('button')?.focus()
+    if (asked.current && !leaving) stop.current?.querySelector('button')?.focus({ preventScroll: true })
     asked.current = leaving
   }, [leaving])
   const close = (): void => box.current?.close()

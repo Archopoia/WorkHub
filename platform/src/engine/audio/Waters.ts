@@ -1,6 +1,6 @@
 import type { Rng } from '@/core/rng'
 import { noise2 } from '@/world/noise'
-import { Knob, type Desk, type Place } from './Desk'
+import { Knob, panner, type Desk, type Place } from './Desk'
 import { ease, limit, mix } from './dsp'
 import { Endless, Layer } from './Endless'
 import type { Foundry } from './Foundry'
@@ -11,7 +11,10 @@ export interface Water {
   readonly kind: 'stream' | 'fall' | 'pool' | 'drip'
   /** How much of it there is, 0..1. */
   size: number
-  /** Where it is. Water that runs along has the points of its way instead, and is heard where it comes closest. */
+  /**
+   * Where it is; the point may move. Water that runs along has the points of its way instead and is
+   * heard where it comes closest. A way is measured only once: one that changes needs a new list.
+   */
   readonly at: Place | readonly Place[]
   /**
    * How full such a way is so many metres from its beginning, 0 a dry bed .. 1; without this it
@@ -133,9 +136,9 @@ class Spring {
     this.source = kind === 'drip' ? null : new Endless(desk, foundry, order('flow', { kind }), rng.fork('flow'), { length: 6.5, overlap: 1.6, stray: 0.003 })
     this.source?.out.connect(entrance)
     this.layer = new Layer(desk, entrance, 'lowpass', kind === 'riffle' ? 0.12 : 0.25)
-    const panner = 'createStereoPanner' in c ? c.createStereoPanner() : null
-    this.side = panner ? new Knob(panner.pan, 0.12) : null
-    this.out = panner ? this.layer.out.connect(panner) : this.layer.out
+    const turned = panner(c)
+    this.side = turned && new Knob(turned.pan, 0.12)
+    this.out = turned ? this.layer.out.connect(turned) : this.layer.out
     this.out.connect(desk.bus.ambience)
     const send = c.createGain()
     send.gain.value = 0

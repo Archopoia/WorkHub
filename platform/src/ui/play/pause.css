@@ -217,7 +217,7 @@
   font-weight: 700;
 }
 
-.slider output {
+.slider > span {
   font-weight: 480;
   font-variant-numeric: tabular-nums;
 }

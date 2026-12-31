@@ -15,8 +15,8 @@ const STILLNESS = 0.055
 const FORESIGHT = 5
 /** Notes further away than this are not baked yet, so that the shelf never overflows. */
 const HORIZON = 8
-/** Notes are handed to the audio clock this long before they sound; so long may the game hang without a hole in the music. */
-const AHEAD = 0.6
+/** Notes are handed to the audio clock this long before they sound; so long may the page be held up without a hole in the music. */
+const AHEAD = 1.2
 /** Silence after a change of act, before the new music begins. */
 const BREATH: Record<Act, number> = { calm: 2.5, travel: 1.2, work: 0, hush: 0, tension: 0.8, wonder: 0.3, rest: 2 }
 /** Peace after a spring has come back. */
@@ -74,7 +74,7 @@ export class Music {
     else if (this.drone) this.release(now)
     // Somebody walked on before the phrase had begun: write another one for the new place.
     if (this.written.region !== this.region && this.waiting.length > 0 && now < this.written.start - AHEAD && now >= this.reserved) {
-      this.waiting.length = 0
+      this.forget()
       this.nextAt = this.written.start
     }
     if (this.sounding !== 'work' && now >= this.nextAt - FORESIGHT && this.waiting.length === 0) {
@@ -123,12 +123,12 @@ export class Music {
     let kept = 0
     for (const w of this.waiting) {
       const buffer = w.start < now + AHEAD ? this.foundry.ready(w.what, this.desk.context) : null
-      const late = now - w.start
-      if (buffer) {
-        const { gain, pan: side, room } = w.note
-        // Something slow may slip in late; something struck may not. What stands in the middle needs no panner.
-        if (late < (w.note.length > 1.5 ? 1.2 : 0.09)) this.desk.play(buffer, { bus: 'music', gain: gain * w.group.loudness, at: w.start, pan: side || undefined, room, through: w.group })
-      } else if (late < 1.2) {
+      const { length, gain, pan: side, room } = w.note
+      // Something slow may slip in late; something struck may not. On a machine that cannot keep up the next one is baked instead.
+      if (now - w.start >= (length > 1.5 ? 1.2 : 0.09)) this.foundry.forget(w.what)
+      // What stands in the middle needs no panner.
+      else if (buffer) this.desk.play(buffer, { bus: 'music', gain: gain * w.group.loudness, at: w.start, pan: side || undefined, room, through: w.group })
+      else {
         if (w.start < now + HORIZON) this.foundry.want(w.what, w.start)
         this.waiting[kept++] = w
       }
@@ -136,9 +136,15 @@ export class Music {
     this.waiting.length = kept
   }
 
+  /** Whatever was still to be played is not needed any more. */
+  private forget(): void {
+    for (const { what } of this.waiting) this.foundry.forget(what)
+    this.waiting.length = 0
+  }
+
   /** Lets go of the phrase that is sounding. */
   private leave(now: number, seconds: number): void {
-    this.waiting.length = 0
+    this.forget()
     const group = this.group
     if (!group) return
     this.group = null

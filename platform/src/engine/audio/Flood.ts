@@ -1,14 +1,20 @@
 import type { Rng } from '@/core/rng'
-import type { Desk } from './Desk'
+import { Knob, panner, PLACED, type Desk, type Place } from './Desk'
 import { ease, mix } from './dsp'
 import { Endless, Layer } from './Endless'
 import type { Foundry } from './Foundry'
-import { order } from './recipes'
+import { order, type Order } from './recipes'
 import type { Bloom } from './score'
+
+/** A whole basin that fills is half as loud from this far away, metres. */
+const REACH = 40
+/** Drops fall this far around the middle of it, metres. */
+const BASIN = 4
 
 /**
  * The water of an awakening: a tremor far below, drops that hurry, the gush, then a young
- * stream that stays while the music goes home.
+ * stream that stays while the music goes home. It is where the spring is; whoever rides away
+ * from it leaves the water behind and keeps the music.
  */
 export class Flood {
   private readonly deep: Endless
@@ -17,6 +23,9 @@ export class Flood {
   private readonly tremor: Layer
   private readonly stream: Layer
   private readonly gush: Layer
+  private readonly near: Knob
+  private readonly side: Knob | null
+  private at: Readonly<Place> = { x: 0, z: 0 }
   private from = -1
   private time: Bloom | null = null
   private nextDrop = 0
@@ -36,16 +45,20 @@ export class Flood {
     this.tremor = new Layer(desk, this.deep.out, 'lowpass', 0.2)
     this.stream = new Layer(desk, this.flow.out, 'lowpass', 0.3)
     this.gush = new Layer(desk, this.fall.out, 'lowpass', 0.3)
-    const wet = desk.context.createGain()
-    wet.gain.value = 0.6
-    for (const layer of [this.tremor, this.stream, this.gush]) {
-      layer.out.connect(desk.bus.effects)
-      layer.out.connect(wet)
-    }
-    wet.connect(desk.echo.effects)
+    const c = desk.context
+    const out = c.createGain()
+    this.near = new Knob(out.gain, 0.2)
+    const turned = panner(c)
+    this.side = turned && new Knob(turned.pan, 0.2)
+    ;(turned ? out.connect(turned) : out).connect(desk.steady)
+    const wet = c.createGain()
+    wet.gain.value = 0.6 / PLACED
+    out.connect(wet).connect(desk.echo.effects)
+    for (const layer of [this.tremor, this.stream, this.gush]) layer.out.connect(out)
   }
 
-  start(now: number, time: Bloom): void {
+  start(now: number, time: Bloom, at: Place): void {
+    this.at = at
     this.from = now + 0.4
     this.time = time
     this.nextDrop = this.from + 0.5
@@ -55,6 +68,9 @@ export class Flood {
   tick(now: number): void {
     const { time } = this
     if (!time) return
+    const { gain, pan } = this.desk.hearFrom(this.at, REACH)
+    this.near.turn(gain * PLACED, now)
+    this.side?.turn(pan, now)
     const t = now - this.from
     const { breaks, begins, peaks, home, seconds } = time
     const rising = ease(0, breaks, t)
@@ -68,21 +84,20 @@ export class Flood {
     this.flow.tick(now, this.stream.loudness > 0.002)
     this.fall.tick(now, this.gush.loudness > 0.002)
     if (t < breaks && now > this.nextDrop) {
-      this.drip(mix(0.05, 0.2, rising))
+      this.fallIn(order('drop', {}, this.drops++ % 8), mix(0.035, 0.14, rising) * this.rng.range(0.5, 1), 1.2, this.rng.range(0.85, 1.25))
       this.nextDrop = now + mix(1.1, 0.07, rising ** 0.7) * this.rng.range(0.6, 1.5)
     }
     if (!this.broken && t >= breaks) {
       this.broken = true
-      for (const [size, gain, pan] of [[1, 0.3, -0.15], [2 / 3, 0.16, 0.4]] as const) {
-        const buffer = this.foundry.ready(order('splash', { size }, 0), this.desk.context)
-        if (buffer) this.desk.play(buffer, { bus: 'effects', gain, pan, room: 0.8, speed: 0.9 })
-      }
+      for (const [size, gain] of [[1, 0.21], [2 / 3, 0.11]] as const) this.fallIn(order('splash', { size }, 0), gain, 0.8, 0.9)
     }
     if (t > seconds + 9) this.time = null
   }
 
-  private drip(gain: number): void {
-    const buffer = this.foundry.ready(order('drop', {}, this.drops++ % 8), this.desk.context)
-    if (buffer) this.desk.play(buffer, { bus: 'effects', gain: gain * this.rng.range(0.5, 1), pan: this.rng.range(-0.7, 0.7), room: 1.2, speed: this.rng.range(0.85, 1.25) })
+  /** Something falls into the basin, somewhere. */
+  private fallIn(what: Order, gain: number, room: number, speed: number): void {
+    const { at, rng } = this
+    const buffer = this.foundry.ready(what, this.desk.context)
+    if (buffer) this.desk.play(buffer, { bus: 'effects', gain, from: { where: { ...at, x: at.x + rng.range(-BASIN, BASIN), z: at.z + rng.range(-BASIN, BASIN) }, reach: REACH }, room, speed })
   }
 }

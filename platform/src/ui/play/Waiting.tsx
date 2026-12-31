@@ -3,6 +3,7 @@ import type { Text } from '@/i18n/text'
 import { CUT, drawLand } from '../kit/landscape/draw'
 import { Drawing } from '../kit/landscape/Drawing'
 import { useWords } from '../kit/words'
+import { useOpened } from './hooks'
 import './sheet.css'
 import './waiting.css'
 
@@ -21,6 +22,7 @@ function pencilled(shapes: ReturnType<typeof drawLand>): ReturnType<typeof drawL
  */
 export function Waiting({ progress }: { progress: number }): React.ReactElement {
   const words = useWords()
+  const says = useOpened<HTMLParagraphElement>()
   const land = useMemo(() => drawLand('waiting', 'dawn', 0.45, 'low'), [])
   const pencil = useMemo(() => pencilled(land), [land])
   const done = Math.min(1, Math.max(0, progress))
@@ -37,7 +39,9 @@ export function Waiting({ progress }: { progress: number }): React.ReactElement 
           </div>
         </div>
       </div>
-      <p>{words(WAITING.says)}</p>
+      <p ref={says} tabIndex={-1}>
+        {words(WAITING.says)}
+      </p>
     </main>
   )
 }
