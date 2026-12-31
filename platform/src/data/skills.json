@@ -1,0 +1,1430 @@
+{
+ "domains": [
+  {
+   "id": "reasoning",
+   "angle": 0,
+   "color": "#3f7fb5",
+   "name": {
+    "en": "Reasoning",
+    "fr": "Raisonnement"
+   },
+   "subtitle": {
+    "en": "Understanding and judging",
+    "fr": "Comprendre et juger"
+   },
+   "definition": {
+    "en": "Works out how things function and what is probably true before acting.",
+    "fr": "Comprend comment les choses fonctionnent et ce qui est probablement vrai avant d’agir."
+   },
+   "facets": [
+    "cause",
+    "systems",
+    "judgement"
+   ]
+  },
+  {
+   "id": "planning",
+   "angle": 45,
+   "color": "#2f9e8f",
+   "name": {
+    "en": "Planning",
+    "fr": "Organisation"
+   },
+   "subtitle": {
+    "en": "Steps, priorities, resources",
+    "fr": "Étapes, priorités, moyens"
+   },
+   "definition": {
+    "en": "Puts steps, priorities and resources in an order that works.",
+    "fr": "Met les étapes, les priorités et les moyens dans un ordre qui fonctionne."
+   },
+   "facets": [
+    "sequencing",
+    "prioritising",
+    "resources"
+   ]
+  },
+  {
+   "id": "rigour",
+   "angle": 90,
+   "color": "#7aa33c",
+   "name": {
+    "en": "Rigour",
+    "fr": "Rigueur"
+   },
+   "subtitle": {
+    "en": "Accurate and dependable",
+    "fr": "Précis et fiable"
+   },
+   "definition": {
+    "en": "Does accurate work and stays dependable when the task is long or repetitive.",
+    "fr": "Fait un travail exact et reste fiable quand la tâche est longue ou répétitive."
+   },
+   "facets": [
+    "precision",
+    "vigilance",
+    "reliability"
+   ]
+  },
+  {
+   "id": "tenacity",
+   "angle": 135,
+   "color": "#e5b93c",
+   "name": {
+    "en": "Drive",
+    "fr": "Détermination"
+   },
+   "subtitle": {
+    "en": "Starting and not giving up",
+    "fr": "Se lancer et ne pas lâcher"
+   },
+   "definition": {
+    "en": "Starts without being pushed, picks demanding goals and keeps going after setbacks.",
+    "fr": "Se lance sans attendre, vise des buts exigeants et continue après un revers."
+   },
+   "facets": [
+    "persistence",
+    "challenge",
+    "initiative"
+   ]
+  },
+  {
+   "id": "cooperation",
+   "angle": 180,
+   "color": "#e8853a",
+   "name": {
+    "en": "Cooperation",
+    "fr": "Coopération"
+   },
+   "subtitle": {
+    "en": "Working with others",
+    "fr": "Travailler avec les autres"
+   },
+   "definition": {
+    "en": "Helps a group succeed by keeping people informed, backing them up and understanding their needs.",
+    "fr": "Aide le groupe à réussir : informe, épaule et comprend les besoins des autres."
+   },
+   "facets": [
+    "fairness",
+    "support",
+    "empathy",
+    "sharing"
+   ]
+  },
+  {
+   "id": "influence",
+   "angle": 225,
+   "color": "#cf3a45",
+   "name": {
+    "en": "Influence",
+    "fr": "Influence"
+   },
+   "subtitle": {
+    "en": "Communicating and leading",
+    "fr": "Communiquer et diriger"
+   },
+   "definition": {
+    "en": "Gets messages understood, finds agreements and moves a group towards a goal.",
+    "fr": "Se fait comprendre, trouve des accords et entraîne un groupe vers un but."
+   },
+   "facets": [
+    "briefing",
+    "negotiation",
+    "leading"
+   ]
+  },
+  {
+   "id": "adaptability",
+   "angle": 270,
+   "color": "#a8457e",
+   "name": {
+    "en": "Adaptability",
+    "fr": "Adaptabilité"
+   },
+   "subtitle": {
+    "en": "Change and pressure",
+    "fr": "Changement et pression"
+   },
+   "definition": {
+    "en": "Stays effective when rules, conditions or pressure change.",
+    "fr": "Reste efficace quand les règles, les conditions ou la pression changent."
+   },
+   "facets": [
+    "pressure",
+    "flexibility",
+    "learning"
+   ]
+  },
+  {
+   "id": "creativity",
+   "angle": 315,
+   "color": "#6a58b0",
+   "name": {
+    "en": "Ingenuity",
+    "fr": "Ingéniosité"
+   },
+   "subtitle": {
+    "en": "Finding another way",
+    "fr": "Trouver un autre chemin"
+   },
+   "definition": {
+    "en": "Finds several ways that work, even when the usual one is missing.",
+    "fr": "Trouve plusieurs solutions qui marchent, même quand la voie habituelle manque."
+   },
+   "facets": [
+    "improvising",
+    "ideas",
+    "curiosity"
+   ]
+  }
+ ],
+ "facets": [
+  {
+   "id": "cause",
+   "domain": "reasoning",
+   "angle": 345,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Finding causes",
+    "fr": "Trouver la cause"
+   },
+   "definition": {
+    "en": "Tests one thing at a time and finds what really causes a problem.",
+    "fr": "Teste une chose à la fois et trouve ce qui cause vraiment un problème."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "problem solving",
+     "troubleshooting",
+     "root cause analysis",
+     "analytical thinking",
+     "diagnosis",
+     "debugging",
+     "logical thinking",
+     "investigation"
+    ],
+    "fr": [
+     "résolution de problèmes",
+     "dépannage",
+     "analyse des causes",
+     "esprit d’analyse",
+     "diagnostic",
+     "débogage",
+     "esprit logique",
+     "investigation"
+    ]
+   }
+  },
+  {
+   "id": "systems",
+   "domain": "reasoning",
+   "angle": 0,
+   "offer": "onRequest",
+   "report": "value",
+   "name": {
+    "en": "Steering systems",
+    "fr": "Piloter un système"
+   },
+   "definition": {
+    "en": "Keeps a changing system on target by allowing for delays and side effects.",
+    "fr": "Maintient un système sur sa cible en tenant compte des délais et des effets secondaires."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "systems thinking",
+     "process control",
+     "big picture",
+     "managing complexity",
+     "side effects",
+     "process monitoring"
+    ],
+    "fr": [
+     "pensée systémique",
+     "pilotage de processus",
+     "vision d’ensemble",
+     "gestion de la complexité",
+     "effets de bord",
+     "conduite de procédé"
+    ]
+   },
+   "mergedWith": "cause"
+  },
+  {
+   "id": "judgement",
+   "domain": "reasoning",
+   "angle": 15,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Judgement",
+    "fr": "Discernement"
+   },
+   "definition": {
+    "en": "Weighs incomplete evidence, decides, and knows how sure to be.",
+    "fr": "Pèse des indices incomplets, décide et sait à quel point en être sûr."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "critical thinking",
+     "good judgement",
+     "decision making",
+     "sound decisions",
+     "common sense",
+     "risk assessment",
+     "weighing evidence"
+    ],
+    "fr": [
+     "esprit critique",
+     "bon jugement",
+     "prise de décision",
+     "bon sens",
+     "recul",
+     "évaluation des risques",
+     "discernement"
+    ]
+   }
+  },
+  {
+   "id": "sequencing",
+   "domain": "planning",
+   "angle": 30,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Ordering steps",
+    "fr": "Enchaîner les étapes"
+   },
+   "definition": {
+    "en": "Breaks a goal into steps and puts them in an order that works.",
+    "fr": "Découpe un but en étapes et les place dans un ordre qui fonctionne."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "planning",
+     "step by step",
+     "scheduling",
+     "methodical",
+     "structured approach",
+     "work breakdown"
+    ],
+    "fr": [
+     "planification",
+     "étape par étape",
+     "ordonnancement",
+     "méthodique",
+     "approche structurée",
+     "découpage du travail"
+    ]
+   }
+  },
+  {
+   "id": "prioritising",
+   "domain": "planning",
+   "angle": 45,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Prioritising",
+    "fr": "Prioriser"
+   },
+   "definition": {
+    "en": "Decides what comes first when not everything can be done.",
+    "fr": "Décide de ce qui passe en premier quand tout ne peut pas être fait."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "prioritisation",
+     "time management",
+     "multitasking",
+     "competing demands",
+     "triage",
+     "sense of urgency"
+    ],
+    "fr": [
+     "gestion des priorités",
+     "gestion du temps",
+     "multitâche",
+     "sens des priorités",
+     "tri des urgences",
+     "sens de l’urgence"
+    ]
+   }
+  },
+  {
+   "id": "resources",
+   "domain": "planning",
+   "angle": 60,
+   "offer": "onRequest",
+   "report": "value",
+   "name": {
+    "en": "Managing resources",
+    "fr": "Gérer les ressources"
+   },
+   "definition": {
+    "en": "Spends time, supplies and money so that they last until the goal is reached.",
+    "fr": "Dépense temps, stocks et budget de façon à tenir jusqu’au but."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "budget management",
+     "stock management",
+     "resource allocation",
+     "cost awareness",
+     "stewardship",
+     "supply management"
+    ],
+    "fr": [
+     "gestion de budget",
+     "gestion des stocks",
+     "allocation des ressources",
+     "maîtrise des coûts",
+     "sens de l’économie",
+     "gestion des approvisionnements"
+    ]
+   }
+  },
+  {
+   "id": "precision",
+   "domain": "rigour",
+   "angle": 75,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Attention to detail",
+    "fr": "Souci du détail"
+   },
+   "definition": {
+    "en": "Spots errors and gets details right the first time.",
+    "fr": "Repère les erreurs et soigne les détails du premier coup."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "attention to detail",
+     "accuracy",
+     "thoroughness",
+     "meticulous",
+     "proofreading",
+     "error-free work"
+    ],
+    "fr": [
+     "souci du détail",
+     "précision",
+     "rigueur",
+     "minutie",
+     "relecture",
+     "travail sans erreur"
+    ]
+   }
+  },
+  {
+   "id": "vigilance",
+   "domain": "rigour",
+   "angle": 90,
+   "offer": "conditional",
+   "report": "facts",
+   "name": {
+    "en": "Steady attention",
+    "fr": "Attention régulière"
+   },
+   "definition": {
+    "en": "Stays accurate through about ten minutes of continuous watching.",
+    "fr": "Reste précis pendant une dizaine de minutes de surveillance continue."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "concentration",
+     "alertness",
+     "surveillance",
+     "watchfulness",
+     "sustained focus",
+     "monitoring screens"
+    ],
+    "fr": [
+     "concentration",
+     "vigilance",
+     "surveillance",
+     "attention prolongée",
+     "reste concentré",
+     "surveillance d’écrans"
+    ]
+   }
+  },
+  {
+   "id": "reliability",
+   "domain": "rigour",
+   "angle": 105,
+   "offer": "default",
+   "report": "facts",
+   "name": {
+    "en": "Reliability",
+    "fr": "Fiabilité"
+   },
+   "definition": {
+    "en": "Follows the procedure, meets deadlines and checks the work before handing it over.",
+    "fr": "Suit la procédure, tient les délais et vérifie son travail avant de le rendre."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "dependable",
+     "punctual",
+     "follows procedures",
+     "compliance",
+     "meets deadlines",
+     "conscientious",
+     "self-discipline"
+    ],
+    "fr": [
+     "fiable",
+     "ponctualité",
+     "respect des procédures",
+     "conformité",
+     "respect des délais",
+     "sérieux",
+     "autodiscipline"
+    ]
+   }
+  },
+  {
+   "id": "persistence",
+   "domain": "tenacity",
+   "angle": 120,
+   "offer": "default",
+   "report": "facts",
+   "name": {
+    "en": "Perseverance",
+    "fr": "Persévérance"
+   },
+   "definition": {
+    "en": "Keeps working at a hard but reachable goal after setbacks.",
+    "fr": "Continue vers un but difficile mais atteignable après des échecs."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "perseverance",
+     "persistence",
+     "determination",
+     "grit",
+     "does not give up",
+     "sees things through"
+    ],
+    "fr": [
+     "persévérance",
+     "ténacité",
+     "détermination",
+     "pugnacité",
+     "ne lâche rien",
+     "va au bout des choses"
+    ]
+   }
+  },
+  {
+   "id": "challenge",
+   "domain": "tenacity",
+   "angle": 135,
+   "offer": "default",
+   "report": "facts",
+   "name": {
+    "en": "Taking on challenges",
+    "fr": "Goût du défi"
+   },
+   "definition": {
+    "en": "Chooses demanding but reachable goals over the easy option.",
+    "fr": "Choisit des buts exigeants mais atteignables plutôt que la facilité."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "ambition",
+     "results-driven",
+     "goal-oriented",
+     "likes challenges",
+     "high standards",
+     "competitive"
+    ],
+    "fr": [
+     "ambition",
+     "orienté résultats",
+     "orienté objectifs",
+     "goût du challenge",
+     "exigence",
+     "compétiteur"
+    ]
+   }
+  },
+  {
+   "id": "initiative",
+   "domain": "tenacity",
+   "angle": 150,
+   "offer": "default",
+   "report": "facts",
+   "name": {
+    "en": "Initiative",
+    "fr": "Initiative et autonomie"
+   },
+   "definition": {
+    "en": "Acts on what needs doing without waiting to be told.",
+    "fr": "Fait ce qui doit être fait sans attendre qu’on le demande."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "initiative",
+     "proactive",
+     "self-starter",
+     "autonomy",
+     "works independently",
+     "takes ownership"
+    ],
+    "fr": [
+     "initiative",
+     "proactif",
+     "autonomie",
+     "force de proposition",
+     "travail en indépendance",
+     "prend les devants"
+    ]
+   }
+  },
+  {
+   "id": "fairness",
+   "domain": "cooperation",
+   "angle": 163.5,
+   "offer": "no",
+   "report": "player",
+   "name": {
+    "en": "Keeping one’s word",
+    "fr": "Tenir parole"
+   },
+   "definition": {
+    "en": "Does what was promised to other people, even when it has become a burden.",
+    "fr": "Fait ce qui a été promis aux autres, même quand c’est devenu pesant."
+   },
+   "loading": 0.5,
+   "searchTerms": {
+    "en": [
+     "keeps promises",
+     "word of honour"
+    ],
+    "fr": [
+     "tient ses promesses",
+     "parole tenue"
+    ]
+   }
+  },
+  {
+   "id": "support",
+   "domain": "cooperation",
+   "angle": 174.5,
+   "offer": "default",
+   "report": "facts",
+   "name": {
+    "en": "Backing others up",
+    "fr": "Entraide"
+   },
+   "definition": {
+    "en": "Notices when someone needs help and gives it, without helping where it is not needed.",
+    "fr": "Remarque quand quelqu’un a besoin d’aide et la donne, sans aider là où ce n’est pas utile."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "helpful",
+     "mentoring",
+     "supportive",
+     "service-minded",
+     "helps colleagues",
+     "caring"
+    ],
+    "fr": [
+     "entraide",
+     "serviable",
+     "sens du service",
+     "soutien aux collègues",
+     "tutorat",
+     "bienveillance"
+    ]
+   }
+  },
+  {
+   "id": "empathy",
+   "domain": "cooperation",
+   "angle": 185.5,
+   "offer": "default",
+   "report": "facts",
+   "name": {
+    "en": "Understanding others",
+    "fr": "Comprendre les autres"
+   },
+   "definition": {
+    "en": "Works out what others know, need or want, and takes it into account.",
+    "fr": "Comprend ce que les autres savent, ce qu’ils veulent et ce qu’il leur faut, et en tient compte."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "empathy",
+     "understanding customers",
+     "perspective taking",
+     "social awareness",
+     "listening to needs",
+     "people skills"
+    ],
+    "fr": [
+     "empathie",
+     "compréhension du client",
+     "se mettre à la place de l’autre",
+     "sens relationnel",
+     "écoute des besoins",
+     "aisance relationnelle"
+    ]
+   }
+  },
+  {
+   "id": "sharing",
+   "domain": "cooperation",
+   "angle": 196.5,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Sharing information",
+    "fr": "Partager l’information"
+   },
+   "definition": {
+    "en": "Finds out what others know, tells them what they need and clears up misunderstandings.",
+    "fr": "Cherche ce que les autres savent, leur transmet ce dont ils ont besoin et lève les malentendus."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "teamwork",
+     "team player",
+     "information sharing",
+     "coordination",
+     "keeps others informed",
+     "collaboration"
+    ],
+    "fr": [
+     "travail en équipe",
+     "esprit d’équipe",
+     "partage d’information",
+     "coordination",
+     "tient les autres informés",
+     "collaboration"
+    ]
+   }
+  },
+  {
+   "id": "briefing",
+   "domain": "influence",
+   "angle": 210,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Listening and briefing",
+    "fr": "Écouter et transmettre"
+   },
+   "definition": {
+    "en": "Listens, keeps what matters and explains it so that others can act.",
+    "fr": "Écoute, retient l’essentiel et l’explique pour que les autres puissent agir."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "active listening",
+     "clear communication",
+     "synthesis",
+     "explaining",
+     "reporting",
+     "presenting"
+    ],
+    "fr": [
+     "écoute active",
+     "communication claire",
+     "esprit de synthèse",
+     "pédagogie",
+     "compte rendu",
+     "présentation orale"
+    ]
+   }
+  },
+  {
+   "id": "negotiation",
+   "domain": "influence",
+   "angle": 225,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Negotiating",
+    "fr": "Négocier"
+   },
+   "definition": {
+    "en": "Reaches an agreement that serves their goal and that the other side accepts.",
+    "fr": "Trouve un accord qui sert son but et que l’autre partie accepte."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "negotiation",
+     "persuasion",
+     "conflict resolution",
+     "mediation",
+     "diplomacy",
+     "closing deals"
+    ],
+    "fr": [
+     "négociation",
+     "persuasion",
+     "résolution de conflits",
+     "médiation",
+     "diplomatie",
+     "conclusion de contrats"
+    ]
+   }
+  },
+  {
+   "id": "leading",
+   "domain": "influence",
+   "angle": 240,
+   "offer": "default",
+   "report": "value",
+   "name": {
+    "en": "Leading and delegating",
+    "fr": "Diriger et déléguer"
+   },
+   "definition": {
+    "en": "Gives people roles that suit them and keeps the group moving.",
+    "fr": "Confie à chacun un rôle qui lui convient et fait avancer le groupe."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "leadership",
+     "people management",
+     "delegation",
+     "team leadership",
+     "motivating others",
+     "supervision"
+    ],
+    "fr": [
+     "leadership",
+     "management d’équipe",
+     "délégation",
+     "encadrement",
+     "motiver une équipe",
+     "supervision"
+    ]
+   }
+  },
+  {
+   "id": "pressure",
+   "domain": "adaptability",
+   "angle": 255,
+   "offer": "conditional",
+   "report": "facts",
+   "name": {
+    "en": "Working under pressure",
+    "fr": "Travailler sous pression"
+   },
+   "definition": {
+    "en": "Keeps a similar level of work when time is short and things pile up.",
+    "fr": "Garde un niveau de travail comparable quand le temps manque et que tout arrive à la fois."
+   },
+   "loading": 0.5,
+   "searchTerms": {
+    "en": [
+     "works under pressure",
+     "tight deadlines",
+     "handles emergencies",
+     "copes with interruptions",
+     "busy periods",
+     "high workload"
+    ],
+    "fr": [
+     "travail sous pression",
+     "délais serrés",
+     "gestion des urgences",
+     "gestion des interruptions",
+     "périodes de pointe",
+     "forte charge de travail"
+    ]
+   }
+  },
+  {
+   "id": "flexibility",
+   "domain": "adaptability",
+   "angle": 270,
+   "offer": "onRequest",
+   "report": "facts",
+   "name": {
+    "en": "Changing course",
+    "fr": "Changer de cap"
+   },
+   "definition": {
+    "en": "Notices that the old way no longer works and switches.",
+    "fr": "Remarque que l’ancienne méthode ne marche plus et en change."
+   },
+   "loading": 0.5,
+   "searchTerms": {
+    "en": [
+     "flexibility",
+     "adaptability",
+     "agility",
+     "copes with change",
+     "versatile",
+     "handles uncertainty"
+    ],
+    "fr": [
+     "flexibilité",
+     "capacité d’adaptation",
+     "agilité",
+     "ouverture au changement",
+     "polyvalence",
+     "gestion de l’incertitude"
+    ]
+   }
+  },
+  {
+   "id": "learning",
+   "domain": "adaptability",
+   "angle": 285,
+   "offer": "default",
+   "report": "facts",
+   "name": {
+    "en": "Learning new tasks",
+    "fr": "Apprendre une tâche nouvelle"
+   },
+   "definition": {
+    "en": "Becomes good at something new after a short explanation, by using feedback.",
+    "fr": "Maîtrise une tâche nouvelle après une courte explication, en s’aidant des retours."
+   },
+   "loading": 0.5,
+   "searchTerms": {
+    "en": [
+     "fast learner",
+     "quick to learn",
+     "willingness to learn",
+     "trainable",
+     "learns new tools",
+     "learning agility"
+    ],
+    "fr": [
+     "apprend vite",
+     "capacité d’apprentissage",
+     "envie d’apprendre",
+     "prise en main rapide",
+     "nouveaux outils",
+     "montée en compétences"
+    ]
+   }
+  },
+  {
+   "id": "improvising",
+   "domain": "creativity",
+   "angle": 300,
+   "offer": "onRequest",
+   "report": "value",
+   "name": {
+    "en": "Resourcefulness",
+    "fr": "Débrouillardise"
+   },
+   "definition": {
+    "en": "Makes things work with what is at hand when the usual tool or way is missing.",
+    "fr": "Fait avec les moyens du bord quand l’outil ou la voie habituelle manque."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "resourceful",
+     "improvisation",
+     "hands-on",
+     "practical",
+     "makes do",
+     "workarounds"
+    ],
+    "fr": [
+     "débrouillard",
+     "improvisation",
+     "système d",
+     "sens pratique",
+     "moyens du bord",
+     "solutions de contournement"
+    ]
+   }
+  },
+  {
+   "id": "ideas",
+   "domain": "creativity",
+   "angle": 315,
+   "offer": "onRequest",
+   "report": "value",
+   "name": {
+    "en": "Original solutions",
+    "fr": "Solutions originales"
+   },
+   "definition": {
+    "en": "Finds several different, workable solutions, including ones others miss.",
+    "fr": "Trouve plusieurs solutions différentes et utilisables, dont certaines que d’autres ne voient pas."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "creativity",
+     "innovation",
+     "original ideas",
+     "out of the box",
+     "inventive",
+     "creative thinking"
+    ],
+    "fr": [
+     "créativité",
+     "innovation",
+     "idées originales",
+     "inventivité",
+     "imagination",
+     "pensée créative"
+    ]
+   }
+  },
+  {
+   "id": "curiosity",
+   "domain": "creativity",
+   "angle": 330,
+   "offer": "no",
+   "report": "player",
+   "name": {
+    "en": "Curiosity",
+    "fr": "Curiosité"
+   },
+   "definition": {
+    "en": "Explores and asks questions beyond what the task requires.",
+    "fr": "Explore et pose des questions au-delà de ce que la tâche demande."
+   },
+   "loading": 0.7,
+   "searchTerms": {
+    "en": [
+     "curiosity",
+     "inquisitive",
+     "eager to explore",
+     "interest in new things",
+     "open mind"
+    ],
+    "fr": [
+     "curiosité",
+     "esprit curieux",
+     "envie d’explorer",
+     "intérêt pour la nouveauté",
+     "ouverture d’esprit"
+    ]
+   }
+  }
+ ],
+ "prior": {
+  "domains": [
+   "reasoning",
+   "planning",
+   "rigour",
+   "tenacity",
+   "cooperation",
+   "influence",
+   "adaptability",
+   "creativity"
+  ],
+  "matrix": [
+   [
+    1.0,
+    0.4,
+    0.3,
+    0.2,
+    0.05,
+    0.15,
+    0.25,
+    0.25
+   ],
+   [
+    0.4,
+    1.0,
+    0.35,
+    0.2,
+    0.1,
+    0.0,
+    0.05,
+    0.05
+   ],
+   [
+    0.3,
+    0.35,
+    1.0,
+    0.3,
+    0.1,
+    0.0,
+    0.05,
+    0.0
+   ],
+   [
+    0.2,
+    0.2,
+    0.3,
+    1.0,
+    0.05,
+    0.3,
+    0.15,
+    0.15
+   ],
+   [
+    0.05,
+    0.1,
+    0.1,
+    0.05,
+    1.0,
+    0.35,
+    0.1,
+    0.0
+   ],
+   [
+    0.15,
+    0.0,
+    0.0,
+    0.3,
+    0.35,
+    1.0,
+    0.25,
+    0.25
+   ],
+   [
+    0.25,
+    0.05,
+    0.05,
+    0.15,
+    0.1,
+    0.25,
+    1.0,
+    0.15
+   ],
+   [
+    0.25,
+    0.05,
+    0.0,
+    0.15,
+    0.0,
+    0.25,
+    0.15,
+    1.0
+   ]
+  ],
+  "overrides": [
+   {
+    "a": "cause",
+    "b": "systems",
+    "r": 0.75
+   },
+   {
+    "a": "systems",
+    "b": "resources",
+    "r": 0.5
+   },
+   {
+    "a": "learning",
+    "b": "cause",
+    "r": 0.4
+   },
+   {
+    "a": "learning",
+    "b": "systems",
+    "r": 0.4
+   },
+   {
+    "a": "learning",
+    "b": "judgement",
+    "r": 0.35
+   },
+   {
+    "a": "sharing",
+    "b": "briefing",
+    "r": 0.4
+   },
+   {
+    "a": "precision",
+    "b": "cause",
+    "r": 0.28
+   },
+   {
+    "a": "precision",
+    "b": "systems",
+    "r": 0.28
+   },
+   {
+    "a": "precision",
+    "b": "judgement",
+    "r": 0.28
+   },
+   {
+    "a": "vigilance",
+    "b": "cause",
+    "r": 0.28
+   },
+   {
+    "a": "vigilance",
+    "b": "systems",
+    "r": 0.28
+   },
+   {
+    "a": "vigilance",
+    "b": "judgement",
+    "r": 0.28
+   }
+  ],
+  "persons": 75
+ },
+ "ambiguousTerms": [
+  {
+   "term": {
+    "en": "resilience",
+    "fr": "résilience"
+   },
+   "facets": [
+    "persistence",
+    "pressure"
+   ],
+   "ask": {
+    "en": "Going on after setbacks, or keeping the same level when it is hectic?",
+    "fr": "Continuer après un échec, ou garder le même niveau quand tout s’accélère ?"
+   }
+  },
+  {
+   "term": {
+    "en": "organised",
+    "fr": "organisé"
+   },
+   "facets": [
+    "sequencing",
+    "prioritising"
+   ],
+   "ask": {
+    "en": "Preparing work step by step, or choosing what comes first when there is too much?",
+    "fr": "Préparer le travail étape par étape, ou choisir ce qui passe en premier quand il y a trop à faire ?"
+   }
+  },
+  {
+   "term": {
+    "en": "communication skills",
+    "fr": "bon communicant"
+   },
+   "facets": [
+    "briefing",
+    "negotiation",
+    "sharing"
+   ],
+   "ask": {
+    "en": "Passing on information clearly, convincing people, or keeping a team in step?",
+    "fr": "Transmettre clairement, convaincre, ou garder une équipe au même niveau d’information ?"
+   }
+  },
+  {
+   "term": {
+    "en": "motivated",
+    "fr": "motivé"
+   },
+   "facets": [
+    "initiative",
+    "challenge",
+    "persistence"
+   ],
+   "ask": {
+    "en": "Starting without being asked, aiming high, or not giving up?",
+    "fr": "Se lancer sans qu’on le demande, viser haut, ou ne pas abandonner ?"
+   }
+  },
+  {
+   "term": {
+    "en": "rigorous",
+    "fr": "rigoureux"
+   },
+   "facets": [
+    "precision",
+    "reliability"
+   ],
+   "ask": {
+    "en": "No errors in the details, or procedures and deadlines always respected?",
+    "fr": "Aucune erreur dans les détails, ou des procédures et des délais toujours respectés ?"
+   }
+  },
+  {
+   "term": {
+    "en": "handles rush periods",
+    "fr": "gérer le rush"
+   },
+   "facets": [
+    "prioritising",
+    "pressure"
+   ],
+   "ask": {
+    "en": "Choosing the right order, or keeping up the quality?",
+    "fr": "Choisir le bon ordre, ou garder la qualité ?"
+   }
+  }
+ ],
+ "outOfScope": [
+  {
+   "id": "character",
+   "terms": {
+    "en": [
+     "honest",
+     "honesty",
+     "integrity",
+     "loyal",
+     "trustworthy",
+     "ethical"
+    ],
+    "fr": [
+     "honnête",
+     "honnêteté",
+     "intégrité",
+     "loyal",
+     "digne de confiance",
+     "éthique"
+    ]
+   },
+   "answer": {
+    "en": "A game cannot tell whether someone is honest or loyal. Use references and a structured interview.",
+    "fr": "Un jeu ne peut pas dire si quelqu’un est honnête ou loyal. Utilisez les références et un entretien structuré."
+   }
+  },
+  {
+   "id": "feelings",
+   "terms": {
+    "en": [
+     "emotionally stable",
+     "positive attitude",
+     "cheerful"
+    ],
+    "fr": [
+     "équilibre émotionnel",
+     "attitude positive",
+     "souriant"
+    ]
+   },
+   "answer": {
+    "en": "We never read feelings. Say what the person must do in the job.",
+    "fr": "Nous ne lisons jamais les ressentis. Dites ce que la personne doit faire dans le poste."
+   }
+  },
+  {
+   "id": "health",
+   "terms": {
+    "en": [
+     "stress resistant",
+     "stress resistance",
+     "stress management",
+     "keeps calm",
+     "thick-skinned"
+    ],
+    "fr": [
+     "résistant au stress",
+     "résistance au stress",
+     "gestion du stress",
+     "sang-froid",
+     "nerfs solides"
+    ]
+   },
+   "answer": {
+    "en": "This wording touches on health, and a game cannot tell. If the job has time pressure, describe the situation; you can then choose Working under pressure.",
+    "fr": "Cette formulation touche à la santé, et un jeu ne peut pas en juger. Si le poste comporte des moments de pression, décrivez-les ; vous pourrez alors choisir « Travailler sous pression »."
+   }
+  },
+  {
+   "id": "expertise",
+   "terms": {
+    "en": [
+     "technical skills",
+     "expertise",
+     "software skills",
+     "certification",
+     "years of experience"
+    ],
+    "fr": [
+     "compétences techniques",
+     "expertise",
+     "maîtrise de logiciels",
+     "certification",
+     "années d’expérience"
+    ]
+   },
+   "answer": {
+    "en": "Trade knowledge is not measured here. Add a short work sample or questions on the job itself.",
+    "fr": "Les connaissances du métier ne sont pas mesurées ici. Ajoutez une courte mise en situation ou des questions sur le poste."
+   }
+  },
+  {
+   "id": "language",
+   "terms": {
+    "en": [
+     "fluent english",
+     "writing skills",
+     "language level"
+    ],
+    "fr": [
+     "anglais courant",
+     "qualités rédactionnelles",
+     "niveau de langue"
+    ]
+   },
+   "answer": {
+    "en": "Language level is not measured here, and the game keeps reading to a minimum. Test it apart if the job needs it.",
+    "fr": "Le niveau de langue n’est pas mesuré ici, et le jeu limite la lecture. Testez-le à part si le poste l’exige."
+   }
+  },
+  {
+   "id": "physical",
+   "terms": {
+    "en": [
+     "physically fit",
+     "strength",
+     "stamina",
+     "manual dexterity"
+    ],
+    "fr": [
+     "bonne condition physique",
+     "force physique",
+     "endurance physique",
+     "dextérité manuelle"
+    ]
+   },
+   "answer": {
+    "en": "Physical ability and hand skill are not measured by a game.",
+    "fr": "Un jeu ne mesure ni la condition physique ni l’habileté manuelle."
+   }
+  },
+  {
+   "id": "protected",
+   "terms": {
+    "en": [
+     "young",
+     "dynamic young team",
+     "native speaker",
+     "cultural fit"
+    ],
+    "fr": [
+     "jeune",
+     "jeune et dynamique",
+     "langue maternelle",
+     "adéquation culturelle"
+    ]
+   },
+   "answer": {
+    "en": "This wording can exclude people unlawfully. Say what the person must be able to do.",
+    "fr": "Cette formulation peut exclure des personnes de façon illégale. Dites ce que la personne doit savoir faire."
+   }
+  }
+ ]
+}

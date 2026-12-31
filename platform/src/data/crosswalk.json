@@ -1,0 +1,1206 @@
+{
+ "licence": "Contains O*NET 30.3 content (U.S. Department of Labor, CC BY 4.0), adapted; ESCO concepts of the European Commission. Great Eight titles belong to SHL and serve as a crosswalk only.",
+ "compass": {
+  "status": "map convention. Chosen after seeing the data, because it fits person-level evidence best; other orders fit other evidence better, and no source shows a clean circle. Never tell users that neighbours are related, and never use position in an estimate",
+  "fallbackOrder": [
+   "reasoning",
+   "planning",
+   "rigour",
+   "cooperation",
+   "influence",
+   "adaptability",
+   "tenacity",
+   "creativity"
+  ],
+  "fallbackWhen": "player data show Drive closer to Adaptability and Ingenuity than to Rigour and Cooperation: move Drive from SE to W; Cooperation, Influence and Adaptability each move one step back towards Rigour"
+ },
+ "domains": [
+  {
+   "id": "reasoning",
+   "greatEight": "Analyzing and Interpreting",
+   "bigFive": "Openness (intellect side); no other Big Five trait",
+   "chc": "Gf fluid reasoning, Gc comprehension-knowledge",
+   "wef2025": "Analytical thinking; Systems thinking"
+  },
+  {
+   "id": "planning",
+   "greatEight": "Organizing and Executing (plans ahead)",
+   "bigFive": "Conscientiousness (deliberation, order)",
+   "chc": "Gf fluid reasoning (sequential), Gwm working memory",
+   "wef2025": "Resource management and operations"
+  },
+  {
+   "id": "rigour",
+   "greatEight": "Organizing and Executing (follows directions and procedures)",
+   "bigFive": "Conscientiousness (orderliness, dependability)",
+   "chc": "Gs processing speed (perceptual speed); attention control",
+   "wef2025": "Dependability and attention to detail; Quality control"
+  },
+  {
+   "id": "tenacity",
+   "greatEight": "Enterprising and Performing",
+   "bigFive": "Conscientiousness (industriousness, achievement) with Extraversion (activity)",
+   "chc": "none",
+   "wef2025": "Motivation and self-awareness"
+  },
+  {
+   "id": "cooperation",
+   "greatEight": "Supporting and Cooperating",
+   "bigFive": "Agreeableness; Honesty-Humility (HEXACO) for fair dealing",
+   "chc": "none (Gei emotional intelligence for understanding others)",
+   "wef2025": "Empathy and active listening; Service orientation and customer service"
+  },
+  {
+   "id": "influence",
+   "greatEight": "Interacting and Presenting; Leading and Deciding",
+   "bigFive": "Extraversion (assertiveness)",
+   "chc": "Gc comprehension-knowledge (listening and briefing)",
+   "wef2025": "Leadership and social influence; Talent management"
+  },
+  {
+   "id": "adaptability",
+   "greatEight": "Adapting and Coping",
+   "bigFive": "Emotional Stability (work under pressure); mixed for the other facets",
+   "chc": "Gl learning efficiency, Gf fluid reasoning (learning new tasks)",
+   "wef2025": "Resilience, flexibility and agility; Curiosity and lifelong learning"
+  },
+  {
+   "id": "creativity",
+   "greatEight": "Creating and Conceptualizing",
+   "bigFive": "Openness to Experience",
+   "chc": "Gr retrieval fluency (ideational fluency)",
+   "wef2025": "Creative thinking; Curiosity and lifelong learning"
+  }
+ ],
+ "facets": [
+  {
+   "id": "cause",
+   "indicator": "cause map vs truth and success in steering each small engine to target, one score for both (station 1, five to six engines)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "reasoning tests .31 (1998 data re-analysed), about .20 in 1990 to 2022 data; problem-solving tasks correlate .433 with general ability",
+   "refs": [
+    "sackett2023design",
+    "demeke2026gma",
+    "stadler2015cps"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.A.1.b.5",
+      "name": "Inductive Reasoning",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "1.A.1.b.3",
+      "name": "Problem Sensitivity",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.B.2.i",
+      "name": "Complex Problem Solving",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "maxOf": [
+       {
+        "id": "4.A.2.a.4",
+        "name": "Analyzing Data or Information",
+        "scale": "IM importance, 1 to 5"
+       },
+       {
+        "id": "2.B.3.k",
+        "name": "Troubleshooting",
+        "scale": "IM importance, 1 to 5"
+       }
+      ],
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "identify problems",
+      "uri": "http://data.europa.eu/esco/skill/a628d2d1-f40a-4c37-a357-2801726f2996"
+     },
+     {
+      "label": "solve problems",
+      "uri": "http://data.europa.eu/esco/skill/adc6dc11-3376-467b-96c5-9b0a21edc869"
+     },
+     {
+      "label": "think analytically",
+      "uri": "http://data.europa.eu/esco/skill/4707da90-9cfc-46ca-8de0-38a0b7bfb137"
+     }
+    ],
+    "greatEight": "Analyzing and Interpreting",
+    "traitOrAbility": "Gf (induction)",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "systems",
+   "indicator": "distance to target and over-corrections when effects arrive late (station 11)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "same family as finding causes, no separate work validity found",
+   "refs": [
+    "demeke2026gma",
+    "stadler2015cps"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.4.g",
+      "name": "Systems Analysis",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.B.4.h",
+      "name": "Systems Evaluation",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.B.3.g",
+      "name": "Operations Monitoring",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.1.a.2",
+      "name": "Monitoring Processes, Materials, or Surroundings",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "think holistically",
+      "uri": "http://data.europa.eu/esco/skill/d56e2c2f-3e01-4b76-a7bb-ecb6d430172f"
+     }
+    ],
+    "greatEight": "Analyzing and Interpreting",
+    "traitOrAbility": "Gf; complex problem solving",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "judgement",
+   "indicator": "quality of decisions given the evidence at hand (stations 5, 7 and 8; station 9 logged only); confidence against accuracy, pooled over all stations after about 100 judgements, most of them at station 4",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "situational judgement tests .26",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.4.e",
+      "name": "Judgment and Decision Making",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.A.2.a",
+      "name": "Critical Thinking",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.b.1",
+      "name": "Making Decisions and Solving Problems",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.a.1",
+      "name": "Judging the Qualities of Objects, Services, or People",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "think critically",
+      "uri": "http://data.europa.eu/esco/skill/7dd94ad3-13d6-43fe-8b94-51fcbf67ced9"
+     },
+     {
+      "label": "make decisions",
+      "uri": "http://data.europa.eu/esco/skill/d62d2b4c-a6f8-439e-8a1b-4f29ab5f2c47"
+     },
+     {
+      "label": "critically evaluate information and its sources",
+      "uri": "http://data.europa.eu/esco/skill/db33c0f3-43ee-4ba3-ba47-9269ac837697"
+     }
+    ],
+    "greatEight": "Analyzing and Interpreting",
+    "traitOrAbility": "Gf/Gc; calibration of confidence",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "sequencing",
+   "indicator": "route plan vs best plan, moves before first action (station 2)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "through reasoning; no separate figure",
+   "refs": [
+    "demeke2026gma"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.A.1.b.6",
+      "name": "Information Ordering",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.b.5",
+      "name": "Scheduling Work and Activities",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.b.6",
+      "name": "Organizing, Planning, and Prioritizing Work",
+      "scale": "IM importance, 1 to 5",
+      "weight": 0.5
+     }
+    ],
+    "esco": [
+     {
+      "label": "plan",
+      "uri": "http://data.europa.eu/esco/skill/e49f4158-9d4c-425d-bf32-dfe89b19840a"
+     },
+     {
+      "label": "organise information, objects and resources",
+      "uri": "http://data.europa.eu/esco/skill/6b305973-8993-475f-bd8a-daf037c61401"
+     }
+    ],
+    "greatEight": "Organizing and Executing",
+    "traitOrAbility": "Gf (sequential reasoning); Gwm",
+    "franceTravail": "Organiser son travail selon les priorités et les objectifs"
+   }
+  },
+  {
+   "id": "prioritising",
+   "indicator": "value saved vs best possible under load (stations 6, 2)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "nearest: assessment centres .29 (SD .09)",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.5.a",
+      "name": "Time Management",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.b.6",
+      "name": "Organizing, Planning, and Prioritizing Work",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.C.3.b.8",
+      "name": "Determine Tasks, Priorities and Goals",
+      "scale": "CX work context, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "manage time",
+      "uri": "http://data.europa.eu/esco/skill/d9013e0e-e937-43d5-ab71-0e917ee882b8"
+     },
+     {
+      "label": "work efficiently",
+      "uri": "http://data.europa.eu/esco/skill/7a93e22f-54d8-4bf0-9213-d711f6601b49"
+     }
+    ],
+    "greatEight": "Organizing and Executing",
+    "traitOrAbility": "Conscientiousness; Gwm",
+    "franceTravail": "Organiser son travail selon les priorités et les objectifs"
+   }
+  },
+  {
+   "id": "resources",
+   "indicator": "stock never empty or wasted, buffer kept (station 11)",
+   "caution": "",
+   "linkToWork": "weak",
+   "nearestFigure": "no separate figure",
+   "refs": [],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.5.b",
+      "name": "Management of Financial Resources",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.B.5.c",
+      "name": "Management of Material Resources",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.4.c.3",
+      "name": "Monitoring and Controlling Resources",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.1.b.3",
+      "name": "Estimating the Quantifiable Characteristics of Products, Events, or Information",
+      "scale": "IM importance, 1 to 5",
+      "weight": 0.5
+     }
+    ],
+    "esco": [
+     {
+      "label": "manage financial and material resources",
+      "uri": "http://data.europa.eu/esco/skill/1ddc021d-d818-4731-904f-842d7491f419"
+     }
+    ],
+    "greatEight": "Organizing and Executing",
+    "traitOrAbility": "Conscientiousness (deliberation)",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "precision",
+   "indicator": "real faults found against false alarms, d-prime (station 4; also 3 and 12, and more places if they log right and wrong judgements)",
+   "caution": "Two places agree only .34 with each other (strand r05): needs about five places for a reliability of .70. Overlaps with reasoning",
+   "linkToWork": "moderate",
+   "nearestFigure": "no game figure; nearest: a copy-checking test, .24 with supervisor ratings of detail work and .20 with overall performance (source in strand r05); work samples .33",
+   "refs": [
+    "sackett2023design",
+    "francetravail2026numerique"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.3.b",
+      "name": "Attention to Detail",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "1.A.1.e.3",
+      "name": "Perceptual Speed",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.B.3.m",
+      "name": "Quality Control Analysis",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.a.3",
+      "name": "Evaluating Information to Determine Compliance with Standards",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.C.3.b.4",
+      "name": "Importance of Being Exact or Accurate",
+      "scale": "CX work context, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "attend to detail",
+      "uri": "http://data.europa.eu/esco/skill/83e6510b-ffeb-4aec-959c-4265fd0ff7b7"
+     },
+     {
+      "label": "manage quality",
+      "uri": "http://data.europa.eu/esco/skill/35ebe444-9ece-4fbc-a55d-e99ea37267ae"
+     }
+    ],
+    "greatEight": "Organizing and Executing",
+    "traitOrAbility": "Gs (perceptual speed); Conscientiousness (orderliness)",
+    "franceTravail": "Faire preuve de rigueur et de précision"
+   }
+  },
+  {
+   "id": "vigilance",
+   "indicator": "missed signals and false alarms over about ten minutes (station 3). Evenness of response times is for consented research only: it is close to a health signal (strands r05 and r11)",
+   "caution": "People with ADHD differ most on this measure (.66 SD, strand r05): never a cut-off, offer adjustments, show not measured as neutral. Says nothing about watching for hours or about rare events",
+   "linkToWork": "weak",
+   "nearestFigure": "no work validity figure found",
+   "refs": [],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.A.1.g.1",
+      "name": "Selective Attention",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "1.D.3.a",
+      "name": "Cautiousness",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "4.A.1.b.2",
+      "name": "Inspecting Equipment, Structures, or Materials",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.C.3.a.1",
+      "name": "Consequence of Error",
+      "scale": "CX work context, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "maintain concentration for long periods",
+      "uri": "http://data.europa.eu/esco/skill/9cfd2219-553c-4d67-81e5-951e87c65135"
+     }
+    ],
+    "greatEight": "Organizing and Executing",
+    "traitOrAbility": "Attention control; Gs",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "reliability",
+   "indicator": "steps of the given procedure done, deadlines met, checks made before submitting, counted over all stations (re-checks at station 4 are experimental)",
+   "caution": "Counts of facts only; never say that a person is reliable",
+   "linkToWork": "moderate",
+   "nearestFigure": "integrity tests .31 (SD .20), work-related conscientiousness .25 (SD .00); the in-game measure is new",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.3.c",
+      "name": "Dependability",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "1.D.3.a",
+      "name": "Cautiousness",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 0.5
+     }
+    ],
+    "esco": [
+     {
+      "label": "meet commitments",
+      "uri": "http://data.europa.eu/esco/skill/113b4428-0a31-4199-8496-070af7854b91"
+     },
+     {
+      "label": "assume responsibility",
+      "uri": "http://data.europa.eu/esco/skill/199f7919-5114-41b6-b6a5-41e0e4896ec1"
+     },
+     {
+      "label": "comply with regulations",
+      "uri": "http://data.europa.eu/esco/skill/b618584f-6bdf-4d8f-89a7-f28c2c95afc2"
+     }
+    ],
+    "greatEight": "Organizing and Executing",
+    "traitOrAbility": "Conscientiousness (dependability)",
+    "franceTravail": "Faire preuve de rigueur et de précision"
+   }
+  },
+  {
+   "id": "persistence",
+   "indicator": "kept working on hard segments set just above the own level; use of fixed two-minute free windows (station 15 and others)",
+   "caution": "Trivial to coach; never a cut-off",
+   "linkToWork": "contested",
+   "nearestFigure": "grit overlaps very strongly with conscientiousness; behavioural self-control tasks converge weakly",
+   "refs": [
+    "crede2017grit",
+    "duckworth2011selfcontrol"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.1.h",
+      "name": "Perseverance",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "show determination",
+      "uri": "http://data.europa.eu/esco/skill/19a64e91-bfe3-4c48-9225-3bb1229b12f0"
+     },
+     {
+      "label": "manage frustration",
+      "uri": "http://data.europa.eu/esco/skill/1d1fedcb-4995-44ac-90f5-f31a157ce512"
+     }
+    ],
+    "greatEight": "Enterprising and Performing; Adapting and Coping (copes with setbacks)",
+    "traitOrAbility": "Conscientiousness (industriousness)",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "challenge",
+   "indicator": "harder of two equally rewarded options chosen, out of the offers made (forks on the way and stations)",
+   "caution": "Trivial to coach; never a cut-off",
+   "linkToWork": "weak",
+   "nearestFigure": "no separate figure; motivation is ranked fifth by employers",
+   "refs": [
+    "wef2025jobs"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.1.b",
+      "name": "Achievement Orientation",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "approach challenges positively",
+      "uri": "http://data.europa.eu/esco/skill/469748ce-051a-407e-9099-0c9415ac2705"
+     }
+    ],
+    "greatEight": "Enterprising and Performing",
+    "traitOrAbility": "achievement motivation",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "initiative",
+   "indicator": "visible, unmentioned problems with objects that were dealt with, out of those seen (2 or 3 per station)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "proactivity and performance .13 to .34",
+   "refs": [
+    "tornau2013proactivity"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.1.e",
+      "name": "Initiative",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "4.C.3.a.4",
+      "name": "Freedom to Make Decisions",
+      "scale": "CX work context, 1 to 5",
+      "weight": 0.5
+     }
+    ],
+    "esco": [
+     {
+      "label": "show initiative",
+      "uri": "http://data.europa.eu/esco/skill/001115fb-569f-4ee6-8381-c6807ef2527f"
+     },
+     {
+      "label": "work independently",
+      "uri": "http://data.europa.eu/esco/skill/c29aa9d2-4da8-4bdd-831c-8d4a2fb51730"
+     }
+    ],
+    "greatEight": "Leading and Deciding (initiates action)",
+    "traitOrAbility": "proactive behaviour; Extraversion, Conscientiousness",
+    "franceTravail": "Faire preuve d’autonomie; Prendre des initiatives et être force de proposition"
+   }
+  },
+  {
+   "id": "fairness",
+   "indicator": "announced promises kept, out of those made (station 14)",
+   "caution": "Never offered to recruiters. No hidden honesty tests: announced promises only (strand r07)",
+   "linkToWork": "moderate for questionnaires, weak for single game choices",
+   "nearestFigure": "integrity tests .31 (SD .20); in economic games trait correlations run from -.18 to .26",
+   "refs": [
+    "sackett2023design",
+    "thielmann2020prosocial"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.3.d",
+      "name": "Integrity",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "1.D.2.b",
+      "name": "Sincerity",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "demonstrate trustworthiness",
+      "uri": "http://data.europa.eu/esco/skill/bcf002ce-90f8-42e5-ac1b-5dba208639b0"
+     },
+     {
+      "label": "respect confidentiality obligations",
+      "uri": "http://data.europa.eu/esco/skill/e37d64dc-0f05-4ee8-b065-bf76f70d8f5c"
+     }
+    ],
+    "greatEight": "Supporting and Cooperating",
+    "traitOrAbility": "Honesty-Humility (HEXACO); integrity",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "support",
+   "indicator": "help given where it is needed minus help given where it is not (stations 8, 14, pooled)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "work-related agreeableness .19",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.2.d",
+      "name": "Cooperation",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "2.B.1.f",
+      "name": "Service Orientation",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.4.a.5",
+      "name": "Assisting and Caring for Others",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "advise others",
+      "uri": "http://data.europa.eu/esco/skill/045f71e6-0699-4169-8a54-9c6b96f3174d"
+     },
+     {
+      "label": "instruct others",
+      "uri": "http://data.europa.eu/esco/skill/699e7c26-6502-4e78-a823-3656ff5a5b8b"
+     }
+    ],
+    "greatEight": "Supporting and Cooperating",
+    "traitOrAbility": "Agreeableness (compassion)",
+    "franceTravail": "Travailler en équipe"
+   }
+  },
+  {
+   "id": "empathy",
+   "indicator": "hidden priorities found and used (station 5), workers’ strengths asked about before assigning (station 8)",
+   "caution": "Never read emotions from face, voice, typing or movement",
+   "linkToWork": "moderate",
+   "nearestFigure": "ability-based emotional intelligence .22; personality-based .30",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.1.a",
+      "name": "Social Perceptiveness",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "1.D.2.c",
+      "name": "Empathy",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "show empathy",
+      "uri": "http://data.europa.eu/esco/skill/77b636e8-fab3-41a8-8022-1e0a354059dc"
+     }
+    ],
+    "greatEight": "Supporting and Cooperating",
+    "traitOrAbility": "Agreeableness; ability emotional intelligence",
+    "franceTravail": "Être à l’écoute, faire preuve d’empathie"
+   }
+  },
+  {
+   "id": "sharing",
+   "indicator": "what partners knew is drawn out, misunderstandings repaired, partners told what is needed (station 7, five or more episodes)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "demand is clear (team work in 53% of French offers studied, 85% of US employers); validity evidence is indirect",
+   "refs": [
+    "francetravail2026numerique",
+    "nace2026outlook"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.1.b",
+      "name": "Coordination",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.4.a.2",
+      "name": "Communicating with Supervisors, Peers, or Subordinates",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.C.1.b.1.e",
+      "name": "Work With or Contribute to a Work Group or Team",
+      "scale": "CX work context, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "work in teams",
+      "uri": "http://data.europa.eu/esco/skill/60c78287-22eb-4103-9c8c-28deaa460da0"
+     },
+     {
+      "label": "report facts",
+      "uri": "http://data.europa.eu/esco/skill/be6ab363-3de1-427f-a8ef-85d5b0250822"
+     }
+    ],
+    "greatEight": "Supporting and Cooperating",
+    "traitOrAbility": "Agreeableness; Extraversion",
+    "franceTravail": "Travailler en équipe"
+   }
+  },
+  {
+   "id": "briefing",
+   "indicator": "gaps closed by questions, facts passed on intact, right facts for the receiver (station 12)",
+   "caution": "Needs a version with little reading; language level is a confound",
+   "linkToWork": "moderate",
+   "nearestFigure": "demand is clear (verbal communication 78% of US employers); nearest validity: structured interviews .42, which also reward clear speech",
+   "refs": [
+    "nace2026outlook",
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.A.1.b",
+      "name": "Active Listening",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.A.1.d",
+      "name": "Speaking",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "1.A.1.a.3",
+      "name": "Oral Expression",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.4.a.1",
+      "name": "Interpreting the Meaning of Information for Others",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "address an audience",
+      "uri": "http://data.europa.eu/esco/skill/609a8ac1-9d29-4237-9886-596dbbe7ca8a"
+     },
+     {
+      "label": "report facts",
+      "uri": "http://data.europa.eu/esco/skill/be6ab363-3de1-427f-a8ef-85d5b0250822"
+     },
+     {
+      "label": "moderate a discussion",
+      "uri": "http://data.europa.eu/esco/skill/5b46f572-7ced-4efd-b270-a81a164d521c"
+     }
+    ],
+    "greatEight": "Interacting and Presenting",
+    "traitOrAbility": "Gc (listening, communication); Extraversion",
+    "franceTravail": "Être à l’écoute, faire preuve d’empathie"
+   }
+  },
+  {
+   "id": "negotiation",
+   "indicator": "both sides’ priorities understood, value lost by neither side; no agreement is reported apart (station 5)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "a meta-analysis finds ability, emotional intelligence and several traits predict negotiation results (sizes not seen)",
+   "refs": [
+    "sharma2013negotiation"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.1.d",
+      "name": "Negotiation",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "2.B.1.c",
+      "name": "Persuasion",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.4.a.7",
+      "name": "Resolving Conflicts and Negotiating with Others",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "negotiate compromises",
+      "uri": "http://data.europa.eu/esco/skill/7954861c-86d4-4529-afbb-2c23dab9ac74"
+     },
+     {
+      "label": "resolve conflicts",
+      "uri": "http://data.europa.eu/esco/skill/96de2e86-e287-41f2-88ab-15a2343afc6f"
+     }
+    ],
+    "greatEight": "Interacting and Presenting",
+    "traitOrAbility": "Gf; Extraversion; low Agreeableness only for hard bargaining",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "leading",
+   "indicator": "people placed where they are strongest, bottleneck watched and relieved (station 8)",
+   "caution": "",
+   "linkToWork": "moderate",
+   "nearestFigure": "nearest: assessment centres .29; work-related extraversion .21",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.B.5.d",
+      "name": "Management of Personnel Resources",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "1.D.1.i",
+      "name": "Leadership Orientation",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "4.A.4.b.4",
+      "name": "Guiding, Directing, and Motivating Subordinates",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.4.b.1",
+      "name": "Coordinating the Work and Activities of Others",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "lead others",
+      "uri": "http://data.europa.eu/esco/skill/75d8e5d9-bef3-418b-9011-01bff9f27207"
+     },
+     {
+      "label": "delegate responsibilities",
+      "uri": "http://data.europa.eu/esco/skill/b00e948c-19be-4951-8cff-60f88f1046e9"
+     },
+     {
+      "label": "motivate others",
+      "uri": "http://data.europa.eu/esco/skill/e2d44a9b-f28c-489e-9861-b654b5ded507"
+     }
+    ],
+    "greatEight": "Leading and Deciding",
+    "traitOrAbility": "Extraversion (assertiveness)",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "pressure",
+   "indicator": "results with time pressure shown beside results without it, same task and difficulty (station 6)",
+   "caution": "Describes results only. Never comment on how a person felt or on health; never show the difference as a score",
+   "linkToWork": "moderate for questionnaires, weak for games",
+   "nearestFigure": "work-related emotional stability .23",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.4.a",
+      "name": "Stress Tolerance",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "1.D.4.b",
+      "name": "Self-Control",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "4.C.1.d.1",
+      "name": "Conflict Situations",
+      "scale": "CX work context, 1 to 5",
+      "weight": 0.5
+     },
+     {
+      "id": "4.C.3.d.1",
+      "name": "Time Pressure",
+      "scale": "CX work context, 1 to 5",
+      "weight": 0.5
+     }
+    ],
+    "esco": [
+     {
+      "label": "cope with stress",
+      "uri": "http://data.europa.eu/esco/skill/7a147904-22b3-498a-b4d9-7bceeb86b45d"
+     }
+    ],
+    "greatEight": "Adapting and Coping",
+    "traitOrAbility": "Emotional Stability",
+    "franceTravail": "Gérer son stress (title seen in secondary sources only)"
+   }
+  },
+  {
+   "id": "flexibility",
+   "indicator": "level of results after rule changes, pooled over at least 8 changes in 3 stations; never the drop after one change",
+   "caution": "",
+   "linkToWork": "weak",
+   "nearestFigure": "adaptive performance correlates .21 with general ability; no stable general flexibility trait shown",
+   "refs": [
+    "stasielowicz2020adaptive",
+    "lechner2022bessi"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.1.f",
+      "name": "Adaptability",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "1.D.1.d",
+      "name": "Tolerance for Ambiguity",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "1.A.1.b.7",
+      "name": "Category Flexibility",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "adapt to change",
+      "uri": "http://data.europa.eu/esco/skill/49de9958-2aa4-4eef-a89d-fe5d5bcd28c4"
+     },
+     {
+      "label": "cope with uncertainty",
+      "uri": "http://data.europa.eu/esco/skill/5cd1930c-278d-4929-b413-27352f5b3687"
+     }
+    ],
+    "greatEight": "Adapting and Coping",
+    "traitOrAbility": "mixed: Openness, Emotional Stability, Gf",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "learning",
+   "indicator": "level reached after the same short instruction, first block of a station never met before; never a learning rate",
+   "caution": "Close to reasoning; do not present it as a separate strength",
+   "linkToWork": "weak",
+   "nearestFigure": "through reasoning; a learning slope is a difference score and is noisy",
+   "refs": [
+    "demeke2026gma"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "2.A.2.b",
+      "name": "Active Learning",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.b.3",
+      "name": "Updating and Using Relevant Knowledge",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "demonstrate willingness to learn",
+      "uri": "http://data.europa.eu/esco/skill/9bf266a6-188b-4d17-a22f-2f266d76832b"
+     },
+     {
+      "label": "accept criticism and guidance",
+      "uri": "http://data.europa.eu/esco/skill/05aa7c09-46e7-433f-a81b-92841f4551e7"
+     }
+    ],
+    "greatEight": "Creating and Conceptualizing (seeks out learning opportunities)",
+    "traitOrAbility": "Gl learning efficiency; Gf",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "improvising",
+   "indicator": "a way that works after the usual one has been blocked (small crossings in every quest, station 13)",
+   "caution": "",
+   "linkToWork": "weak",
+   "nearestFigure": "no separate figure",
+   "refs": [],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.1.a",
+      "name": "Innovation",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     },
+     {
+      "id": "2.B.3.k",
+      "name": "Troubleshooting",
+      "scale": "IM importance, 1 to 5",
+      "weight": 0.5
+     },
+     {
+      "id": "2.B.2.i",
+      "name": "Complex Problem Solving",
+      "scale": "IM importance, 1 to 5",
+      "weight": 0.5
+     },
+     {
+      "id": "1.D.1.f",
+      "name": "Adaptability",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 0.5
+     }
+    ],
+    "esco": [
+     {
+      "label": "improvise",
+      "uri": "http://data.europa.eu/esco/skill/b40584aa-7c63-4eed-9422-a9798fb95fdc"
+     }
+    ],
+    "greatEight": "Creating and Conceptualizing",
+    "traitOrAbility": "Openness; Gf",
+    "franceTravail": ""
+   }
+  },
+  {
+   "id": "ideas",
+   "indicator": "three different ways asked for; each compared with what others find at the same position (small crossings in every quest, station 13)",
+   "caution": "",
+   "linkToWork": "weak to moderate",
+   "nearestFigure": "divergent thinking correlates .25 with intelligence, so it is not reasoning again; work validity not covered here",
+   "refs": [
+    "gerwig2021divergent"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.A.1.b.1",
+      "name": "Fluency of Ideas",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "1.A.1.b.2",
+      "name": "Originality",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     },
+     {
+      "id": "4.A.2.b.2",
+      "name": "Thinking Creatively",
+      "scale": "IM importance, 1 to 5",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "think creatively",
+      "uri": "http://data.europa.eu/esco/skill/c624c6a3-b0ba-4a31-a296-0d433fe47e41"
+     },
+     {
+      "label": "think innovatively",
+      "uri": "http://data.europa.eu/esco/skill/c2a0c52c-0b4b-4180-a918-92650ea3b458"
+     }
+    ],
+    "greatEight": "Creating and Conceptualizing",
+    "traitOrAbility": "Gr (ideational fluency); Openness",
+    "franceTravail": "Faire preuve de créativité et d’inventivité"
+   }
+  },
+  {
+   "id": "curiosity",
+   "indicator": "walled gardens and priced questions only; not roaming, not station 9",
+   "caution": "Journal for the player, never a score and never on the living map (strand r08)",
+   "linkToWork": "weak",
+   "nearestFigure": "openness .06 overall, .12 when work-related",
+   "refs": [
+    "sackett2023design"
+   ],
+   "crosswalk": {
+    "onet": [
+     {
+      "id": "1.D.1.c",
+      "name": "Intellectual Curiosity",
+      "scale": "WI work style impact, -3 to +3",
+      "weight": 1
+     }
+    ],
+    "esco": [
+     {
+      "label": "demonstrate curiosity",
+      "uri": "http://data.europa.eu/esco/skill/429062f1-a958-43ea-83dd-4e1af078c156"
+     },
+     {
+      "label": "keep an open mind",
+      "uri": "http://data.europa.eu/esco/skill/fd89f784-88dc-4d35-abd7-86aa073cab12"
+     }
+    ],
+    "greatEight": "Creating and Conceptualizing",
+    "traitOrAbility": "Openness (intellect)",
+    "franceTravail": ""
+   }
+  }
+ ]
+}

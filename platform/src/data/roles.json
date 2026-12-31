@@ -1,0 +1,5471 @@
+[
+ {
+  "id": "software-developer",
+  "title": {
+   "en": "Software developer",
+   "fr": "Développeur / développeuse logiciel"
+  },
+  "aliases": {
+   "en": [
+    "software engineer",
+    "programmer",
+    "coder",
+    "developer",
+    "backend developer",
+    "back-end engineer",
+    "frontend developer",
+    "full-stack developer",
+    "mobile developer",
+    "app developer",
+    "web developer"
+   ],
+   "fr": [
+    "développeur",
+    "développeuse",
+    "ingénieur logiciel",
+    "ingénieure logiciel",
+    "programmeur",
+    "programmeuse",
+    "développeur back-end",
+    "développeur front-end",
+    "développeur full stack",
+    "développeur mobile",
+    "développeur web",
+    "codeur",
+    "dev"
+   ]
+  },
+  "sector": "software",
+  "onet": "15-1252.00",
+  "onetTitle": "Software Developers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.82,
+   "systems": 0.89,
+   "judgement": 0.75,
+   "sequencing": 0.82,
+   "prioritising": 0.85,
+   "resources": 0.26,
+   "precision": 0.8,
+   "vigilance": 0.44,
+   "reliability": 0.72,
+   "persistence": 0.78,
+   "challenge": 0.97,
+   "initiative": 0.83,
+   "fairness": 0.5,
+   "support": 0.47,
+   "empathy": 0.45,
+   "sharing": 0.86,
+   "briefing": 0.62,
+   "negotiation": 0.47,
+   "leading": 0.32,
+   "pressure": 0.3,
+   "flexibility": 0.95,
+   "learning": 0.87,
+   "improvising": 1.0,
+   "ideas": 0.89,
+   "curiosity": 1.0
+  },
+  "suggested": [
+   "improvising",
+   "challenge",
+   "flexibility",
+   "cause",
+   "ideas",
+   "learning"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Programming",
+    "Technology design",
+    "Needs analysis for design"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Programmation",
+    "Conception technique",
+    "Analyse des besoins"
+   ]
+  },
+  "coverage": 0.7,
+  "rationale": "O*NET 30.3 15-1252.00 Software Developers. Stands out for: Resourcefulness (Innovation +2.5, Adaptability +2.1); Curiosity (Intellectual Curiosity +2.3); Taking on challenges (Achievement Orientation +2.1); Changing course (Adaptability +2.1, Category Flexibility 3.5). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "qa-tester",
+  "title": {
+   "en": "Software tester",
+   "fr": "Testeur / testeuse logiciel"
+  },
+  "aliases": {
+   "en": [
+    "QA engineer",
+    "QA analyst",
+    "quality assurance tester",
+    "test engineer",
+    "test automation engineer",
+    "software QA",
+    "game tester"
+   ],
+   "fr": [
+    "testeur logiciel",
+    "testeuse",
+    "ingénieur QA",
+    "ingénieure test",
+    "analyste test",
+    "responsable recette",
+    "assurance qualité logicielle",
+    "testeur de jeux"
+   ]
+  },
+  "sector": "software",
+  "onet": "15-1253.00",
+  "onetTitle": "Software Quality Assurance Analysts and Testers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.9,
+   "systems": 0.79,
+   "judgement": 0.69,
+   "sequencing": 0.81,
+   "prioritising": 0.72,
+   "resources": 0.25,
+   "precision": 1.0,
+   "vigilance": 0.54,
+   "reliability": 0.82,
+   "persistence": 0.75,
+   "challenge": 0.71,
+   "initiative": 0.6,
+   "fairness": 0.47,
+   "support": 0.35,
+   "empathy": 0.35,
+   "sharing": 0.84,
+   "briefing": 0.75,
+   "negotiation": 0.4,
+   "leading": 0.42,
+   "pressure": 0.45,
+   "flexibility": 0.61,
+   "learning": 0.8,
+   "improvising": 0.73,
+   "ideas": 0.71,
+   "curiosity": 0.83
+  },
+  "suggested": [
+   "precision",
+   "cause",
+   "sharing",
+   "reliability",
+   "sequencing",
+   "learning"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Programming",
+    "Reading",
+    "Needs analysis for design"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Programmation",
+    "Lecture",
+    "Analyse des besoins"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 15-1253.00 Software Quality Assurance Analysts and Testers. Stands out for: Attention to detail (Attention to Detail +3.0, Importance of Being Exact or Accurate 4.4); Finding causes (Analyzing Data or Information 4.3, Inductive Reasoning 4.0); Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.4, Work With or Contribute to a Work Group or Team 4.4); Curiosity (Intellectual Curiosity +2.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "systems-administrator",
+  "title": {
+   "en": "Systems and network administrator",
+   "fr": "Administrateur / administratrice systèmes et réseaux"
+  },
+  "aliases": {
+   "en": [
+    "sysadmin",
+    "network administrator",
+    "IT administrator",
+    "devops engineer",
+    "site reliability engineer",
+    "cloud engineer",
+    "infrastructure engineer"
+   ],
+   "fr": [
+    "admin sys",
+    "administrateur système",
+    "administratrice réseau",
+    "ingénieur système",
+    "ingénieur devops",
+    "ingénieur cloud",
+    "ingénieur infrastructure",
+    "ingénieure réseau"
+   ]
+  },
+  "sector": "software",
+  "onet": "15-1244.00",
+  "onetTitle": "Network and Computer Systems Administrators",
+  "source": "onet",
+  "weights": {
+   "cause": 0.88,
+   "systems": 0.98,
+   "judgement": 0.82,
+   "sequencing": 0.86,
+   "prioritising": 0.84,
+   "resources": 0.74,
+   "precision": 0.75,
+   "vigilance": 0.62,
+   "reliability": 1.0,
+   "persistence": 0.78,
+   "challenge": 0.72,
+   "initiative": 0.81,
+   "fairness": 0.62,
+   "support": 0.57,
+   "empathy": 0.4,
+   "sharing": 0.59,
+   "briefing": 0.71,
+   "negotiation": 0.44,
+   "leading": 0.39,
+   "pressure": 0.63,
+   "flexibility": 0.8,
+   "learning": 0.8,
+   "improvising": 0.89,
+   "ideas": 0.75,
+   "curiosity": 0.94
+  },
+  "suggested": [
+   "reliability",
+   "cause",
+   "improvising",
+   "sequencing",
+   "prioritising",
+   "judgement"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Programming",
+    "Engineering knowledge",
+    "Telecom knowledge"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Programmation",
+    "Connaissances en ingénierie",
+    "Connaissances en télécoms"
+   ]
+  },
+  "coverage": 0.75,
+  "rationale": "O*NET 30.3 15-1244.00 Network and Computer Systems Administrators. Stands out for: Reliability (Dependability +2.6, Cautiousness +2.4); Steering systems (Systems Analysis 3.9, Systems Evaluation 3.8); Curiosity (Intellectual Curiosity +2.2); Resourcefulness (Troubleshooting 3.8, Complex Problem Solving 3.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "it-support-technician",
+  "title": {
+   "en": "IT support technician",
+   "fr": "Technicien / technicienne support informatique"
+  },
+  "aliases": {
+   "en": [
+    "help desk",
+    "helpdesk technician",
+    "desktop support",
+    "user support specialist",
+    "IT helpdesk",
+    "technical support"
+   ],
+   "fr": [
+    "technicien informatique",
+    "technicienne informatique",
+    "support informatique",
+    "technicien helpdesk",
+    "assistance informatique",
+    "technicien de proximité",
+    "hotline"
+   ]
+  },
+  "sector": "software",
+  "onet": "15-1232.00",
+  "onetTitle": "Computer User Support Specialists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.8,
+   "systems": 0.86,
+   "judgement": 0.83,
+   "sequencing": 0.68,
+   "prioritising": 0.76,
+   "resources": 0.51,
+   "precision": 0.8,
+   "vigilance": 0.71,
+   "reliability": 0.72,
+   "persistence": 0.85,
+   "challenge": 0.6,
+   "initiative": 0.79,
+   "fairness": 0.6,
+   "support": 0.74,
+   "empathy": 0.72,
+   "sharing": 0.77,
+   "briefing": 1.0,
+   "negotiation": 0.51,
+   "leading": 0.31,
+   "pressure": 0.69,
+   "flexibility": 0.73,
+   "learning": 0.88,
+   "improvising": 0.79,
+   "ideas": 0.76,
+   "curiosity": 0.83
+  },
+  "suggested": [
+   "briefing",
+   "learning",
+   "cause",
+   "persistence",
+   "judgement",
+   "precision"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Telecom knowledge",
+    "Engineering knowledge",
+    "Customer service knowledge"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Connaissances en télécoms",
+    "Connaissances en ingénierie",
+    "Connaissance du service client"
+   ]
+  },
+  "coverage": 0.35,
+  "rationale": "O*NET 30.3 15-1232.00 Computer User Support Specialists. Stands out for: Listening and briefing (Active Listening 4.0, Speaking 4.0); Learning new tasks (Updating and Using Relevant Knowledge 4.3, Active Learning 3.1); Steering systems (Monitoring Processes, Materials, or Surroundings 3.7, Systems Analysis 3.0); Perseverance (Perseverance +1.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "data-scientist",
+  "title": {
+   "en": "Data scientist",
+   "fr": "Data scientist"
+  },
+  "aliases": {
+   "en": [
+    "machine learning engineer",
+    "ML engineer",
+    "AI engineer",
+    "applied scientist",
+    "statistician",
+    "data science lead"
+   ],
+   "fr": [
+    "scientifique des données",
+    "ingénieur machine learning",
+    "ingénieure IA",
+    "statisticien",
+    "statisticienne",
+    "science des données"
+   ]
+  },
+  "sector": "data",
+  "onet": "15-2051.00",
+  "onetTitle": "Data Scientists",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.94,
+   "systems": 0.38,
+   "judgement": 0.82,
+   "sequencing": 0.51,
+   "prioritising": 0.66,
+   "resources": 0.32,
+   "precision": 0.62,
+   "vigilance": 0.23,
+   "reliability": 0.5,
+   "persistence": 0.7,
+   "challenge": 0.81,
+   "initiative": 0.66,
+   "fairness": 0.4,
+   "support": 0.19,
+   "empathy": 0.27,
+   "sharing": 0.65,
+   "briefing": 0.84,
+   "negotiation": 0.34,
+   "leading": 0.34,
+   "pressure": 0.28,
+   "flexibility": 0.81,
+   "learning": 0.81,
+   "improvising": 0.74,
+   "ideas": 0.68,
+   "curiosity": 1.0
+  },
+  "suggested": [
+   "cause",
+   "briefing",
+   "judgement",
+   "challenge",
+   "flexibility",
+   "learning"
+  ],
+  "blindSpots": {
+   "en": [
+    "Numeracy",
+    "IT knowledge",
+    "Reading",
+    "Writing"
+   ],
+   "fr": [
+    "Calcul et mathématiques",
+    "Connaissances informatiques",
+    "Lecture",
+    "Rédaction"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 15-2051.00 Data Scientists. O*NET 30.3 publishes only work styles for this SOC; abilities, skills and activities are the mean of Business Intelligence Analysts and Statisticians, and finding causes and judgement were raised by hand because neither source covers modelling work. Stands out for: Curiosity (Intellectual Curiosity +3.0); Finding causes (Analyzing Data or Information 4.8, Inductive Reasoning 4.0); Listening and briefing (Interpreting the Meaning of Information for Others 4.6, Oral Expression 4.0); Judgement (Making Decisions and Solving Problems 4.2, Critical Thinking 3.9). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "data-analyst",
+  "title": {
+   "en": "Data analyst",
+   "fr": "Data analyst / analyste de données"
+  },
+  "aliases": {
+   "en": [
+    "business intelligence analyst",
+    "BI analyst",
+    "BI developer",
+    "reporting analyst",
+    "analytics specialist",
+    "data engineer"
+   ],
+   "fr": [
+    "analyste de données",
+    "analyste BI",
+    "chargé de reporting",
+    "chargée d’études statistiques",
+    "analyste décisionnel",
+    "data engineer",
+    "ingénieur data"
+   ]
+  },
+  "sector": "data",
+  "onet": "15-2051.01",
+  "onetTitle": "Business Intelligence Analysts",
+  "source": "onet",
+  "weights": {
+   "cause": 0.9,
+   "systems": 0.45,
+   "judgement": 0.71,
+   "sequencing": 0.63,
+   "prioritising": 0.84,
+   "resources": 0.37,
+   "precision": 0.61,
+   "vigilance": 0.29,
+   "reliability": 0.57,
+   "persistence": 0.54,
+   "challenge": 0.93,
+   "initiative": 0.72,
+   "fairness": 0.64,
+   "support": 0.2,
+   "empathy": 0.37,
+   "sharing": 0.72,
+   "briefing": 1.0,
+   "negotiation": 0.51,
+   "leading": 0.37,
+   "pressure": 0.47,
+   "flexibility": 0.89,
+   "learning": 0.96,
+   "improvising": 0.62,
+   "ideas": 0.81,
+   "curiosity": 0.72
+  },
+  "suggested": [
+   "briefing",
+   "learning",
+   "challenge",
+   "cause",
+   "flexibility",
+   "prioritising"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Writing",
+    "Numeracy",
+    "Reading"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Rédaction",
+    "Calcul et mathématiques",
+    "Lecture"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 15-2051.01 Business Intelligence Analysts. Stands out for: Listening and briefing (Interpreting the Meaning of Information for Others 4.5, Oral Expression 4.0); Learning new tasks (Updating and Using Relevant Knowledge 4.0, Active Learning 3.9); Taking on challenges (Achievement Orientation +2.1); Finding causes (Analyzing Data or Information 4.7, Inductive Reasoning 4.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "security-analyst",
+  "title": {
+   "en": "Cybersecurity analyst",
+   "fr": "Analyste cybersécurité"
+  },
+  "aliases": {
+   "en": [
+    "information security analyst",
+    "SOC analyst",
+    "security engineer",
+    "infosec analyst",
+    "incident responder",
+    "security officer IT"
+   ],
+   "fr": [
+    "analyste SOC",
+    "ingénieur cybersécurité",
+    "ingénieure sécurité",
+    "responsable sécurité informatique",
+    "RSSI",
+    "expert cybersécurité",
+    "analyste sécurité"
+   ]
+  },
+  "sector": "cybersecurity",
+  "onet": "15-1212.00",
+  "onetTitle": "Information Security Analysts",
+  "source": "onet",
+  "weights": {
+   "cause": 0.87,
+   "systems": 0.8,
+   "judgement": 0.66,
+   "sequencing": 0.56,
+   "prioritising": 0.63,
+   "resources": 0.4,
+   "precision": 0.87,
+   "vigilance": 0.7,
+   "reliability": 1.0,
+   "persistence": 0.91,
+   "challenge": 0.81,
+   "initiative": 0.88,
+   "fairness": 0.78,
+   "support": 0.29,
+   "empathy": 0.36,
+   "sharing": 0.6,
+   "briefing": 0.69,
+   "negotiation": 0.44,
+   "leading": 0.54,
+   "pressure": 0.72,
+   "flexibility": 0.85,
+   "learning": 0.7,
+   "improvising": 0.88,
+   "ideas": 0.64,
+   "curiosity": 0.92
+  },
+  "suggested": [
+   "reliability",
+   "persistence",
+   "initiative",
+   "improvising",
+   "cause",
+   "precision"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Working language",
+    "Telecom knowledge",
+    "Engineering knowledge"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Langue de travail",
+    "Connaissances en télécoms",
+    "Connaissances en ingénierie"
+   ]
+  },
+  "coverage": 0.7,
+  "rationale": "O*NET 30.3 15-1212.00 Information Security Analysts. Stands out for: Reliability (Cautiousness +2.8, Dependability +2.6); Curiosity (Intellectual Curiosity +2.4); Perseverance (Perseverance +2.1); Initiative (Freedom to Make Decisions 4.0, Initiative +2.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "penetration-tester",
+  "title": {
+   "en": "Penetration tester",
+   "fr": "Pentesteur / pentesteuse"
+  },
+  "aliases": {
+   "en": [
+    "pentester",
+    "ethical hacker",
+    "red teamer",
+    "offensive security engineer",
+    "vulnerability researcher"
+   ],
+   "fr": [
+    "pentester",
+    "testeur d’intrusion",
+    "testeuse d’intrusion",
+    "hacker éthique",
+    "auditeur sécurité technique",
+    "red team"
+   ]
+  },
+  "sector": "cybersecurity",
+  "onet": "15-1299.04",
+  "onetTitle": "Penetration Testers",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.89,
+   "systems": 0.88,
+   "judgement": 0.71,
+   "sequencing": 0.65,
+   "prioritising": 0.69,
+   "resources": 0.52,
+   "precision": 0.96,
+   "vigilance": 0.61,
+   "reliability": 0.91,
+   "persistence": 0.99,
+   "challenge": 0.91,
+   "initiative": 0.96,
+   "fairness": 0.62,
+   "support": 0.2,
+   "empathy": 0.26,
+   "sharing": 0.72,
+   "briefing": 0.77,
+   "negotiation": 0.52,
+   "leading": 0.45,
+   "pressure": 0.62,
+   "flexibility": 0.98,
+   "learning": 0.83,
+   "improvising": 1.0,
+   "ideas": 0.68,
+   "curiosity": 0.97
+  },
+  "suggested": [
+   "improvising",
+   "persistence",
+   "flexibility",
+   "precision",
+   "initiative",
+   "reliability"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Reading",
+    "Engineering knowledge",
+    "Telecom knowledge"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Lecture",
+    "Connaissances en ingénierie",
+    "Connaissances en télécoms"
+   ]
+  },
+  "coverage": 0.7,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 15-1299.04 Penetration Testers. O*NET 30.3 publishes only work styles for this SOC; the rest is the mean of Information Security Analysts and Information Security Engineers. Stands out for: Resourcefulness (Innovation +2.6, Adaptability +2.3); Perseverance (Perseverance +2.1); Changing course (Adaptability +2.3, Tolerance for Ambiguity +1.9); Curiosity (Intellectual Curiosity +2.3). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "game-designer",
+  "title": {
+   "en": "Game designer",
+   "fr": "Game designer"
+  },
+  "aliases": {
+   "en": [
+    "level designer",
+    "video game designer",
+    "gameplay designer",
+    "narrative designer",
+    "systems designer",
+    "game developer"
+   ],
+   "fr": [
+    "concepteur de jeux vidéo",
+    "conceptrice de jeux",
+    "level designer",
+    "game design",
+    "scénariste de jeux",
+    "concepteur de niveaux"
+   ]
+  },
+  "sector": "game-development",
+  "onet": "15-1255.01",
+  "onetTitle": "Video Game Designers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.75,
+   "systems": 0.59,
+   "judgement": 0.83,
+   "sequencing": 0.58,
+   "prioritising": 0.67,
+   "resources": 0.33,
+   "precision": 0.31,
+   "vigilance": 0.17,
+   "reliability": 0.25,
+   "persistence": 0.77,
+   "challenge": 0.88,
+   "initiative": 0.82,
+   "fairness": 0.23,
+   "support": 0.53,
+   "empathy": 0.48,
+   "sharing": 0.85,
+   "briefing": 0.57,
+   "negotiation": 0.7,
+   "leading": 0.65,
+   "pressure": 0.49,
+   "flexibility": 0.87,
+   "learning": 0.67,
+   "improvising": 0.92,
+   "ideas": 1.0,
+   "curiosity": 0.9
+  },
+  "suggested": [
+   "ideas",
+   "improvising",
+   "challenge",
+   "flexibility",
+   "sharing",
+   "judgement"
+  ],
+  "blindSpots": {
+   "en": [
+    "Design techniques",
+    "Programming",
+    "IT knowledge",
+    "Near vision"
+   ],
+   "fr": [
+    "Techniques de conception",
+    "Programmation",
+    "Connaissances informatiques",
+    "Vision de près"
+   ]
+  },
+  "coverage": 0.55,
+  "rationale": "O*NET 30.3 15-1255.01 Video Game Designers. Stands out for: Original solutions (Thinking Creatively 4.9, Fluency of Ideas 4.1); Resourcefulness (Innovation +3.0, Adaptability +2.3); Curiosity (Intellectual Curiosity +2.3); Taking on challenges (Achievement Orientation +2.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "animator-3d-artist",
+  "title": {
+   "en": "3D artist / animator",
+   "fr": "Artiste 3D / animateur 2D-3D"
+  },
+  "aliases": {
+   "en": [
+    "3D artist",
+    "3D modeller",
+    "animator",
+    "character artist",
+    "environment artist",
+    "VFX artist",
+    "technical artist",
+    "motion designer"
+   ],
+   "fr": [
+    "artiste 3D",
+    "modeleur 3D",
+    "modeleuse 3D",
+    "animateur 3D",
+    "animatrice",
+    "infographiste 3D",
+    "artiste VFX",
+    "motion designer",
+    "technical artist"
+   ]
+  },
+  "sector": "game-development",
+  "onet": "27-1014.00",
+  "onetTitle": "Special Effects Artists and Animators",
+  "source": "onet",
+  "weights": {
+   "cause": 0.6,
+   "systems": 0.44,
+   "judgement": 0.63,
+   "sequencing": 0.66,
+   "prioritising": 0.51,
+   "resources": 0.32,
+   "precision": 0.56,
+   "vigilance": 0.26,
+   "reliability": 0.23,
+   "persistence": 0.7,
+   "challenge": 0.81,
+   "initiative": 0.74,
+   "fairness": 0.1,
+   "support": 0.41,
+   "empathy": 0.39,
+   "sharing": 0.92,
+   "briefing": 0.67,
+   "negotiation": 0.49,
+   "leading": 0.48,
+   "pressure": 0.38,
+   "flexibility": 0.81,
+   "learning": 0.82,
+   "improvising": 0.92,
+   "ideas": 1.0,
+   "curiosity": 0.84
+  },
+  "suggested": [
+   "ideas",
+   "sharing",
+   "improvising",
+   "learning",
+   "challenge",
+   "flexibility"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Design techniques",
+    "Media knowledge",
+    "Mental visualisation"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Techniques de conception",
+    "Connaissance des médias",
+    "Visualisation dans l’espace"
+   ]
+  },
+  "coverage": 0.35,
+  "rationale": "O*NET 30.3 27-1014.00 Special Effects Artists and Animators. Stands out for: Original solutions (Thinking Creatively 4.8, Originality 3.5); Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.8, Work With or Contribute to a Work Group or Team 4.5); Resourcefulness (Innovation +2.9, Adaptability +1.9); Curiosity (Intellectual Curiosity +2.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "game-producer",
+  "title": {
+   "en": "Game producer",
+   "fr": "Producteur / productrice de jeux vidéo"
+  },
+  "aliases": {
+   "en": [
+    "video game producer",
+    "production manager games",
+    "studio producer",
+    "game project manager",
+    "associate producer"
+   ],
+   "fr": [
+    "producteur de jeux",
+    "productrice jeu vidéo",
+    "chef de production jeu",
+    "chargé de production",
+    "chef de projet jeu vidéo"
+   ]
+  },
+  "sector": "game-development",
+  "onet": "27-2012.00",
+  "onetTitle": "Producers and Directors",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.75,
+   "systems": 0.8,
+   "judgement": 0.86,
+   "sequencing": 0.95,
+   "prioritising": 0.95,
+   "resources": 0.85,
+   "precision": 0.58,
+   "vigilance": 0.36,
+   "reliability": 0.56,
+   "persistence": 0.92,
+   "challenge": 0.94,
+   "initiative": 0.94,
+   "fairness": 0.54,
+   "support": 0.71,
+   "empathy": 0.67,
+   "sharing": 1.0,
+   "briefing": 0.89,
+   "negotiation": 0.8,
+   "leading": 0.95,
+   "pressure": 0.85,
+   "flexibility": 0.9,
+   "learning": 0.78,
+   "improvising": 0.81,
+   "ideas": 0.88,
+   "curiosity": 0.81
+  },
+  "suggested": [
+   "sharing",
+   "sequencing",
+   "prioritising",
+   "leading",
+   "challenge",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Self-confidence",
+    "Media knowledge",
+    "IT knowledge",
+    "Telecom knowledge"
+   ],
+   "fr": [
+    "Confiance en soi",
+    "Connaissance des médias",
+    "Connaissances informatiques",
+    "Connaissances en télécoms"
+   ]
+  },
+  "coverage": 0.8,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 27-2012.00 Producers and Directors. No O*NET occupation exists; mean of Producers and Directors and IT Project Managers. Stands out for: Sharing information (Work With or Contribute to a Work Group or Team 4.8, Communicating with Supervisors, Peers, or Subordinates 4.5); Ordering steps (Organizing, Planning, and Prioritizing Work 4.3, Scheduling Work and Activities 4.1); Prioritising (Determine Tasks, Priorities and Goals 4.3, Organizing, Planning, and Prioritizing Work 4.3); Leading and delegating (Leadership Orientation +2.6, Coordinating the Work and Activities of Others 4.3). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "ux-designer",
+  "title": {
+   "en": "UX / product designer",
+   "fr": "UX designer / designer produit"
+  },
+  "aliases": {
+   "en": [
+    "UX researcher",
+    "UI designer",
+    "UI/UX designer",
+    "interaction designer",
+    "product designer",
+    "web designer",
+    "user researcher"
+   ],
+   "fr": [
+    "designer UX",
+    "designer UI",
+    "UX researcher",
+    "ergonome",
+    "designer d’interaction",
+    "webdesigner",
+    "designer numérique",
+    "product designer"
+   ]
+  },
+  "sector": "design",
+  "onet": "15-1255.00",
+  "onetTitle": "Web and Digital Interface Designers",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.64,
+   "systems": 0.5,
+   "judgement": 0.72,
+   "sequencing": 0.68,
+   "prioritising": 0.74,
+   "resources": 0.38,
+   "precision": 0.53,
+   "vigilance": 0.27,
+   "reliability": 0.35,
+   "persistence": 0.58,
+   "challenge": 0.67,
+   "initiative": 0.72,
+   "fairness": 0.28,
+   "support": 0.56,
+   "empathy": 0.68,
+   "sharing": 0.76,
+   "briefing": 0.64,
+   "negotiation": 0.66,
+   "leading": 0.51,
+   "pressure": 0.43,
+   "flexibility": 0.86,
+   "learning": 0.77,
+   "improvising": 0.9,
+   "ideas": 1.0,
+   "curiosity": 0.84
+  },
+  "suggested": [
+   "ideas",
+   "improvising",
+   "flexibility",
+   "learning",
+   "sharing",
+   "prioritising"
+  ],
+  "blindSpots": {
+   "en": [
+    "IT knowledge",
+    "Design techniques",
+    "Media knowledge",
+    "Programming"
+   ],
+   "fr": [
+    "Connaissances informatiques",
+    "Techniques de conception",
+    "Connaissance des médias",
+    "Programmation"
+   ]
+  },
+  "coverage": 0.55,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 15-1255.00 Web and Digital Interface Designers. O*NET 30.3 publishes only work styles for this SOC; the rest is the mean of Web Developers, Graphic Designers and Video Game Designers; empathy and briefing raised by hand because user research is part of the job. Stands out for: Original solutions (Thinking Creatively 4.7, Fluency of Ideas 3.8); Resourcefulness (Innovation +2.5, Adaptability +2.3); Changing course (Adaptability +2.3, Category Flexibility 3.1); Curiosity (Intellectual Curiosity +2.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "graphic-designer",
+  "title": {
+   "en": "Graphic designer",
+   "fr": "Graphiste"
+  },
+  "aliases": {
+   "en": [
+    "visual designer",
+    "art director",
+    "illustrator",
+    "brand designer",
+    "layout artist"
+   ],
+   "fr": [
+    "graphiste",
+    "directeur artistique",
+    "directrice artistique",
+    "illustrateur",
+    "illustratrice",
+    "maquettiste",
+    "designer graphique",
+    "infographiste"
+   ]
+  },
+  "sector": "design",
+  "onet": "27-1024.00",
+  "onetTitle": "Graphic Designers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.39,
+   "systems": 0.35,
+   "judgement": 0.54,
+   "sequencing": 0.66,
+   "prioritising": 0.79,
+   "resources": 0.39,
+   "precision": 0.48,
+   "vigilance": 0.2,
+   "reliability": 0.25,
+   "persistence": 0.4,
+   "challenge": 0.63,
+   "initiative": 0.58,
+   "fairness": 0.23,
+   "support": 0.47,
+   "empathy": 0.48,
+   "sharing": 0.78,
+   "briefing": 0.61,
+   "negotiation": 0.66,
+   "leading": 0.46,
+   "pressure": 0.3,
+   "flexibility": 0.63,
+   "learning": 0.69,
+   "improvising": 0.78,
+   "ideas": 1.0,
+   "curiosity": 0.61
+  },
+  "suggested": [
+   "ideas",
+   "prioritising",
+   "sharing",
+   "improvising",
+   "learning",
+   "sequencing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Design techniques",
+    "Fine arts",
+    "Media knowledge",
+    "IT knowledge"
+   ],
+   "fr": [
+    "Techniques de conception",
+    "Arts plastiques",
+    "Connaissance des médias",
+    "Connaissances informatiques"
+   ]
+  },
+  "coverage": 0.35,
+  "rationale": "O*NET 30.3 27-1024.00 Graphic Designers. Stands out for: Original solutions (Thinking Creatively 4.9, Originality 4.0); Prioritising (Organizing, Planning, and Prioritizing Work 4.2, Determine Tasks, Priorities and Goals 4.1); Sharing information (Work With or Contribute to a Work Group or Team 4.4, Communicating with Supervisors, Peers, or Subordinates 4.2); Resourcefulness (Innovation +2.5, Adaptability +1.6). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "marketing-manager",
+  "title": {
+   "en": "Marketing manager",
+   "fr": "Responsable marketing"
+  },
+  "aliases": {
+   "en": [
+    "head of marketing",
+    "brand manager",
+    "growth manager",
+    "CMO",
+    "marketing lead"
+   ],
+   "fr": [
+    "directeur marketing",
+    "directrice marketing",
+    "chef de marque",
+    "cheffe de marque",
+    "responsable de marque",
+    "responsable acquisition"
+   ]
+  },
+  "sector": "marketing",
+  "onet": "11-2021.00",
+  "onetTitle": "Marketing Managers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.75,
+   "systems": 0.59,
+   "judgement": 0.83,
+   "sequencing": 0.71,
+   "prioritising": 0.99,
+   "resources": 0.81,
+   "precision": 0.31,
+   "vigilance": 0.18,
+   "reliability": 0.31,
+   "persistence": 0.79,
+   "challenge": 1.0,
+   "initiative": 0.96,
+   "fairness": 0.43,
+   "support": 0.55,
+   "empathy": 0.71,
+   "sharing": 1.0,
+   "briefing": 0.74,
+   "negotiation": 0.91,
+   "leading": 0.93,
+   "pressure": 0.72,
+   "flexibility": 0.89,
+   "learning": 0.84,
+   "improvising": 0.86,
+   "ideas": 0.94,
+   "curiosity": 0.78
+  },
+  "suggested": [
+   "challenge",
+   "sharing",
+   "prioritising",
+   "initiative",
+   "ideas",
+   "leading"
+  ],
+  "blindSpots": {
+   "en": [
+    "Sales and marketing knowledge",
+    "Working language",
+    "Management knowledge",
+    "Self-confidence"
+   ],
+   "fr": [
+    "Connaissances en vente et marketing",
+    "Langue de travail",
+    "Connaissances en gestion",
+    "Confiance en soi"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "O*NET 30.3 11-2021.00 Marketing Managers. Stands out for: Taking on challenges (Achievement Orientation +2.4); Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.8, Work With or Contribute to a Work Group or Team 4.7); Prioritising (Determine Tasks, Priorities and Goals 4.6, Organizing, Planning, and Prioritizing Work 4.3); Initiative (Freedom to Make Decisions 4.4, Initiative +2.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "digital-marketer",
+  "title": {
+   "en": "Digital marketing specialist",
+   "fr": "Chargé / chargée de marketing digital"
+  },
+  "aliases": {
+   "en": [
+    "SEO specialist",
+    "SEA specialist",
+    "performance marketer",
+    "growth marketer",
+    "search marketing specialist",
+    "CRM specialist",
+    "market research analyst"
+   ],
+   "fr": [
+    "référenceur SEO",
+    "spécialiste SEO",
+    "traffic manager",
+    "chargé de marketing",
+    "chargée d’acquisition",
+    "responsable webmarketing",
+    "chargé d’études marketing"
+   ]
+  },
+  "sector": "marketing",
+  "onet": "13-1161.01",
+  "onetTitle": "Search Marketing Strategists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.95,
+   "systems": 0.65,
+   "judgement": 0.77,
+   "sequencing": 0.74,
+   "prioritising": 0.78,
+   "resources": 0.65,
+   "precision": 0.42,
+   "vigilance": 0.2,
+   "reliability": 0.33,
+   "persistence": 0.7,
+   "challenge": 0.93,
+   "initiative": 0.93,
+   "fairness": 0.36,
+   "support": 0.44,
+   "empathy": 0.42,
+   "sharing": 0.64,
+   "briefing": 0.83,
+   "negotiation": 0.68,
+   "leading": 0.59,
+   "pressure": 0.35,
+   "flexibility": 0.94,
+   "learning": 1.0,
+   "improvising": 0.87,
+   "ideas": 0.94,
+   "curiosity": 0.86
+  },
+  "suggested": [
+   "learning",
+   "cause",
+   "flexibility",
+   "ideas",
+   "challenge",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Sales and marketing knowledge",
+    "IT knowledge",
+    "Media knowledge",
+    "Working language"
+   ],
+   "fr": [
+    "Connaissances en vente et marketing",
+    "Connaissances informatiques",
+    "Connaissance des médias",
+    "Langue de travail"
+   ]
+  },
+  "coverage": 0.7,
+  "rationale": "O*NET 30.3 13-1161.01 Search Marketing Strategists. Stands out for: Learning new tasks (Updating and Using Relevant Knowledge 4.6, Active Learning 3.8); Finding causes (Analyzing Data or Information 4.7, Problem Sensitivity 3.9); Changing course (Adaptability +2.3, Category Flexibility 3.5); Original solutions (Thinking Creatively 4.4, Fluency of Ideas 3.9). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "communications-officer",
+  "title": {
+   "en": "Communications officer",
+   "fr": "Chargé / chargée de communication"
+  },
+  "aliases": {
+   "en": [
+    "PR officer",
+    "public relations specialist",
+    "press officer",
+    "social media manager",
+    "community manager",
+    "internal communications officer"
+   ],
+   "fr": [
+    "chargé de communication",
+    "chargée de com",
+    "attaché de presse",
+    "attachée de presse",
+    "community manager",
+    "relations publiques",
+    "responsable communication",
+    "relations presse"
+   ]
+  },
+  "sector": "marketing",
+  "onet": "27-3031.00",
+  "onetTitle": "Public Relations Specialists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.69,
+   "systems": 0.45,
+   "judgement": 0.67,
+   "sequencing": 0.71,
+   "prioritising": 0.93,
+   "resources": 0.52,
+   "precision": 0.29,
+   "vigilance": 0.16,
+   "reliability": 0.33,
+   "persistence": 0.71,
+   "challenge": 0.75,
+   "initiative": 0.85,
+   "fairness": 0.62,
+   "support": 0.74,
+   "empathy": 0.83,
+   "sharing": 1.0,
+   "briefing": 0.92,
+   "negotiation": 0.87,
+   "leading": 0.77,
+   "pressure": 0.79,
+   "flexibility": 0.75,
+   "learning": 0.81,
+   "improvising": 0.76,
+   "ideas": 0.94,
+   "curiosity": 0.63
+  },
+  "suggested": [
+   "sharing",
+   "ideas",
+   "prioritising",
+   "briefing",
+   "negotiation",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Media knowledge",
+    "Working language",
+    "Liking contact with people",
+    "Self-confidence"
+   ],
+   "fr": [
+    "Connaissance des médias",
+    "Langue de travail",
+    "Goût du contact",
+    "Confiance en soi"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 27-3031.00 Public Relations Specialists. Stands out for: Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.8, Work With or Contribute to a Work Group or Team 4.5); Original solutions (Thinking Creatively 4.5, Fluency of Ideas 3.8); Prioritising (Organizing, Planning, and Prioritizing Work 4.4, Determine Tasks, Priorities and Goals 3.9); Listening and briefing (Active Listening 4.1, Speaking 4.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "sales-representative",
+  "title": {
+   "en": "Sales representative (B2B)",
+   "fr": "Commercial / commerciale"
+  },
+  "aliases": {
+   "en": [
+    "account executive",
+    "sales rep",
+    "account manager",
+    "business developer",
+    "field sales",
+    "key account manager",
+    "salesperson B2B"
+   ],
+   "fr": [
+    "commercial",
+    "commerciale",
+    "ingénieur commercial",
+    "technico-commercial",
+    "technico-commerciale",
+    "business developer",
+    "chargé d’affaires",
+    "responsable de comptes",
+    "délégué commercial",
+    "attaché commercial"
+   ]
+  },
+  "sector": "sales",
+  "onet": "41-4012.00",
+  "onetTitle": "Sales Representatives, Wholesale and Manufacturing, Except Technical and Scientific Products",
+  "source": "onet",
+  "weights": {
+   "cause": 0.36,
+   "systems": 0.3,
+   "judgement": 0.58,
+   "sequencing": 0.46,
+   "prioritising": 0.69,
+   "resources": 0.45,
+   "precision": 0.21,
+   "vigilance": 0.1,
+   "reliability": 0.24,
+   "persistence": 1.0,
+   "challenge": 0.88,
+   "initiative": 0.86,
+   "fairness": 0.36,
+   "support": 0.55,
+   "empathy": 0.7,
+   "sharing": 0.79,
+   "briefing": 0.59,
+   "negotiation": 0.82,
+   "leading": 0.42,
+   "pressure": 0.63,
+   "flexibility": 0.61,
+   "learning": 0.7,
+   "improvising": 0.48,
+   "ideas": 0.64,
+   "curiosity": 0.41
+  },
+  "suggested": [
+   "persistence",
+   "challenge",
+   "negotiation",
+   "sharing",
+   "empathy",
+   "learning"
+  ],
+  "blindSpots": {
+   "en": [
+    "Sales and marketing knowledge",
+    "Customer service knowledge",
+    "Liking contact with people",
+    "Self-confidence"
+   ],
+   "fr": [
+    "Connaissances en vente et marketing",
+    "Connaissance du service client",
+    "Goût du contact",
+    "Confiance en soi"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 41-4012.00 Sales Representatives, Wholesale and Manufacturing, Except Technical and Scientific Products. Stands out for: Perseverance (Perseverance +3.0); Taking on challenges (Achievement Orientation +2.3); Initiative (Freedom to Make Decisions 4.5, Initiative +2.0); Negotiating (Negotiation 3.8, Persuasion 3.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "real-estate-agent",
+  "title": {
+   "en": "Real estate agent",
+   "fr": "Agent immobilier / agente immobilière"
+  },
+  "aliases": {
+   "en": [
+    "estate agent",
+    "realtor",
+    "property consultant",
+    "letting agent"
+   ],
+   "fr": [
+    "agent immobilier",
+    "agente immobilière",
+    "négociateur immobilier",
+    "négociatrice immobilière",
+    "conseiller immobilier",
+    "courtier immobilier",
+    "courtière"
+   ]
+  },
+  "sector": "sales",
+  "onet": "41-9022.00",
+  "onetTitle": "Real Estate Sales Agents",
+  "source": "onet",
+  "weights": {
+   "cause": 0.5,
+   "systems": 0.35,
+   "judgement": 0.69,
+   "sequencing": 0.83,
+   "prioritising": 0.98,
+   "resources": 0.46,
+   "precision": 0.48,
+   "vigilance": 0.33,
+   "reliability": 0.41,
+   "persistence": 0.95,
+   "challenge": 1.0,
+   "initiative": 0.98,
+   "fairness": 0.7,
+   "support": 0.76,
+   "empathy": 0.82,
+   "sharing": 0.63,
+   "briefing": 0.86,
+   "negotiation": 0.99,
+   "leading": 0.73,
+   "pressure": 0.8,
+   "flexibility": 0.7,
+   "learning": 0.73,
+   "improvising": 0.55,
+   "ideas": 0.68,
+   "curiosity": 0.45
+  },
+  "suggested": [
+   "challenge",
+   "negotiation",
+   "prioritising",
+   "initiative",
+   "persistence",
+   "briefing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Customer service knowledge",
+    "Sales and marketing knowledge",
+    "Liking contact with people",
+    "Working language"
+   ],
+   "fr": [
+    "Connaissance du service client",
+    "Connaissances en vente et marketing",
+    "Goût du contact",
+    "Langue de travail"
+   ]
+  },
+  "coverage": 0.45,
+  "rationale": "O*NET 30.3 41-9022.00 Real Estate Sales Agents. Stands out for: Taking on challenges (Achievement Orientation +2.4); Negotiating (Resolving Conflicts and Negotiating with Others 4.7, Negotiation 3.9); Prioritising (Determine Tasks, Priorities and Goals 4.7, Organizing, Planning, and Prioritizing Work 4.3); Initiative (Freedom to Make Decisions 4.6, Initiative +2.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "customer-support-agent",
+  "title": {
+   "en": "Customer support agent",
+   "fr": "Conseiller / conseillère clientèle"
+  },
+  "aliases": {
+   "en": [
+    "customer service representative",
+    "customer care agent",
+    "call centre agent",
+    "contact center agent",
+    "customer success associate",
+    "client advisor"
+   ],
+   "fr": [
+    "conseiller client",
+    "conseillère clientèle",
+    "téléconseiller",
+    "téléconseillère",
+    "chargé de clientèle",
+    "service client",
+    "support client",
+    "agent de centre d’appels",
+    "service après-vente",
+    "SAV"
+   ]
+  },
+  "sector": "customer-support",
+  "onet": "43-4051.00",
+  "onetTitle": "Customer Service Representatives",
+  "source": "onet",
+  "weights": {
+   "cause": 0.69,
+   "systems": 0.34,
+   "judgement": 0.45,
+   "sequencing": 0.66,
+   "prioritising": 0.61,
+   "resources": 0.29,
+   "precision": 0.38,
+   "vigilance": 0.27,
+   "reliability": 0.5,
+   "persistence": 0.48,
+   "challenge": 0.3,
+   "initiative": 0.29,
+   "fairness": 0.77,
+   "support": 0.9,
+   "empathy": 0.89,
+   "sharing": 0.8,
+   "briefing": 0.96,
+   "negotiation": 0.91,
+   "leading": 0.54,
+   "pressure": 1.0,
+   "flexibility": 0.41,
+   "learning": 0.72,
+   "improvising": 0.2,
+   "ideas": 0.51,
+   "curiosity": 0.05
+  },
+  "suggested": [
+   "briefing",
+   "negotiation",
+   "support",
+   "empathy",
+   "learning",
+   "cause"
+  ],
+  "blindSpots": {
+   "en": [
+    "Customer service knowledge",
+    "Understanding speech",
+    "Clear speech",
+    "Liking contact with people"
+   ],
+   "fr": [
+    "Connaissance du service client",
+    "Compréhension de la parole",
+    "Élocution claire",
+    "Goût du contact"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 43-4051.00 Customer Service Representatives. Stands out for: Working under pressure (Time Pressure 4.5, Self-Control +2.4); Listening and briefing (Oral Expression 4.1, Active Listening 4.0); Negotiating (Resolving Conflicts and Negotiating with Others 4.0, Negotiation 3.0); Backing others up (Cooperation +2.3, Service Orientation 4.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "accountant",
+  "title": {
+   "en": "Accountant",
+   "fr": "Comptable (expertise et contrôle)"
+  },
+  "aliases": {
+   "en": [
+    "chartered accountant",
+    "financial accountant",
+    "management accountant",
+    "CPA",
+    "controller",
+    "general ledger accountant"
+   ],
+   "fr": [
+    "comptable",
+    "expert-comptable",
+    "experte-comptable",
+    "contrôleur de gestion",
+    "contrôleuse de gestion",
+    "comptable général",
+    "collaborateur comptable",
+    "fiduciaire"
+   ]
+  },
+  "sector": "finance",
+  "onet": "13-2011.00",
+  "onetTitle": "Accountants and Auditors",
+  "source": "onet",
+  "weights": {
+   "cause": 0.82,
+   "systems": 0.49,
+   "judgement": 0.72,
+   "sequencing": 0.84,
+   "prioritising": 0.84,
+   "resources": 0.66,
+   "precision": 0.89,
+   "vigilance": 0.53,
+   "reliability": 1.0,
+   "persistence": 0.75,
+   "challenge": 0.74,
+   "initiative": 0.54,
+   "fairness": 0.92,
+   "support": 0.41,
+   "empathy": 0.44,
+   "sharing": 0.85,
+   "briefing": 0.75,
+   "negotiation": 0.7,
+   "leading": 0.7,
+   "pressure": 0.61,
+   "flexibility": 0.3,
+   "learning": 0.7,
+   "improvising": 0.29,
+   "ideas": 0.56,
+   "curiosity": 0.82
+  },
+  "suggested": [
+   "reliability",
+   "precision",
+   "sharing",
+   "sequencing",
+   "prioritising",
+   "cause"
+  ],
+  "blindSpots": {
+   "en": [
+    "Economics and accounting",
+    "Numeracy",
+    "Legal knowledge",
+    "Management knowledge"
+   ],
+   "fr": [
+    "Économie et comptabilité",
+    "Calcul et mathématiques",
+    "Connaissances juridiques",
+    "Connaissances en gestion"
+   ]
+  },
+  "coverage": 0.45,
+  "rationale": "O*NET 30.3 13-2011.00 Accountants and Auditors. Stands out for: Reliability (Dependability +2.6, Cautiousness +2.5); Keeping one’s word (Integrity +2.9, Sincerity +1.3); Attention to detail (Attention to Detail +3.0, Importance of Being Exact or Accurate 4.7); Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.4, Work With or Contribute to a Work Group or Team 4.2). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "auditor",
+  "title": {
+   "en": "Auditor",
+   "fr": "Auditeur / auditrice"
+  },
+  "aliases": {
+   "en": [
+    "internal auditor",
+    "external auditor",
+    "financial auditor",
+    "audit associate",
+    "statutory auditor",
+    "risk and control analyst"
+   ],
+   "fr": [
+    "auditeur",
+    "auditrice",
+    "auditeur interne",
+    "auditeur financier",
+    "commissaire aux comptes",
+    "réviseur",
+    "réviseuse",
+    "contrôle interne"
+   ]
+  },
+  "sector": "finance",
+  "onet": "13-2011.00",
+  "onetTitle": "Accountants and Auditors",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.81,
+   "systems": 0.49,
+   "judgement": 0.81,
+   "sequencing": 0.84,
+   "prioritising": 0.83,
+   "resources": 0.66,
+   "precision": 0.88,
+   "vigilance": 0.58,
+   "reliability": 0.99,
+   "persistence": 0.74,
+   "challenge": 0.73,
+   "initiative": 0.53,
+   "fairness": 1.0,
+   "support": 0.4,
+   "empathy": 0.43,
+   "sharing": 0.84,
+   "briefing": 0.8,
+   "negotiation": 0.69,
+   "leading": 0.69,
+   "pressure": 0.6,
+   "flexibility": 0.3,
+   "learning": 0.7,
+   "improvising": 0.29,
+   "ideas": 0.55,
+   "curiosity": 0.81
+  },
+  "suggested": [
+   "reliability",
+   "precision",
+   "sequencing",
+   "sharing",
+   "prioritising",
+   "cause"
+  ],
+  "blindSpots": {
+   "en": [
+    "Economics and accounting",
+    "Numeracy",
+    "Legal knowledge",
+    "Management knowledge"
+   ],
+   "fr": [
+    "Économie et comptabilité",
+    "Calcul et mathématiques",
+    "Connaissances juridiques",
+    "Connaissances en gestion"
+   ]
+  },
+  "coverage": 0.45,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 13-2011.00 Accountants and Auditors. O*NET merges accountants and auditors in one SOC; judgement, fair play, steady attention and briefing raised by hand for the audit side. Stands out for: Keeping one’s word (Integrity +2.9, Sincerity +1.3); Reliability (Dependability +2.6, Cautiousness +2.5); Attention to detail (Attention to Detail +3.0, Importance of Being Exact or Accurate 4.7); Ordering steps (Organizing, Planning, and Prioritizing Work 4.2, Information Ordering 3.6). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "financial-analyst",
+  "title": {
+   "en": "Financial analyst",
+   "fr": "Analyste financier / financière"
+  },
+  "aliases": {
+   "en": [
+    "investment analyst",
+    "equity analyst",
+    "credit analyst",
+    "FP&A analyst",
+    "corporate finance analyst",
+    "M&A analyst"
+   ],
+   "fr": [
+    "analyste financier",
+    "analyste financière",
+    "analyste crédit",
+    "analyste investissement",
+    "chargé d’affaires financières",
+    "analyste M&A"
+   ]
+  },
+  "sector": "finance",
+  "onet": "13-2051.00",
+  "onetTitle": "Financial and Investment Analysts",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.92,
+   "systems": 0.53,
+   "judgement": 0.84,
+   "sequencing": 0.77,
+   "prioritising": 0.76,
+   "resources": 0.78,
+   "precision": 0.74,
+   "vigilance": 0.45,
+   "reliability": 0.83,
+   "persistence": 0.77,
+   "challenge": 0.98,
+   "initiative": 0.71,
+   "fairness": 0.74,
+   "support": 0.38,
+   "empathy": 0.5,
+   "sharing": 0.83,
+   "briefing": 0.8,
+   "negotiation": 0.66,
+   "leading": 0.67,
+   "pressure": 0.71,
+   "flexibility": 0.78,
+   "learning": 0.82,
+   "improvising": 0.61,
+   "ideas": 0.71,
+   "curiosity": 1.0
+  },
+  "suggested": [
+   "challenge",
+   "cause",
+   "judgement",
+   "reliability",
+   "sharing",
+   "learning"
+  ],
+  "blindSpots": {
+   "en": [
+    "Economics and accounting",
+    "Numeracy",
+    "Reading",
+    "Writing"
+   ],
+   "fr": [
+    "Économie et comptabilité",
+    "Calcul et mathématiques",
+    "Lecture",
+    "Rédaction"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 13-2051.00 Financial and Investment Analysts. O*NET 30.3 publishes only work styles for this SOC; the rest is the mean of Financial Quantitative Analysts, Accountants and Auditors, and Treasurers and Controllers. Stands out for: Curiosity (Intellectual Curiosity +2.5); Taking on challenges (Achievement Orientation +2.2); Finding causes (Analyzing Data or Information 4.5, Inductive Reasoning 3.9); Judgement (Making Decisions and Solving Problems 4.4, Critical Thinking 4.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "accounting-clerk",
+  "title": {
+   "en": "Accounting clerk",
+   "fr": "Aide-comptable / assistant comptable"
+  },
+  "aliases": {
+   "en": [
+    "bookkeeper",
+    "accounts payable clerk",
+    "accounts receivable clerk",
+    "payroll clerk",
+    "billing clerk",
+    "accounting assistant"
+   ],
+   "fr": [
+    "aide-comptable",
+    "assistant comptable",
+    "assistante comptable",
+    "secrétaire comptable",
+    "gestionnaire de paie",
+    "comptable fournisseurs",
+    "comptable clients"
+   ]
+  },
+  "sector": "finance",
+  "onet": "43-3031.00",
+  "onetTitle": "Bookkeeping, Accounting, and Auditing Clerks",
+  "source": "onet",
+  "weights": {
+   "cause": 0.53,
+   "systems": 0.25,
+   "judgement": 0.34,
+   "sequencing": 0.45,
+   "prioritising": 0.6,
+   "resources": 0.47,
+   "precision": 0.64,
+   "vigilance": 0.44,
+   "reliability": 1.0,
+   "persistence": 0.31,
+   "challenge": 0.47,
+   "initiative": 0.27,
+   "fairness": 0.58,
+   "support": 0.29,
+   "empathy": 0.23,
+   "sharing": 0.53,
+   "briefing": 0.5,
+   "negotiation": 0.42,
+   "leading": 0.19,
+   "pressure": 0.31,
+   "flexibility": 0.18,
+   "learning": 0.48,
+   "improvising": 0.07,
+   "ideas": 0.21,
+   "curiosity": 0.19
+  },
+  "suggested": [
+   "reliability",
+   "precision",
+   "prioritising",
+   "cause",
+   "sharing",
+   "briefing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Administrative procedures",
+    "Numeracy",
+    "Customer service knowledge",
+    "Economics and accounting"
+   ],
+   "fr": [
+    "Procédures administratives",
+    "Calcul et mathématiques",
+    "Connaissance du service client",
+    "Économie et comptabilité"
+   ]
+  },
+  "coverage": 0.35,
+  "rationale": "O*NET 30.3 43-3031.00 Bookkeeping, Accounting, and Auditing Clerks. Stands out for: Reliability (Dependability +2.6, Cautiousness +2.3); Attention to detail (Attention to Detail +3.0, Importance of Being Exact or Accurate 4.7); Prioritising (Determine Tasks, Priorities and Goals 3.8, Organizing, Planning, and Prioritizing Work 3.7); Keeping one’s word (Integrity +2.3, Sincerity +0.4). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "bank-adviser",
+  "title": {
+   "en": "Bank or wealth adviser",
+   "fr": "Conseiller bancaire / conseillère bancaire"
+  },
+  "aliases": {
+   "en": [
+    "personal banker",
+    "financial adviser",
+    "wealth manager",
+    "private banker",
+    "relationship manager bank",
+    "loan officer",
+    "insurance adviser"
+   ],
+   "fr": [
+    "conseiller bancaire",
+    "conseillère bancaire",
+    "conseiller financier",
+    "gestionnaire de patrimoine",
+    "banquier privé",
+    "chargé de clientèle bancaire",
+    "conseiller en assurances",
+    "gestionnaire de fortune"
+   ]
+  },
+  "sector": "finance",
+  "onet": "13-2052.00",
+  "onetTitle": "Personal Financial Advisors",
+  "source": "onet",
+  "weights": {
+   "cause": 0.91,
+   "systems": 0.51,
+   "judgement": 0.8,
+   "sequencing": 0.74,
+   "prioritising": 0.8,
+   "resources": 0.65,
+   "precision": 0.79,
+   "vigilance": 0.41,
+   "reliability": 0.95,
+   "persistence": 0.98,
+   "challenge": 0.99,
+   "initiative": 0.95,
+   "fairness": 1.0,
+   "support": 0.79,
+   "empathy": 0.8,
+   "sharing": 0.4,
+   "briefing": 0.95,
+   "negotiation": 0.74,
+   "leading": 0.61,
+   "pressure": 0.69,
+   "flexibility": 0.66,
+   "learning": 0.86,
+   "improvising": 0.57,
+   "ideas": 0.66,
+   "curiosity": 0.95
+  },
+  "suggested": [
+   "challenge",
+   "persistence",
+   "reliability",
+   "initiative",
+   "briefing",
+   "cause"
+  ],
+  "blindSpots": {
+   "en": [
+    "Customer service knowledge",
+    "Economics and accounting",
+    "Reading",
+    "Liking contact with people"
+   ],
+   "fr": [
+    "Connaissance du service client",
+    "Économie et comptabilité",
+    "Lecture",
+    "Goût du contact"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 13-2052.00 Personal Financial Advisors. Stands out for: Keeping one’s word (Integrity +2.9, Sincerity +1.8); Taking on challenges (Achievement Orientation +2.3); Perseverance (Perseverance +2.2); Reliability (Dependability +2.6, Cautiousness +2.4). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "management-consultant",
+  "title": {
+   "en": "Management consultant",
+   "fr": "Consultant / consultante en management"
+  },
+  "aliases": {
+   "en": [
+    "strategy consultant",
+    "business consultant",
+    "management analyst",
+    "business analyst",
+    "organisation consultant",
+    "advisory consultant"
+   ],
+   "fr": [
+    "consultant",
+    "consultante",
+    "consultant en stratégie",
+    "consultant en organisation",
+    "business analyst",
+    "analyste métier",
+    "conseil en management"
+   ]
+  },
+  "sector": "consulting",
+  "onet": "13-1111.00",
+  "onetTitle": "Management Analysts",
+  "source": "onet",
+  "weights": {
+   "cause": 0.98,
+   "systems": 0.82,
+   "judgement": 0.98,
+   "sequencing": 0.81,
+   "prioritising": 0.91,
+   "resources": 0.73,
+   "precision": 0.57,
+   "vigilance": 0.37,
+   "reliability": 0.52,
+   "persistence": 0.77,
+   "challenge": 0.99,
+   "initiative": 0.93,
+   "fairness": 0.72,
+   "support": 0.61,
+   "empathy": 0.71,
+   "sharing": 1.0,
+   "briefing": 0.97,
+   "negotiation": 0.89,
+   "leading": 0.8,
+   "pressure": 0.68,
+   "flexibility": 0.87,
+   "learning": 0.79,
+   "improvising": 0.86,
+   "ideas": 0.89,
+   "curiosity": 0.88
+  },
+  "suggested": [
+   "sharing",
+   "challenge",
+   "cause",
+   "judgement",
+   "briefing",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Working language",
+    "Management knowledge",
+    "Reading",
+    "Writing"
+   ],
+   "fr": [
+    "Langue de travail",
+    "Connaissances en gestion",
+    "Lecture",
+    "Rédaction"
+   ]
+  },
+  "coverage": 0.7,
+  "rationale": "O*NET 30.3 13-1111.00 Management Analysts. Stands out for: Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.7, Work With or Contribute to a Work Group or Team 4.3); Taking on challenges (Achievement Orientation +2.3); Finding causes (Analyzing Data or Information 4.4, Problem Sensitivity 4.1); Judgement (Making Decisions and Solving Problems 4.6, Critical Thinking 4.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "project-manager",
+  "title": {
+   "en": "Project manager",
+   "fr": "Chef / cheffe de projet"
+  },
+  "aliases": {
+   "en": [
+    "project lead",
+    "programme manager",
+    "PMO",
+    "project coordinator",
+    "IT project manager",
+    "scrum master",
+    "delivery manager"
+   ],
+   "fr": [
+    "chef de projet",
+    "cheffe de projet",
+    "responsable de projet",
+    "directeur de projet",
+    "coordinateur de projet",
+    "coordinatrice de projet",
+    "scrum master",
+    "PMO",
+    "chef de projet informatique"
+   ]
+  },
+  "sector": "project-product",
+  "onet": "13-1082.00",
+  "onetTitle": "Project Management Specialists",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.88,
+   "systems": 0.85,
+   "judgement": 0.93,
+   "sequencing": 0.96,
+   "prioritising": 0.96,
+   "resources": 0.87,
+   "precision": 0.68,
+   "vigilance": 0.55,
+   "reliability": 0.83,
+   "persistence": 0.96,
+   "challenge": 0.94,
+   "initiative": 0.9,
+   "fairness": 0.66,
+   "support": 0.75,
+   "empathy": 0.69,
+   "sharing": 1.0,
+   "briefing": 0.88,
+   "negotiation": 0.88,
+   "leading": 0.95,
+   "pressure": 0.87,
+   "flexibility": 0.87,
+   "learning": 0.83,
+   "improvising": 0.73,
+   "ideas": 0.8,
+   "curiosity": 0.61
+  },
+  "suggested": [
+   "sharing",
+   "sequencing",
+   "prioritising",
+   "persistence",
+   "leading",
+   "challenge"
+  ],
+  "blindSpots": {
+   "en": [
+    "Management knowledge",
+    "Self-confidence",
+    "Working language",
+    "Reading"
+   ],
+   "fr": [
+    "Connaissances en gestion",
+    "Confiance en soi",
+    "Langue de travail",
+    "Lecture"
+   ]
+  },
+  "coverage": 0.8,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 13-1082.00 Project Management Specialists. O*NET 30.3 publishes only work styles for this SOC; the rest is the mean of IT Project Managers, Management Analysts and Construction Managers. Stands out for: Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.6, Work With or Contribute to a Work Group or Team 4.6); Ordering steps (Organizing, Planning, and Prioritizing Work 4.4, Scheduling Work and Activities 4.0); Prioritising (Organizing, Planning, and Prioritizing Work 4.4, Determine Tasks, Priorities and Goals 4.2); Perseverance (Perseverance +2.3). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "product-manager",
+  "title": {
+   "en": "Product manager",
+   "fr": "Product manager / chef de produit"
+  },
+  "aliases": {
+   "en": [
+    "product owner",
+    "PM",
+    "head of product",
+    "technical product manager",
+    "digital product manager"
+   ],
+   "fr": [
+    "chef de produit",
+    "cheffe de produit",
+    "product owner",
+    "responsable produit",
+    "PO",
+    "chef de produit digital"
+   ]
+  },
+  "sector": "project-product",
+  "onet": "11-2021.00",
+  "onetTitle": "Marketing Managers",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.84,
+   "systems": 0.76,
+   "judgement": 0.9,
+   "sequencing": 0.89,
+   "prioritising": 0.97,
+   "resources": 0.83,
+   "precision": 0.47,
+   "vigilance": 0.33,
+   "reliability": 0.55,
+   "persistence": 0.82,
+   "challenge": 0.97,
+   "initiative": 0.93,
+   "fairness": 0.59,
+   "support": 0.65,
+   "empathy": 0.67,
+   "sharing": 1.0,
+   "briefing": 0.87,
+   "negotiation": 0.88,
+   "leading": 0.91,
+   "pressure": 0.75,
+   "flexibility": 0.87,
+   "learning": 0.82,
+   "improvising": 0.81,
+   "ideas": 0.87,
+   "curiosity": 0.8
+  },
+  "suggested": [
+   "sharing",
+   "prioritising",
+   "challenge",
+   "initiative",
+   "leading",
+   "judgement"
+  ],
+  "blindSpots": {
+   "en": [
+    "Working language",
+    "Management knowledge",
+    "Self-confidence",
+    "Reading"
+   ],
+   "fr": [
+    "Langue de travail",
+    "Connaissances en gestion",
+    "Confiance en soi",
+    "Lecture"
+   ]
+  },
+  "coverage": 0.7,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 11-2021.00 Marketing Managers. O*NET files the title under Marketing Managers; mean of Marketing Managers, IT Project Managers and Management Analysts is used because digital product work spans the three. Stands out for: Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.7, Work With or Contribute to a Work Group or Team 4.6); Prioritising (Determine Tasks, Priorities and Goals 4.5, Organizing, Planning, and Prioritizing Work 4.4); Taking on challenges (Achievement Orientation +2.3); Initiative (Freedom to Make Decisions 4.2, Initiative +2.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "hr-officer",
+  "title": {
+   "en": "HR officer / recruiter",
+   "fr": "Chargé / chargée de recrutement et RH"
+  },
+  "aliases": {
+   "en": [
+    "recruiter",
+    "talent acquisition specialist",
+    "HR generalist",
+    "HR specialist",
+    "people partner",
+    "human resources officer"
+   ],
+   "fr": [
+    "chargé de recrutement",
+    "chargée de recrutement",
+    "recruteur",
+    "recruteuse",
+    "chargé RH",
+    "généraliste RH",
+    "gestionnaire RH",
+    "talent acquisition"
+   ]
+  },
+  "sector": "hr",
+  "onet": "13-1071.00",
+  "onetTitle": "Human Resources Specialists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.67,
+   "systems": 0.36,
+   "judgement": 0.78,
+   "sequencing": 0.85,
+   "prioritising": 0.95,
+   "resources": 0.45,
+   "precision": 0.54,
+   "vigilance": 0.36,
+   "reliability": 0.78,
+   "persistence": 0.47,
+   "challenge": 0.57,
+   "initiative": 0.87,
+   "fairness": 0.95,
+   "support": 0.91,
+   "empathy": 0.89,
+   "sharing": 1.0,
+   "briefing": 0.87,
+   "negotiation": 0.89,
+   "leading": 0.7,
+   "pressure": 0.81,
+   "flexibility": 0.6,
+   "learning": 0.75,
+   "improvising": 0.47,
+   "ideas": 0.57,
+   "curiosity": 0.61
+  },
+  "suggested": [
+   "sharing",
+   "prioritising",
+   "support",
+   "negotiation",
+   "initiative",
+   "briefing"
+  ],
+  "blindSpots": {
+   "en": [
+    "HR knowledge",
+    "Administrative procedures",
+    "Liking contact with people",
+    "Understanding speech"
+   ],
+   "fr": [
+    "Connaissances RH",
+    "Procédures administratives",
+    "Goût du contact",
+    "Compréhension de la parole"
+   ]
+  },
+  "coverage": 0.45,
+  "rationale": "O*NET 30.3 13-1071.00 Human Resources Specialists. Stands out for: Sharing information (Work With or Contribute to a Work Group or Team 4.7, Communicating with Supervisors, Peers, or Subordinates 4.7); Prioritising (Determine Tasks, Priorities and Goals 4.5, Organizing, Planning, and Prioritizing Work 4.2); Keeping one’s word (Integrity +2.4, Sincerity +1.7); Backing others up (Cooperation +2.3, Assisting and Caring for Others 3.5). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "hr-manager",
+  "title": {
+   "en": "HR manager",
+   "fr": "Responsable des ressources humaines"
+  },
+  "aliases": {
+   "en": [
+    "head of people",
+    "HR director",
+    "HR business partner",
+    "people manager HR",
+    "CHRO"
+   ],
+   "fr": [
+    "RRH",
+    "DRH",
+    "directeur des ressources humaines",
+    "directrice des ressources humaines",
+    "responsable RH",
+    "HRBP"
+   ]
+  },
+  "sector": "hr",
+  "onet": "11-3121.00",
+  "onetTitle": "Human Resources Managers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.86,
+   "systems": 0.68,
+   "judgement": 0.95,
+   "sequencing": 0.83,
+   "prioritising": 0.97,
+   "resources": 0.78,
+   "precision": 0.53,
+   "vigilance": 0.43,
+   "reliability": 0.72,
+   "persistence": 0.81,
+   "challenge": 0.7,
+   "initiative": 0.87,
+   "fairness": 0.96,
+   "support": 0.82,
+   "empathy": 0.89,
+   "sharing": 1.0,
+   "briefing": 0.96,
+   "negotiation": 0.96,
+   "leading": 0.96,
+   "pressure": 0.87,
+   "flexibility": 0.76,
+   "learning": 0.87,
+   "improvising": 0.55,
+   "ideas": 0.86,
+   "curiosity": 0.52
+  },
+  "suggested": [
+   "sharing",
+   "prioritising",
+   "briefing",
+   "negotiation",
+   "leading",
+   "judgement"
+  ],
+  "blindSpots": {
+   "en": [
+    "HR knowledge",
+    "Reading",
+    "Management knowledge",
+    "Clear speech"
+   ],
+   "fr": [
+    "Connaissances RH",
+    "Lecture",
+    "Connaissances en gestion",
+    "Élocution claire"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 11-3121.00 Human Resources Managers. Stands out for: Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.7, Work With or Contribute to a Work Group or Team 4.5); Prioritising (Organizing, Planning, and Prioritizing Work 4.5, Determine Tasks, Priorities and Goals 4.3); Keeping one’s word (Integrity +2.9, Sincerity +1.9); Listening and briefing (Oral Expression 4.5, Active Listening 4.4). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "trainer",
+  "title": {
+   "en": "Trainer / learning specialist",
+   "fr": "Formateur / formatrice"
+  },
+  "aliases": {
+   "en": [
+    "learning and development specialist",
+    "L&D specialist",
+    "corporate trainer",
+    "instructional designer",
+    "coach",
+    "facilitator"
+   ],
+   "fr": [
+    "formateur",
+    "formatrice",
+    "formateur d’adultes",
+    "responsable formation",
+    "chargé de formation",
+    "ingénieur pédagogique",
+    "coach professionnel"
+   ]
+  },
+  "sector": "hr",
+  "onet": "13-1151.00",
+  "onetTitle": "Training and Development Specialists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.72,
+   "systems": 0.61,
+   "judgement": 0.82,
+   "sequencing": 0.73,
+   "prioritising": 0.92,
+   "resources": 0.67,
+   "precision": 0.35,
+   "vigilance": 0.22,
+   "reliability": 0.44,
+   "persistence": 0.65,
+   "challenge": 0.86,
+   "initiative": 0.94,
+   "fairness": 0.7,
+   "support": 0.82,
+   "empathy": 0.91,
+   "sharing": 0.98,
+   "briefing": 1.0,
+   "negotiation": 0.77,
+   "leading": 0.81,
+   "pressure": 0.65,
+   "flexibility": 0.83,
+   "learning": 0.98,
+   "improvising": 0.84,
+   "ideas": 0.93,
+   "curiosity": 0.88
+  },
+  "suggested": [
+   "briefing",
+   "sharing",
+   "learning",
+   "initiative",
+   "ideas",
+   "prioritising"
+  ],
+  "blindSpots": {
+   "en": [
+    "Teaching knowledge",
+    "Teaching others",
+    "Teaching strategies",
+    "Liking contact with people"
+   ],
+   "fr": [
+    "Connaissances pédagogiques",
+    "Enseigner aux autres",
+    "Stratégies d’apprentissage",
+    "Goût du contact"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 13-1151.00 Training and Development Specialists. Stands out for: Listening and briefing (Speaking 4.4, Interpreting the Meaning of Information for Others 4.2); Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.6, Work With or Contribute to a Work Group or Team 4.3); Learning new tasks (Updating and Using Relevant Knowledge 4.3, Active Learning 3.9); Initiative (Freedom to Make Decisions 4.3, Initiative +1.9). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "nurse",
+  "title": {
+   "en": "Registered nurse",
+   "fr": "Infirmier / infirmière"
+  },
+  "aliases": {
+   "en": [
+    "RN",
+    "staff nurse",
+    "clinical nurse",
+    "ward nurse",
+    "home care nurse"
+   ],
+   "fr": [
+    "infirmier",
+    "infirmière",
+    "IDE",
+    "infirmier diplômé",
+    "infirmière en soins généraux",
+    "infirmier à domicile",
+    "soignant",
+    "soignante"
+   ]
+  },
+  "sector": "healthcare",
+  "onet": "29-1141.00",
+  "onetTitle": "Registered Nurses",
+  "source": "onet",
+  "weights": {
+   "cause": 0.82,
+   "systems": 0.76,
+   "judgement": 0.92,
+   "sequencing": 0.85,
+   "prioritising": 0.81,
+   "resources": 0.26,
+   "precision": 0.91,
+   "vigilance": 0.84,
+   "reliability": 0.98,
+   "persistence": 0.85,
+   "challenge": 0.42,
+   "initiative": 0.6,
+   "fairness": 0.93,
+   "support": 1.0,
+   "empathy": 0.91,
+   "sharing": 1.0,
+   "briefing": 0.86,
+   "negotiation": 0.68,
+   "leading": 0.78,
+   "pressure": 0.87,
+   "flexibility": 0.8,
+   "learning": 0.89,
+   "improvising": 0.65,
+   "ideas": 0.67,
+   "curiosity": 0.58
+  },
+  "suggested": [
+   "support",
+   "sharing",
+   "reliability",
+   "judgement",
+   "precision",
+   "empathy"
+  ],
+  "blindSpots": {
+   "en": [
+    "Psychology knowledge",
+    "Medical knowledge",
+    "Customer service knowledge",
+    "Liking contact with people"
+   ],
+   "fr": [
+    "Connaissances en psychologie",
+    "Connaissances médicales",
+    "Connaissance du service client",
+    "Goût du contact"
+   ]
+  },
+  "coverage": 0.8,
+  "rationale": "O*NET 30.3 29-1141.00 Registered Nurses. Stands out for: Backing others up (Assisting and Caring for Others 4.9, Cooperation +2.6); Sharing information (Work With or Contribute to a Work Group or Team 4.9, Communicating with Supervisors, Peers, or Subordinates 4.6); Reliability (Dependability +2.9, Cautiousness +2.3); Keeping one’s word (Integrity +2.5, Sincerity +2.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "care-assistant",
+  "title": {
+   "en": "Nursing or care assistant",
+   "fr": "Aide-soignant / aide-soignante"
+  },
+  "aliases": {
+   "en": [
+    "nursing assistant",
+    "healthcare assistant",
+    "caregiver",
+    "care worker",
+    "home care aide"
+   ],
+   "fr": [
+    "aide-soignant",
+    "aide-soignante",
+    "ASSC",
+    "assistant en soins",
+    "auxiliaire de vie",
+    "auxiliaire de santé",
+    "aide à domicile"
+   ]
+  },
+  "sector": "healthcare",
+  "onet": "31-1131.00",
+  "onetTitle": "Nursing Assistants",
+  "source": "onet",
+  "weights": {
+   "cause": 0.44,
+   "systems": 0.32,
+   "judgement": 0.4,
+   "sequencing": 0.42,
+   "prioritising": 0.42,
+   "resources": 0.19,
+   "precision": 0.51,
+   "vigilance": 0.61,
+   "reliability": 0.74,
+   "persistence": 0.7,
+   "challenge": 0.21,
+   "initiative": 0.38,
+   "fairness": 0.88,
+   "support": 1.0,
+   "empathy": 0.97,
+   "sharing": 0.8,
+   "briefing": 0.54,
+   "negotiation": 0.35,
+   "leading": 0.29,
+   "pressure": 0.78,
+   "flexibility": 0.4,
+   "learning": 0.46,
+   "improvising": 0.23,
+   "ideas": 0.29,
+   "curiosity": 0.14
+  },
+  "suggested": [
+   "support",
+   "empathy",
+   "reliability",
+   "persistence",
+   "briefing",
+   "precision"
+  ],
+  "blindSpots": {
+   "en": [
+    "Optimism",
+    "Humility",
+    "Liking contact with people",
+    "Physical strength"
+   ],
+   "fr": [
+    "Optimisme",
+    "Humilité",
+    "Goût du contact",
+    "Force physique"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 31-1131.00 Nursing Assistants. Stands out for: Backing others up (Cooperation +2.8, Assisting and Caring for Others 4.6); Understanding others (Empathy +3.0, Social Perceptiveness 3.6); Keeping one’s word (Integrity +2.2, Sincerity +2.1); Sharing information (Work With or Contribute to a Work Group or Team 4.7, Communicating with Supervisors, Peers, or Subordinates 4.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "physician",
+  "title": {
+   "en": "Physician (general practice)",
+   "fr": "Médecin généraliste"
+  },
+  "aliases": {
+   "en": [
+    "doctor",
+    "GP",
+    "general practitioner",
+    "family doctor",
+    "medical doctor"
+   ],
+   "fr": [
+    "médecin",
+    "docteur",
+    "médecin de famille",
+    "médecin traitant",
+    "généraliste"
+   ]
+  },
+  "sector": "healthcare",
+  "onet": "29-1215.00",
+  "onetTitle": "Family Medicine Physicians",
+  "source": "onet",
+  "weights": {
+   "cause": 0.98,
+   "systems": 0.57,
+   "judgement": 0.92,
+   "sequencing": 0.37,
+   "prioritising": 0.85,
+   "resources": 0.1,
+   "precision": 0.86,
+   "vigilance": 0.84,
+   "reliability": 1.0,
+   "persistence": 0.89,
+   "challenge": 0.8,
+   "initiative": 0.94,
+   "fairness": 0.99,
+   "support": 1.0,
+   "empathy": 0.93,
+   "sharing": 0.88,
+   "briefing": 0.99,
+   "negotiation": 0.53,
+   "leading": 0.55,
+   "pressure": 0.95,
+   "flexibility": 0.71,
+   "learning": 1.0,
+   "improvising": 0.67,
+   "ideas": 0.42,
+   "curiosity": 0.86
+  },
+  "suggested": [
+   "reliability",
+   "support",
+   "learning",
+   "briefing",
+   "cause",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Medical knowledge",
+    "Working language",
+    "Counselling knowledge",
+    "Psychology knowledge"
+   ],
+   "fr": [
+    "Connaissances médicales",
+    "Langue de travail",
+    "Connaissances en accompagnement",
+    "Connaissances en psychologie"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 29-1215.00 Family Medicine Physicians. Stands out for: Reliability (Dependability +2.9, Cautiousness +2.5); Backing others up (Assisting and Caring for Others 5.0, Cooperation +2.6); Learning new tasks (Updating and Using Relevant Knowledge 4.9, Active Learning 4.0); Keeping one’s word (Integrity +2.9, Sincerity +2.3). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "paramedic",
+  "title": {
+   "en": "Paramedic",
+   "fr": "Ambulancier / ambulancière"
+  },
+  "aliases": {
+   "en": [
+    "ambulance technician",
+    "EMT",
+    "emergency medical technician",
+    "rescue paramedic"
+   ],
+   "fr": [
+    "ambulancier",
+    "ambulancière",
+    "secouriste",
+    "technicien ambulancier",
+    "ambulancière diplômée ES"
+   ]
+  },
+  "sector": "healthcare",
+  "onet": "29-2043.00",
+  "onetTitle": "Paramedics",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.73,
+   "systems": 0.76,
+   "judgement": 0.88,
+   "sequencing": 0.71,
+   "prioritising": 0.68,
+   "resources": 0.43,
+   "precision": 0.79,
+   "vigilance": 0.8,
+   "reliability": 0.87,
+   "persistence": 0.94,
+   "challenge": 0.24,
+   "initiative": 0.38,
+   "fairness": 0.69,
+   "support": 0.92,
+   "empathy": 0.86,
+   "sharing": 0.94,
+   "briefing": 0.69,
+   "negotiation": 0.64,
+   "leading": 0.74,
+   "pressure": 1.0,
+   "flexibility": 0.85,
+   "learning": 0.83,
+   "improvising": 0.58,
+   "ideas": 0.58,
+   "curiosity": 0.55
+  },
+  "suggested": [
+   "persistence",
+   "sharing",
+   "support",
+   "judgement",
+   "reliability",
+   "flexibility"
+  ],
+  "blindSpots": {
+   "en": [
+    "Medical knowledge",
+    "Customer service knowledge",
+    "Psychology knowledge",
+    "Safety and security knowledge"
+   ],
+   "fr": [
+    "Connaissances médicales",
+    "Connaissance du service client",
+    "Connaissances en psychologie",
+    "Connaissances en sécurité"
+   ]
+  },
+  "coverage": 0.55,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 29-2043.00 Paramedics. O*NET 30.3 publishes only work styles for this SOC; the rest is the mean of Registered Nurses and Firefighters. Stands out for: Working under pressure (Stress Tolerance +3.0, Self-Control +3.0); Perseverance (Perseverance +2.3); Sharing information (Work With or Contribute to a Work Group or Team 4.8, Communicating with Supervisors, Peers, or Subordinates 4.3); Backing others up (Assisting and Caring for Others 4.7, Cooperation +2.3). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "research-scientist",
+  "title": {
+   "en": "Research scientist",
+   "fr": "Chercheur / chercheuse"
+  },
+  "aliases": {
+   "en": [
+    "researcher",
+    "scientist",
+    "postdoc",
+    "R&D scientist",
+    "research engineer",
+    "clinical researcher"
+   ],
+   "fr": [
+    "chercheur",
+    "chercheuse",
+    "ingénieur de recherche",
+    "ingénieure R&D",
+    "scientifique",
+    "post-doctorant",
+    "chargé de recherche"
+   ]
+  },
+  "sector": "research",
+  "onet": "19-1042.00",
+  "onetTitle": "Medical Scientists, Except Epidemiologists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.82,
+   "systems": 0.7,
+   "judgement": 0.73,
+   "sequencing": 0.84,
+   "prioritising": 0.71,
+   "resources": 0.4,
+   "precision": 0.65,
+   "vigilance": 0.7,
+   "reliability": 0.87,
+   "persistence": 0.82,
+   "challenge": 0.86,
+   "initiative": 0.78,
+   "fairness": 0.68,
+   "support": 0.49,
+   "empathy": 0.43,
+   "sharing": 0.8,
+   "briefing": 0.77,
+   "negotiation": 0.36,
+   "leading": 0.55,
+   "pressure": 0.6,
+   "flexibility": 0.78,
+   "learning": 0.92,
+   "improvising": 0.78,
+   "ideas": 0.76,
+   "curiosity": 1.0
+  },
+  "suggested": [
+   "learning",
+   "reliability",
+   "challenge",
+   "sequencing",
+   "cause",
+   "persistence"
+  ],
+  "blindSpots": {
+   "en": [
+    "Biology",
+    "Writing",
+    "Scientific method",
+    "Clear speech"
+   ],
+   "fr": [
+    "Biologie",
+    "Rédaction",
+    "Méthode scientifique",
+    "Élocution claire"
+   ]
+  },
+  "coverage": 0.75,
+  "rationale": "O*NET 30.3 19-1042.00 Medical Scientists, Except Epidemiologists. Stands out for: Curiosity (Intellectual Curiosity +3.0); Learning new tasks (Updating and Using Relevant Knowledge 4.6, Active Learning 4.1); Reliability (Dependability +2.6, Cautiousness +2.5); Taking on challenges (Achievement Orientation +2.2). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "lab-technician",
+  "title": {
+   "en": "Laboratory technician",
+   "fr": "Technicien / technicienne de laboratoire"
+  },
+  "aliases": {
+   "en": [
+    "lab technician",
+    "laboratory assistant",
+    "biological technician",
+    "medical laboratory technician",
+    "lab analyst"
+   ],
+   "fr": [
+    "laborantin",
+    "laborantine",
+    "technicien de laboratoire",
+    "technicienne de laboratoire",
+    "technicien en analyses biomédicales",
+    "préparateur de laboratoire"
+   ]
+  },
+  "sector": "research",
+  "onet": "19-4021.00",
+  "onetTitle": "Biological Technicians",
+  "source": "onet",
+  "weights": {
+   "cause": 0.97,
+   "systems": 0.85,
+   "judgement": 0.56,
+   "sequencing": 0.82,
+   "prioritising": 0.64,
+   "resources": 0.67,
+   "precision": 0.9,
+   "vigilance": 0.8,
+   "reliability": 1.0,
+   "persistence": 0.62,
+   "challenge": 0.72,
+   "initiative": 0.59,
+   "fairness": 0.55,
+   "support": 0.47,
+   "empathy": 0.28,
+   "sharing": 0.61,
+   "briefing": 0.73,
+   "negotiation": 0.21,
+   "leading": 0.2,
+   "pressure": 0.38,
+   "flexibility": 0.69,
+   "learning": 0.93,
+   "improvising": 0.69,
+   "ideas": 0.69,
+   "curiosity": 0.92
+  },
+  "suggested": [
+   "reliability",
+   "cause",
+   "learning",
+   "precision",
+   "sequencing",
+   "briefing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Biology",
+    "Scientific method",
+    "Reading",
+    "Near vision"
+   ],
+   "fr": [
+    "Biologie",
+    "Méthode scientifique",
+    "Lecture",
+    "Vision de près"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 19-4021.00 Biological Technicians. Stands out for: Reliability (Dependability +2.6, Cautiousness +2.1); Finding causes (Analyzing Data or Information 4.4, Inductive Reasoning 3.9); Learning new tasks (Updating and Using Relevant Knowledge 3.9, Active Learning 3.5); Curiosity (Intellectual Curiosity +1.9). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "primary-teacher",
+  "title": {
+   "en": "Primary school teacher",
+   "fr": "Professeur / professeure des écoles"
+  },
+  "aliases": {
+   "en": [
+    "elementary teacher",
+    "primary teacher",
+    "school teacher",
+    "class teacher"
+   ],
+   "fr": [
+    "professeur des écoles",
+    "enseignant primaire",
+    "enseignante primaire",
+    "instituteur",
+    "institutrice",
+    "maître d’école",
+    "maîtresse"
+   ]
+  },
+  "sector": "education",
+  "onet": "25-2021.00",
+  "onetTitle": "Elementary School Teachers, Except Special Education",
+  "source": "onet",
+  "weights": {
+   "cause": 0.68,
+   "systems": 0.48,
+   "judgement": 0.75,
+   "sequencing": 0.9,
+   "prioritising": 0.79,
+   "resources": 0.15,
+   "precision": 0.29,
+   "vigilance": 0.25,
+   "reliability": 0.67,
+   "persistence": 0.91,
+   "challenge": 0.78,
+   "initiative": 0.7,
+   "fairness": 1.0,
+   "support": 0.96,
+   "empathy": 0.98,
+   "sharing": 0.96,
+   "briefing": 0.9,
+   "negotiation": 0.79,
+   "leading": 0.78,
+   "pressure": 0.89,
+   "flexibility": 0.8,
+   "learning": 0.85,
+   "improvising": 0.59,
+   "ideas": 0.92,
+   "curiosity": 0.63
+  },
+  "suggested": [
+   "empathy",
+   "support",
+   "sharing",
+   "ideas",
+   "persistence",
+   "sequencing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Working language",
+    "Teaching knowledge",
+    "Optimism",
+    "Liking contact with people"
+   ],
+   "fr": [
+    "Langue de travail",
+    "Connaissances pédagogiques",
+    "Optimisme",
+    "Goût du contact"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 25-2021.00 Elementary School Teachers, Except Special Education. Stands out for: Keeping one’s word (Integrity +2.5, Sincerity +2.3); Understanding others (Empathy +2.5, Social Perceptiveness 4.0); Backing others up (Cooperation +2.5, Assisting and Caring for Others 4.1); Sharing information (Work With or Contribute to a Work Group or Team 5.0, Coordination 3.9). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "secondary-teacher",
+  "title": {
+   "en": "Secondary school teacher",
+   "fr": "Enseignant / enseignante du secondaire"
+  },
+  "aliases": {
+   "en": [
+    "high school teacher",
+    "subject teacher",
+    "lecturer",
+    "college teacher"
+   ],
+   "fr": [
+    "professeur de collège",
+    "professeur de lycée",
+    "enseignant secondaire",
+    "enseignante secondaire",
+    "prof",
+    "maître de gymnase"
+   ]
+  },
+  "sector": "education",
+  "onet": "25-2031.00",
+  "onetTitle": "Secondary School Teachers, Except Special and Career/Technical Education",
+  "source": "onet",
+  "weights": {
+   "cause": 0.76,
+   "systems": 0.5,
+   "judgement": 0.88,
+   "sequencing": 0.94,
+   "prioritising": 0.88,
+   "resources": 0.46,
+   "precision": 0.4,
+   "vigilance": 0.31,
+   "reliability": 0.62,
+   "persistence": 0.96,
+   "challenge": 0.87,
+   "initiative": 0.8,
+   "fairness": 0.96,
+   "support": 0.9,
+   "empathy": 1.0,
+   "sharing": 0.94,
+   "briefing": 0.88,
+   "negotiation": 0.84,
+   "leading": 0.85,
+   "pressure": 0.9,
+   "flexibility": 0.88,
+   "learning": 0.93,
+   "improvising": 0.66,
+   "ideas": 0.93,
+   "curiosity": 0.72
+  },
+  "suggested": [
+   "empathy",
+   "persistence",
+   "sequencing",
+   "sharing",
+   "learning",
+   "ideas"
+  ],
+  "blindSpots": {
+   "en": [
+    "Teaching knowledge",
+    "Optimism",
+    "Teaching others",
+    "Working language"
+   ],
+   "fr": [
+    "Connaissances pédagogiques",
+    "Optimisme",
+    "Enseigner aux autres",
+    "Langue de travail"
+   ]
+  },
+  "coverage": 0.55,
+  "rationale": "O*NET 30.3 25-2031.00 Secondary School Teachers, Except Special and Career/Technical Education. Stands out for: Understanding others (Empathy +2.3, Social Perceptiveness 3.9); Perseverance (Perseverance +2.1); Keeping one’s word (Integrity +2.2, Sincerity +2.0); Ordering steps (Organizing, Planning, and Prioritizing Work 4.2, Scheduling Work and Activities 3.7). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "warehouse-worker",
+  "title": {
+   "en": "Warehouse worker / order picker",
+   "fr": "Préparateur / préparatrice de commandes"
+  },
+  "aliases": {
+   "en": [
+    "warehouse operative",
+    "order picker",
+    "stocker",
+    "warehouse clerk",
+    "forklift operator",
+    "logistics operative"
+   ],
+   "fr": [
+    "magasinier",
+    "magasinière",
+    "préparateur de commandes",
+    "agent logistique",
+    "manutentionnaire",
+    "cariste",
+    "opérateur logistique",
+    "logisticien CFC"
+   ]
+  },
+  "sector": "logistics",
+  "onet": "53-7065.00",
+  "onetTitle": "Stockers and Order Fillers",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.48,
+   "systems": 0.46,
+   "judgement": 0.51,
+   "sequencing": 0.69,
+   "prioritising": 0.91,
+   "resources": 0.61,
+   "precision": 0.73,
+   "vigilance": 0.78,
+   "reliability": 0.78,
+   "persistence": 0.41,
+   "challenge": 0.32,
+   "initiative": 0.53,
+   "fairness": 0.52,
+   "support": 0.76,
+   "empathy": 0.51,
+   "sharing": 1.0,
+   "briefing": 0.68,
+   "negotiation": 0.63,
+   "leading": 0.53,
+   "pressure": 0.48,
+   "flexibility": 0.36,
+   "learning": 0.49,
+   "improvising": 0.22,
+   "ideas": 0.49,
+   "curiosity": 0.09
+  },
+  "suggested": [
+   "sharing",
+   "prioritising",
+   "reliability",
+   "support",
+   "precision",
+   "sequencing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Physical strength",
+    "Transport knowledge",
+    "Bending and reaching",
+    "Body coordination"
+   ],
+   "fr": [
+    "Force physique",
+    "Connaissances en transport",
+    "Souplesse du corps",
+    "Coordination des mouvements"
+   ]
+  },
+  "coverage": 0.0,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 53-7065.00 Stockers and Order Fillers. The O*NET occupation mixes shop shelf-stocking and picking; mean of Stockers and Order Fillers, Hand Material Movers, and Shipping, Receiving and Inventory Clerks. Stands out for: Sharing information (Work With or Contribute to a Work Group or Team 4.2, Communicating with Supervisors, Peers, or Subordinates 3.9); Prioritising (Determine Tasks, Priorities and Goals 4.0, Organizing, Planning, and Prioritizing Work 3.6); Steady attention (Inspecting Equipment, Structures, or Materials 3.4, Selective Attention 3.0); Reliability (Dependability +2.2, Cautiousness +1.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "truck-driver",
+  "title": {
+   "en": "Truck driver",
+   "fr": "Conducteur / conductrice poids lourd"
+  },
+  "aliases": {
+   "en": [
+    "HGV driver",
+    "lorry driver",
+    "long-haul driver",
+    "heavy goods driver"
+   ],
+   "fr": [
+    "chauffeur poids lourd",
+    "chauffeuse poids lourd",
+    "conducteur routier",
+    "routier",
+    "routière",
+    "chauffeur PL",
+    "chauffeur SPL"
+   ]
+  },
+  "sector": "logistics",
+  "onet": "53-3032.00",
+  "onetTitle": "Heavy and Tractor-Trailer Truck Drivers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.42,
+   "systems": 0.59,
+   "judgement": 0.34,
+   "sequencing": 0.31,
+   "prioritising": 0.42,
+   "resources": 0.32,
+   "precision": 0.59,
+   "vigilance": 0.98,
+   "reliability": 1.0,
+   "persistence": 0.73,
+   "challenge": 0.32,
+   "initiative": 0.47,
+   "fairness": 0.41,
+   "support": 0.25,
+   "empathy": 0.21,
+   "sharing": 0.4,
+   "briefing": 0.26,
+   "negotiation": 0.21,
+   "leading": 0.13,
+   "pressure": 0.66,
+   "flexibility": 0.4,
+   "learning": 0.3,
+   "improvising": 0.31,
+   "ideas": 0.19,
+   "curiosity": 0.05
+  },
+  "suggested": [
+   "reliability",
+   "persistence",
+   "cause",
+   "precision",
+   "initiative",
+   "prioritising"
+  ],
+  "blindSpots": {
+   "en": [
+    "Far vision",
+    "Transport knowledge",
+    "Tracking moving objects",
+    "Finding the way"
+   ],
+   "fr": [
+    "Vision de loin",
+    "Connaissances en transport",
+    "Suivi d’objets en mouvement",
+    "Orientation dans l’espace"
+   ]
+  },
+  "coverage": 0.25,
+  "rationale": "O*NET 30.3 53-3032.00 Heavy and Tractor-Trailer Truck Drivers. Stands out for: Reliability (Dependability +2.6, Cautiousness +2.6); Steady attention (Cautiousness +2.6, Inspecting Equipment, Structures, or Materials 4.4); Perseverance (Perseverance +1.8); Working under pressure (Time Pressure 4.2, Stress Tolerance +1.6). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "delivery-driver",
+  "title": {
+   "en": "Delivery driver",
+   "fr": "Chauffeur-livreur / chauffeuse-livreuse"
+  },
+  "aliases": {
+   "en": [
+    "courier",
+    "van driver",
+    "light truck driver",
+    "parcel driver",
+    "delivery courier"
+   ],
+   "fr": [
+    "chauffeur-livreur",
+    "chauffeuse-livreuse",
+    "livreur",
+    "livreuse",
+    "coursier",
+    "conducteur VL"
+   ]
+  },
+  "sector": "logistics",
+  "onet": "53-3033.00",
+  "onetTitle": "Light Truck Drivers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.49,
+   "systems": 0.56,
+   "judgement": 0.52,
+   "sequencing": 0.62,
+   "prioritising": 0.51,
+   "resources": 0.33,
+   "precision": 0.67,
+   "vigilance": 0.95,
+   "reliability": 1.0,
+   "persistence": 0.45,
+   "challenge": 0.35,
+   "initiative": 0.33,
+   "fairness": 0.57,
+   "support": 0.64,
+   "empathy": 0.54,
+   "sharing": 0.55,
+   "briefing": 0.59,
+   "negotiation": 0.43,
+   "leading": 0.27,
+   "pressure": 0.67,
+   "flexibility": 0.3,
+   "learning": 0.47,
+   "improvising": 0.21,
+   "ideas": 0.38,
+   "curiosity": 0.07
+  },
+  "suggested": [
+   "reliability",
+   "precision",
+   "support",
+   "sequencing",
+   "briefing",
+   "cause"
+  ],
+  "blindSpots": {
+   "en": [
+    "Finding the way",
+    "Far vision",
+    "Body coordination",
+    "Transport knowledge"
+   ],
+   "fr": [
+    "Orientation dans l’espace",
+    "Vision de loin",
+    "Coordination des mouvements",
+    "Connaissances en transport"
+   ]
+  },
+  "coverage": 0.05,
+  "rationale": "O*NET 30.3 53-3033.00 Light Truck Drivers. Stands out for: Reliability (Dependability +2.6, Cautiousness +1.8); Steady attention (Inspecting Equipment, Structures, or Materials 4.4, Cautiousness +1.8); Attention to detail (Importance of Being Exact or Accurate 4.3, Attention to Detail +1.8); Working under pressure (Time Pressure 4.2, Self-Control +1.3). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "logistics-coordinator",
+  "title": {
+   "en": "Logistics coordinator",
+   "fr": "Coordinateur / coordinatrice logistique"
+  },
+  "aliases": {
+   "en": [
+    "logistician",
+    "supply chain planner",
+    "transport planner",
+    "supply chain manager",
+    "dispatcher",
+    "procurement planner"
+   ],
+   "fr": [
+    "logisticien",
+    "logisticienne",
+    "responsable logistique",
+    "planificateur transport",
+    "approvisionneur",
+    "approvisionneuse",
+    "gestionnaire supply chain",
+    "affréteur"
+   ]
+  },
+  "sector": "logistics",
+  "onet": "13-1081.00",
+  "onetTitle": "Logisticians",
+  "source": "onet",
+  "weights": {
+   "cause": 0.88,
+   "systems": 0.7,
+   "judgement": 0.79,
+   "sequencing": 0.98,
+   "prioritising": 0.86,
+   "resources": 0.83,
+   "precision": 0.61,
+   "vigilance": 0.43,
+   "reliability": 0.82,
+   "persistence": 0.77,
+   "challenge": 0.81,
+   "initiative": 0.81,
+   "fairness": 0.65,
+   "support": 0.64,
+   "empathy": 0.67,
+   "sharing": 1.0,
+   "briefing": 0.78,
+   "negotiation": 0.84,
+   "leading": 0.88,
+   "pressure": 0.78,
+   "flexibility": 0.68,
+   "learning": 0.72,
+   "improvising": 0.61,
+   "ideas": 0.78,
+   "curiosity": 0.59
+  },
+  "suggested": [
+   "sharing",
+   "sequencing",
+   "cause",
+   "leading",
+   "prioritising",
+   "negotiation"
+  ],
+  "blindSpots": {
+   "en": [
+    "Transport knowledge",
+    "Management knowledge",
+    "Understanding speech",
+    "Geography"
+   ],
+   "fr": [
+    "Connaissances en transport",
+    "Connaissances en gestion",
+    "Compréhension de la parole",
+    "Géographie"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 13-1081.00 Logisticians. Stands out for: Sharing information (Work With or Contribute to a Work Group or Team 4.6, Communicating with Supervisors, Peers, or Subordinates 4.4); Ordering steps (Organizing, Planning, and Prioritizing Work 4.4, Information Ordering 4.0); Finding causes (Inductive Reasoning 4.0, Problem Sensitivity 4.0); Leading and delegating (Guiding, Directing, and Motivating Subordinates 3.7, Coordinating the Work and Activities of Others 3.7). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "construction-site-manager",
+  "title": {
+   "en": "Construction manager",
+   "fr": "Conducteur / conductrice de travaux"
+  },
+  "aliases": {
+   "en": [
+    "site manager",
+    "construction project manager",
+    "works manager",
+    "building site manager"
+   ],
+   "fr": [
+    "conducteur de travaux",
+    "conductrice de travaux",
+    "directeur de travaux",
+    "responsable de chantier",
+    "chef de projet construction"
+   ]
+  },
+  "sector": "construction",
+  "onet": "11-9021.00",
+  "onetTitle": "Construction Managers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.87,
+   "systems": 0.89,
+   "judgement": 0.92,
+   "sequencing": 0.99,
+   "prioritising": 0.93,
+   "resources": 0.92,
+   "precision": 0.81,
+   "vigilance": 0.85,
+   "reliability": 0.87,
+   "persistence": 0.95,
+   "challenge": 0.89,
+   "initiative": 0.92,
+   "fairness": 0.68,
+   "support": 0.7,
+   "empathy": 0.61,
+   "sharing": 0.99,
+   "briefing": 0.77,
+   "negotiation": 0.9,
+   "leading": 1.0,
+   "pressure": 0.85,
+   "flexibility": 0.85,
+   "learning": 0.87,
+   "improvising": 0.75,
+   "ideas": 0.71,
+   "curiosity": 0.5
+  },
+  "suggested": [
+   "leading",
+   "sequencing",
+   "sharing",
+   "persistence",
+   "prioritising",
+   "judgement"
+  ],
+  "blindSpots": {
+   "en": [
+    "Building knowledge",
+    "Management knowledge",
+    "Mental visualisation",
+    "Engineering knowledge"
+   ],
+   "fr": [
+    "Connaissances du bâtiment",
+    "Connaissances en gestion",
+    "Visualisation dans l’espace",
+    "Connaissances en ingénierie"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "O*NET 30.3 11-9021.00 Construction Managers. Stands out for: Leading and delegating (Leadership Orientation +2.7, Coordinating the Work and Activities of Others 4.2); Ordering steps (Scheduling Work and Activities 4.2, Organizing, Planning, and Prioritizing Work 4.2); Sharing information (Work With or Contribute to a Work Group or Team 4.6, Communicating with Supervisors, Peers, or Subordinates 4.4); Perseverance (Perseverance +2.2). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "site-supervisor",
+  "title": {
+   "en": "Site foreman / forewoman",
+   "fr": "Chef / cheffe de chantier"
+  },
+  "aliases": {
+   "en": [
+    "foreman",
+    "site supervisor",
+    "crew leader construction",
+    "construction supervisor"
+   ],
+   "fr": [
+    "chef de chantier",
+    "cheffe de chantier",
+    "contremaître",
+    "contremaîtresse",
+    "chef d’équipe BTP"
+   ]
+  },
+  "sector": "construction",
+  "onet": "47-1011.00",
+  "onetTitle": "First-Line Supervisors of Construction Trades and Extraction Workers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.59,
+   "systems": 0.73,
+   "judgement": 0.73,
+   "sequencing": 0.91,
+   "prioritising": 0.92,
+   "resources": 0.68,
+   "precision": 0.69,
+   "vigilance": 0.82,
+   "reliability": 0.93,
+   "persistence": 0.91,
+   "challenge": 0.76,
+   "initiative": 0.9,
+   "fairness": 0.61,
+   "support": 0.72,
+   "empathy": 0.59,
+   "sharing": 0.99,
+   "briefing": 0.64,
+   "negotiation": 0.7,
+   "leading": 1.0,
+   "pressure": 0.87,
+   "flexibility": 0.59,
+   "learning": 0.55,
+   "improvising": 0.53,
+   "ideas": 0.63,
+   "curiosity": 0.41
+  },
+  "suggested": [
+   "leading",
+   "sharing",
+   "reliability",
+   "prioritising",
+   "sequencing",
+   "persistence"
+  ],
+  "blindSpots": {
+   "en": [
+    "Building knowledge",
+    "Management knowledge",
+    "Mechanical knowledge",
+    "Design techniques"
+   ],
+   "fr": [
+    "Connaissances du bâtiment",
+    "Connaissances en gestion",
+    "Connaissances en mécanique",
+    "Techniques de conception"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "O*NET 30.3 47-1011.00 First-Line Supervisors of Construction Trades and Extraction Workers. Stands out for: Leading and delegating (Leadership Orientation +3.0, Coordinating the Work and Activities of Others 4.0); Sharing information (Work With or Contribute to a Work Group or Team 4.7, Communicating with Supervisors, Peers, or Subordinates 4.3); Reliability (Dependability +2.6, Cautiousness +2.3); Prioritising (Determine Tasks, Priorities and Goals 4.6, Organizing, Planning, and Prioritizing Work 4.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "electrician",
+  "title": {
+   "en": "Electrician",
+   "fr": "Électricien / électricienne"
+  },
+  "aliases": {
+   "en": [
+    "electrical installer",
+    "industrial electrician",
+    "electrical fitter"
+   ],
+   "fr": [
+    "électricien",
+    "électricienne",
+    "installateur électricien",
+    "électricien bâtiment",
+    "électricien industriel",
+    "monteur électricien"
+   ]
+  },
+  "sector": "construction",
+  "onet": "47-2111.00",
+  "onetTitle": "Electricians",
+  "source": "onet",
+  "weights": {
+   "cause": 0.82,
+   "systems": 0.87,
+   "judgement": 0.77,
+   "sequencing": 0.96,
+   "prioritising": 0.9,
+   "resources": 0.81,
+   "precision": 0.93,
+   "vigilance": 0.9,
+   "reliability": 1.0,
+   "persistence": 0.75,
+   "challenge": 0.53,
+   "initiative": 0.61,
+   "fairness": 0.5,
+   "support": 0.51,
+   "empathy": 0.31,
+   "sharing": 0.93,
+   "briefing": 0.58,
+   "negotiation": 0.61,
+   "leading": 0.81,
+   "pressure": 0.64,
+   "flexibility": 0.42,
+   "learning": 0.85,
+   "improvising": 0.66,
+   "ideas": 0.69,
+   "curiosity": 0.47
+  },
+  "suggested": [
+   "reliability",
+   "sequencing",
+   "precision",
+   "sharing",
+   "prioritising",
+   "cause"
+  ],
+  "blindSpots": {
+   "en": [
+    "Near vision",
+    "Hand dexterity",
+    "Colour vision",
+    "Building knowledge"
+   ],
+   "fr": [
+    "Vision de près",
+    "Dextérité manuelle",
+    "Vision des couleurs",
+    "Connaissances du bâtiment"
+   ]
+  },
+  "coverage": 0.35,
+  "rationale": "O*NET 30.3 47-2111.00 Electricians. Stands out for: Reliability (Dependability +2.6, Cautiousness +2.5); Ordering steps (Organizing, Planning, and Prioritizing Work 4.5, Information Ordering 3.8); Attention to detail (Importance of Being Exact or Accurate 4.7, Attention to Detail +2.5); Sharing information (Communicating with Supervisors, Peers, or Subordinates 4.6, Work With or Contribute to a Work Group or Team 4.5). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "civil-engineer",
+  "title": {
+   "en": "Civil engineer",
+   "fr": "Ingénieur / ingénieure en génie civil"
+  },
+  "aliases": {
+   "en": [
+    "structural engineer",
+    "construction engineer",
+    "site engineer"
+   ],
+   "fr": [
+    "ingénieur génie civil",
+    "ingénieure structure",
+    "ingénieur travaux",
+    "ingénieur bâtiment",
+    "ingénieur BTP"
+   ]
+  },
+  "sector": "construction",
+  "onet": "17-2051.00",
+  "onetTitle": "Civil Engineers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.92,
+   "systems": 0.7,
+   "judgement": 0.8,
+   "sequencing": 1.0,
+   "prioritising": 0.9,
+   "resources": 0.88,
+   "precision": 0.89,
+   "vigilance": 0.86,
+   "reliability": 0.98,
+   "persistence": 0.75,
+   "challenge": 0.89,
+   "initiative": 0.73,
+   "fairness": 0.63,
+   "support": 0.44,
+   "empathy": 0.46,
+   "sharing": 0.83,
+   "briefing": 0.77,
+   "negotiation": 0.72,
+   "leading": 0.91,
+   "pressure": 0.61,
+   "flexibility": 0.83,
+   "learning": 0.78,
+   "improvising": 0.83,
+   "ideas": 0.84,
+   "curiosity": 0.89
+  },
+  "suggested": [
+   "sequencing",
+   "reliability",
+   "cause",
+   "leading",
+   "prioritising",
+   "precision"
+  ],
+  "blindSpots": {
+   "en": [
+    "Design techniques",
+    "Engineering knowledge",
+    "Building knowledge",
+    "Numeracy"
+   ],
+   "fr": [
+    "Techniques de conception",
+    "Connaissances en ingénierie",
+    "Connaissances du bâtiment",
+    "Calcul et mathématiques"
+   ]
+  },
+  "coverage": 0.35,
+  "rationale": "O*NET 30.3 17-2051.00 Civil Engineers. Stands out for: Ordering steps (Scheduling Work and Activities 4.0, Organizing, Planning, and Prioritizing Work 4.0); Reliability (Dependability +2.6, Cautiousness +2.4); Finding causes (Inductive Reasoning 4.0, Problem Sensitivity 4.0); Leading and delegating (Coordinating the Work and Activities of Others 4.1, Leadership Orientation +2.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "maintenance-technician",
+  "title": {
+   "en": "Maintenance technician",
+   "fr": "Technicien / technicienne de maintenance"
+  },
+  "aliases": {
+   "en": [
+    "industrial mechanic",
+    "maintenance mechanic",
+    "field service technician",
+    "service technician",
+    "repair technician"
+   ],
+   "fr": [
+    "technicien de maintenance",
+    "technicienne de maintenance",
+    "mécanicien industriel",
+    "mécanicienne de maintenance",
+    "agent de maintenance",
+    "technicien SAV",
+    "automaticien",
+    "polymécanicien"
+   ]
+  },
+  "sector": "manufacturing",
+  "onet": "49-9041.00",
+  "onetTitle": "Industrial Machinery Mechanics",
+  "source": "onet",
+  "weights": {
+   "cause": 0.75,
+   "systems": 1.0,
+   "judgement": 0.69,
+   "sequencing": 0.55,
+   "prioritising": 0.48,
+   "resources": 0.41,
+   "precision": 0.86,
+   "vigilance": 0.77,
+   "reliability": 0.98,
+   "persistence": 0.82,
+   "challenge": 0.5,
+   "initiative": 0.54,
+   "fairness": 0.39,
+   "support": 0.37,
+   "empathy": 0.23,
+   "sharing": 0.69,
+   "briefing": 0.5,
+   "negotiation": 0.23,
+   "leading": 0.47,
+   "pressure": 0.51,
+   "flexibility": 0.4,
+   "learning": 0.71,
+   "improvising": 0.68,
+   "ideas": 0.63,
+   "curiosity": 0.46
+  },
+  "suggested": [
+   "cause",
+   "reliability",
+   "precision",
+   "persistence",
+   "learning",
+   "judgement"
+  ],
+  "blindSpots": {
+   "en": [
+    "Mechanical knowledge",
+    "Equipment maintenance",
+    "Repairing",
+    "Operating equipment"
+   ],
+   "fr": [
+    "Connaissances en mécanique",
+    "Entretien d’équipements",
+    "Réparation",
+    "Conduite d’équipements"
+   ]
+  },
+  "coverage": 0.25,
+  "rationale": "O*NET 30.3 49-9041.00 Industrial Machinery Mechanics. Stands out for: Steering systems (Monitoring Processes, Materials, or Surroundings 4.1, Operations Monitoring 4.0); Reliability (Dependability +2.6, Cautiousness +2.1); Attention to detail (Attention to Detail +2.6, Quality Control Analysis 3.8); Perseverance (Perseverance +1.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "machine-operator",
+  "title": {
+   "en": "Machinist / CNC operator",
+   "fr": "Opérateur / opératrice sur machine"
+  },
+  "aliases": {
+   "en": [
+    "CNC machinist",
+    "machine operator",
+    "production operator",
+    "toolmaker",
+    "turner",
+    "miller"
+   ],
+   "fr": [
+    "opérateur CNC",
+    "opératrice de production",
+    "usineur",
+    "usineuse",
+    "tourneur-fraiseur",
+    "mécanicien de précision",
+    "conducteur de ligne",
+    "agent de production"
+   ]
+  },
+  "sector": "manufacturing",
+  "onet": "51-4041.00",
+  "onetTitle": "Machinists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.48,
+   "systems": 0.7,
+   "judgement": 0.48,
+   "sequencing": 0.47,
+   "prioritising": 0.54,
+   "resources": 0.4,
+   "precision": 0.94,
+   "vigilance": 0.9,
+   "reliability": 1.0,
+   "persistence": 0.61,
+   "challenge": 0.74,
+   "initiative": 0.47,
+   "fairness": 0.32,
+   "support": 0.22,
+   "empathy": 0.3,
+   "sharing": 0.51,
+   "briefing": 0.38,
+   "negotiation": 0.39,
+   "leading": 0.29,
+   "pressure": 0.39,
+   "flexibility": 0.32,
+   "learning": 0.48,
+   "improvising": 0.62,
+   "ideas": 0.46,
+   "curiosity": 0.48
+  },
+  "suggested": [
+   "reliability",
+   "precision",
+   "challenge",
+   "cause",
+   "improvising",
+   "persistence"
+  ],
+  "blindSpots": {
+   "en": [
+    "Hand dexterity",
+    "Hand steadiness",
+    "Precise machine control",
+    "Tracking moving objects"
+   ],
+   "fr": [
+    "Dextérité manuelle",
+    "Stabilité de la main",
+    "Commande précise de machines",
+    "Suivi d’objets en mouvement"
+   ]
+  },
+  "coverage": 0.25,
+  "rationale": "O*NET 30.3 51-4041.00 Machinists. Stands out for: Reliability (Dependability +2.6, Cautiousness +2.2); Attention to detail (Attention to Detail +2.9, Importance of Being Exact or Accurate 4.6); Steady attention (Inspecting Equipment, Structures, or Materials 4.2, Cautiousness +2.2); Taking on challenges (Achievement Orientation +1.7). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "quality-inspector",
+  "title": {
+   "en": "Quality inspector",
+   "fr": "Contrôleur / contrôleuse qualité"
+  },
+  "aliases": {
+   "en": [
+    "quality controller",
+    "quality technician",
+    "QC inspector",
+    "tester",
+    "inspector"
+   ],
+   "fr": [
+    "contrôleur qualité",
+    "contrôleuse qualité",
+    "technicien qualité",
+    "technicienne qualité",
+    "inspecteur qualité"
+   ]
+  },
+  "sector": "manufacturing",
+  "onet": "51-9061.00",
+  "onetTitle": "Inspectors, Testers, Sorters, Samplers, and Weighers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.46,
+   "systems": 0.57,
+   "judgement": 0.65,
+   "sequencing": 0.36,
+   "prioritising": 0.52,
+   "resources": 0.35,
+   "precision": 1.0,
+   "vigilance": 0.78,
+   "reliability": 0.89,
+   "persistence": 0.31,
+   "challenge": 0.38,
+   "initiative": 0.34,
+   "fairness": 0.45,
+   "support": 0.33,
+   "empathy": 0.27,
+   "sharing": 0.76,
+   "briefing": 0.45,
+   "negotiation": 0.33,
+   "leading": 0.21,
+   "pressure": 0.34,
+   "flexibility": 0.24,
+   "learning": 0.42,
+   "improvising": 0.2,
+   "ideas": 0.32,
+   "curiosity": 0.25
+  },
+  "suggested": [
+   "precision",
+   "reliability",
+   "sharing",
+   "judgement",
+   "cause",
+   "prioritising"
+  ],
+  "blindSpots": {
+   "en": [
+    "Production knowledge",
+    "Spotting hidden shapes",
+    "Mechanical knowledge",
+    "Operating equipment"
+   ],
+   "fr": [
+    "Connaissances en production",
+    "Repérage de formes cachées",
+    "Connaissances en mécanique",
+    "Conduite d’équipements"
+   ]
+  },
+  "coverage": 0.35,
+  "rationale": "O*NET 30.3 51-9061.00 Inspectors, Testers, Sorters, Samplers, and Weighers. Stands out for: Attention to detail (Attention to Detail +3.0, Importance of Being Exact or Accurate 4.5); Reliability (Cautiousness +2.5, Dependability +2.5); Steady attention (Cautiousness +2.5, Inspecting Equipment, Structures, or Materials 4.3); Sharing information (Work With or Contribute to a Work Group or Team 4.5, Communicating with Supervisors, Peers, or Subordinates 4.2). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "process-engineer",
+  "title": {
+   "en": "Process / industrial engineer",
+   "fr": "Ingénieur / ingénieure process"
+  },
+  "aliases": {
+   "en": [
+    "industrial engineer",
+    "manufacturing engineer",
+    "lean engineer",
+    "production engineer",
+    "methods engineer"
+   ],
+   "fr": [
+    "ingénieur process",
+    "ingénieure méthodes",
+    "ingénieur industriel",
+    "ingénieur production",
+    "ingénieur amélioration continue",
+    "ingénieur lean"
+   ]
+  },
+  "sector": "manufacturing",
+  "onet": "17-2112.00",
+  "onetTitle": "Industrial Engineers",
+  "source": "onet",
+  "weights": {
+   "cause": 1.0,
+   "systems": 0.86,
+   "judgement": 0.86,
+   "sequencing": 0.69,
+   "prioritising": 0.84,
+   "resources": 0.77,
+   "precision": 0.74,
+   "vigilance": 0.82,
+   "reliability": 0.77,
+   "persistence": 0.75,
+   "challenge": 1.0,
+   "initiative": 0.92,
+   "fairness": 0.6,
+   "support": 0.48,
+   "empathy": 0.51,
+   "sharing": 0.9,
+   "briefing": 0.87,
+   "negotiation": 0.44,
+   "leading": 0.69,
+   "pressure": 0.6,
+   "flexibility": 0.82,
+   "learning": 0.75,
+   "improvising": 0.97,
+   "ideas": 0.91,
+   "curiosity": 1.0
+  },
+  "suggested": [
+   "cause",
+   "challenge",
+   "improvising",
+   "initiative",
+   "ideas",
+   "sharing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Engineering knowledge",
+    "Production knowledge",
+    "Mechanical knowledge",
+    "Design techniques"
+   ],
+   "fr": [
+    "Connaissances en ingénierie",
+    "Connaissances en production",
+    "Connaissances en mécanique",
+    "Techniques de conception"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 17-2112.00 Industrial Engineers. Stands out for: Finding causes (Inductive Reasoning 4.0, Analyzing Data or Information 3.9); Taking on challenges (Achievement Orientation +2.1); Curiosity (Intellectual Curiosity +2.2); Resourcefulness (Complex Problem Solving 3.9, Innovation +2.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "chef",
+  "title": {
+   "en": "Chef / head cook",
+   "fr": "Chef / cheffe de cuisine"
+  },
+  "aliases": {
+   "en": [
+    "head cook",
+    "cook",
+    "sous-chef",
+    "kitchen manager",
+    "line cook"
+   ],
+   "fr": [
+    "cuisinier",
+    "cuisinière",
+    "chef de cuisine",
+    "cheffe de cuisine",
+    "second de cuisine",
+    "chef de partie",
+    "commis de cuisine"
+   ]
+  },
+  "sector": "hospitality-retail",
+  "onet": "35-1011.00",
+  "onetTitle": "Chefs and Head Cooks",
+  "source": "onet",
+  "weights": {
+   "cause": 0.7,
+   "systems": 0.73,
+   "judgement": 0.72,
+   "sequencing": 0.96,
+   "prioritising": 0.82,
+   "resources": 0.91,
+   "precision": 0.7,
+   "vigilance": 0.59,
+   "reliability": 0.73,
+   "persistence": 0.68,
+   "challenge": 0.78,
+   "initiative": 0.82,
+   "fairness": 0.5,
+   "support": 0.78,
+   "empathy": 0.65,
+   "sharing": 0.93,
+   "briefing": 0.65,
+   "negotiation": 0.81,
+   "leading": 1.0,
+   "pressure": 0.93,
+   "flexibility": 0.73,
+   "learning": 0.55,
+   "improvising": 0.82,
+   "ideas": 0.78,
+   "curiosity": 0.6
+  },
+  "suggested": [
+   "leading",
+   "sequencing",
+   "sharing",
+   "resources",
+   "initiative",
+   "improvising"
+  ],
+  "blindSpots": {
+   "en": [
+    "Food production",
+    "Production knowledge",
+    "HR knowledge",
+    "Teaching others"
+   ],
+   "fr": [
+    "Production alimentaire",
+    "Connaissances en production",
+    "Connaissances RH",
+    "Enseigner aux autres"
+   ]
+  },
+  "coverage": 0.75,
+  "rationale": "O*NET 30.3 35-1011.00 Chefs and Head Cooks. Stands out for: Leading and delegating (Leadership Orientation +2.6, Coordinating the Work and Activities of Others 4.1); Ordering steps (Information Ordering 4.0, Organizing, Planning, and Prioritizing Work 3.9); Sharing information (Work With or Contribute to a Work Group or Team 4.5, Coordination 4.1); Working under pressure (Time Pressure 4.8, Stress Tolerance +2.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "waiter",
+  "title": {
+   "en": "Waiter / waitress",
+   "fr": "Serveur / serveuse"
+  },
+  "aliases": {
+   "en": [
+    "server",
+    "restaurant server",
+    "barista",
+    "bartender",
+    "front of house"
+   ],
+   "fr": [
+    "serveur",
+    "serveuse",
+    "chef de rang",
+    "barman",
+    "barmaid",
+    "employé de restaurant",
+    "service en salle"
+   ]
+  },
+  "sector": "hospitality-retail",
+  "onet": "35-3031.00",
+  "onetTitle": "Waiters and Waitresses",
+  "source": "onet",
+  "weights": {
+   "cause": 0.33,
+   "systems": 0.22,
+   "judgement": 0.37,
+   "sequencing": 0.24,
+   "prioritising": 0.35,
+   "resources": 0.27,
+   "precision": 0.34,
+   "vigilance": 0.24,
+   "reliability": 0.38,
+   "persistence": 0.48,
+   "challenge": 0.34,
+   "initiative": 0.56,
+   "fairness": 0.61,
+   "support": 1.0,
+   "empathy": 0.94,
+   "sharing": 0.73,
+   "briefing": 0.63,
+   "negotiation": 0.54,
+   "leading": 0.31,
+   "pressure": 0.72,
+   "flexibility": 0.52,
+   "learning": 0.37,
+   "improvising": 0.28,
+   "ideas": 0.29,
+   "curiosity": 0.06
+  },
+  "suggested": [
+   "support",
+   "empathy",
+   "briefing",
+   "initiative",
+   "negotiation",
+   "flexibility"
+  ],
+  "blindSpots": {
+   "en": [
+    "Liking contact with people",
+    "Optimism",
+    "Stamina",
+    "Physical strength"
+   ],
+   "fr": [
+    "Goût du contact",
+    "Optimisme",
+    "Endurance",
+    "Force physique"
+   ]
+  },
+  "coverage": 0.4,
+  "rationale": "O*NET 30.3 35-3031.00 Waiters and Waitresses. Stands out for: Backing others up (Cooperation +2.4, Service Orientation 3.9); Understanding others (Empathy +1.9, Social Perceptiveness 3.4); Sharing information (Work With or Contribute to a Work Group or Team 4.5, Communicating with Supervisors, Peers, or Subordinates 3.6); Working under pressure (Self-Control +1.8, Stress Tolerance +1.7). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "hotel-receptionist",
+  "title": {
+   "en": "Hotel receptionist",
+   "fr": "Réceptionniste d’hôtel"
+  },
+  "aliases": {
+   "en": [
+    "front desk agent",
+    "front desk clerk",
+    "guest relations agent",
+    "receptionist"
+   ],
+   "fr": [
+    "réceptionniste",
+    "réceptionniste de nuit",
+    "agent d’accueil",
+    "hôte d’accueil",
+    "hôtesse d’accueil"
+   ]
+  },
+  "sector": "hospitality-retail",
+  "onet": "43-4081.00",
+  "onetTitle": "Hotel, Motel, and Resort Desk Clerks",
+  "source": "onet",
+  "weights": {
+   "cause": 0.51,
+   "systems": 0.33,
+   "judgement": 0.58,
+   "sequencing": 0.39,
+   "prioritising": 0.59,
+   "resources": 0.27,
+   "precision": 0.44,
+   "vigilance": 0.34,
+   "reliability": 0.63,
+   "persistence": 0.31,
+   "challenge": 0.23,
+   "initiative": 0.66,
+   "fairness": 0.8,
+   "support": 0.97,
+   "empathy": 0.95,
+   "sharing": 1.0,
+   "briefing": 0.65,
+   "negotiation": 0.91,
+   "leading": 0.61,
+   "pressure": 0.86,
+   "flexibility": 0.57,
+   "learning": 0.55,
+   "improvising": 0.28,
+   "ideas": 0.56,
+   "curiosity": 0.06
+  },
+  "suggested": [
+   "sharing",
+   "support",
+   "empathy",
+   "negotiation",
+   "initiative",
+   "briefing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Customer service knowledge",
+    "Liking contact with people",
+    "Working language",
+    "Administrative procedures"
+   ],
+   "fr": [
+    "Connaissance du service client",
+    "Goût du contact",
+    "Langue de travail",
+    "Procédures administratives"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 43-4081.00 Hotel, Motel, and Resort Desk Clerks. Stands out for: Sharing information (Work With or Contribute to a Work Group or Team 4.8, Communicating with Supervisors, Peers, or Subordinates 4.2); Backing others up (Cooperation +2.5, Service Orientation 3.6); Understanding others (Social Perceptiveness 3.8, Empathy +1.7); Negotiating (Resolving Conflicts and Negotiating with Others 4.1, Negotiation 2.9). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "retail-salesperson",
+  "title": {
+   "en": "Shop assistant",
+   "fr": "Vendeur / vendeuse"
+  },
+  "aliases": {
+   "en": [
+    "sales assistant",
+    "retail associate",
+    "shop assistant",
+    "sales advisor retail",
+    "cashier"
+   ],
+   "fr": [
+    "vendeur",
+    "vendeuse",
+    "conseiller de vente",
+    "conseillère de vente",
+    "employé de commerce de détail",
+    "caissier",
+    "caissière",
+    "gestionnaire du commerce de détail"
+   ]
+  },
+  "sector": "hospitality-retail",
+  "onet": "41-2031.00",
+  "onetTitle": "Retail Salespersons",
+  "source": "onet",
+  "weights": {
+   "cause": 0.38,
+   "systems": 0.27,
+   "judgement": 0.56,
+   "sequencing": 0.36,
+   "prioritising": 0.54,
+   "resources": 0.38,
+   "precision": 0.36,
+   "vigilance": 0.23,
+   "reliability": 0.29,
+   "persistence": 0.84,
+   "challenge": 0.66,
+   "initiative": 0.68,
+   "fairness": 0.52,
+   "support": 0.86,
+   "empathy": 0.85,
+   "sharing": 0.64,
+   "briefing": 0.72,
+   "negotiation": 1.0,
+   "leading": 0.48,
+   "pressure": 0.6,
+   "flexibility": 0.49,
+   "learning": 0.57,
+   "improvising": 0.38,
+   "ideas": 0.58,
+   "curiosity": 0.29
+  },
+  "suggested": [
+   "negotiation",
+   "support",
+   "empathy",
+   "persistence",
+   "briefing",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Sales and marketing knowledge",
+    "Liking contact with people",
+    "Customer service knowledge",
+    "Optimism"
+   ],
+   "fr": [
+    "Connaissances en vente et marketing",
+    "Goût du contact",
+    "Connaissance du service client",
+    "Optimisme"
+   ]
+  },
+  "coverage": 0.55,
+  "rationale": "O*NET 30.3 41-2031.00 Retail Salespersons. Stands out for: Negotiating (Persuasion 3.9, Negotiation 3.5); Backing others up (Service Orientation 3.8, Cooperation +1.9); Understanding others (Social Perceptiveness 3.5, Empathy +1.6); Perseverance (Perseverance +1.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "store-manager",
+  "title": {
+   "en": "Store manager",
+   "fr": "Responsable de magasin"
+  },
+  "aliases": {
+   "en": [
+    "shop manager",
+    "retail manager",
+    "assistant store manager",
+    "department manager retail"
+   ],
+   "fr": [
+    "responsable de magasin",
+    "directeur de magasin",
+    "directrice de magasin",
+    "gérant de magasin",
+    "gérante",
+    "chef de rayon",
+    "responsable de boutique"
+   ]
+  },
+  "sector": "hospitality-retail",
+  "onet": "41-1011.00",
+  "onetTitle": "First-Line Supervisors of Retail Sales Workers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.5,
+   "systems": 0.55,
+   "judgement": 0.62,
+   "sequencing": 0.63,
+   "prioritising": 0.69,
+   "resources": 0.74,
+   "precision": 0.46,
+   "vigilance": 0.28,
+   "reliability": 0.67,
+   "persistence": 0.8,
+   "challenge": 0.88,
+   "initiative": 0.97,
+   "fairness": 0.7,
+   "support": 0.9,
+   "empathy": 0.83,
+   "sharing": 0.95,
+   "briefing": 0.72,
+   "negotiation": 0.95,
+   "leading": 1.0,
+   "pressure": 0.9,
+   "flexibility": 0.65,
+   "learning": 0.47,
+   "improvising": 0.53,
+   "ideas": 0.54,
+   "curiosity": 0.3
+  },
+  "suggested": [
+   "leading",
+   "initiative",
+   "sharing",
+   "negotiation",
+   "support",
+   "challenge"
+  ],
+  "blindSpots": {
+   "en": [
+    "Customer service knowledge",
+    "Management knowledge",
+    "Sales and marketing knowledge",
+    "Liking contact with people"
+   ],
+   "fr": [
+    "Connaissance du service client",
+    "Connaissances en gestion",
+    "Connaissances en vente et marketing",
+    "Goût du contact"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 41-1011.00 First-Line Supervisors of Retail Sales Workers. Stands out for: Leading and delegating (Leadership Orientation +2.4, Coordinating the Work and Activities of Others 3.8); Initiative (Freedom to Make Decisions 4.3, Initiative +1.9); Sharing information (Work With or Contribute to a Work Group or Team 4.8, Communicating with Supervisors, Peers, or Subordinates 3.8); Negotiating (Resolving Conflicts and Negotiating with Others 3.9, Negotiation 3.2). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "lawyer",
+  "title": {
+   "en": "Lawyer",
+   "fr": "Avocat / avocate"
+  },
+  "aliases": {
+   "en": [
+    "attorney",
+    "solicitor",
+    "legal counsel",
+    "in-house counsel",
+    "barrister",
+    "corporate lawyer"
+   ],
+   "fr": [
+    "avocat",
+    "avocate",
+    "juriste",
+    "juriste d’entreprise",
+    "conseiller juridique",
+    "conseillère juridique",
+    "notaire"
+   ]
+  },
+  "sector": "legal",
+  "onet": "23-1011.00",
+  "onetTitle": "Lawyers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.84,
+   "systems": 0.35,
+   "judgement": 0.93,
+   "sequencing": 0.76,
+   "prioritising": 0.93,
+   "resources": 0.51,
+   "precision": 0.56,
+   "vigilance": 0.54,
+   "reliability": 0.83,
+   "persistence": 0.91,
+   "challenge": 0.91,
+   "initiative": 0.88,
+   "fairness": 0.8,
+   "support": 0.53,
+   "empathy": 0.62,
+   "sharing": 0.72,
+   "briefing": 1.0,
+   "negotiation": 0.94,
+   "leading": 0.77,
+   "pressure": 0.86,
+   "flexibility": 0.7,
+   "learning": 0.82,
+   "improvising": 0.54,
+   "ideas": 0.85,
+   "curiosity": 0.87
+  },
+  "suggested": [
+   "briefing",
+   "negotiation",
+   "judgement",
+   "prioritising",
+   "persistence",
+   "challenge"
+  ],
+  "blindSpots": {
+   "en": [
+    "Legal knowledge",
+    "Reading",
+    "Working language",
+    "Writing"
+   ],
+   "fr": [
+    "Connaissances juridiques",
+    "Lecture",
+    "Langue de travail",
+    "Rédaction"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "O*NET 30.3 23-1011.00 Lawyers. Stands out for: Listening and briefing (Oral Expression 4.9, Speaking 4.6); Negotiating (Resolving Conflicts and Negotiating with Others 4.5, Negotiation 4.0); Judgement (Making Decisions and Solving Problems 4.6, Critical Thinking 4.5); Prioritising (Determine Tasks, Priorities and Goals 4.8, Organizing, Planning, and Prioritizing Work 4.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "compliance-officer",
+  "title": {
+   "en": "Compliance officer",
+   "fr": "Responsable conformité"
+  },
+  "aliases": {
+   "en": [
+    "compliance analyst",
+    "regulatory affairs officer",
+    "data protection officer",
+    "AML analyst",
+    "risk officer"
+   ],
+   "fr": [
+    "chargé de conformité",
+    "chargée de conformité",
+    "compliance officer",
+    "DPO",
+    "délégué à la protection des données",
+    "analyste LCB-FT",
+    "affaires réglementaires"
+   ]
+  },
+  "sector": "legal",
+  "onet": "13-1041.00",
+  "onetTitle": "Compliance Officers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.81,
+   "systems": 0.59,
+   "judgement": 0.73,
+   "sequencing": 0.84,
+   "prioritising": 0.58,
+   "resources": 0.33,
+   "precision": 0.87,
+   "vigilance": 0.77,
+   "reliability": 0.98,
+   "persistence": 0.55,
+   "challenge": 0.42,
+   "initiative": 0.4,
+   "fairness": 1.0,
+   "support": 0.64,
+   "empathy": 0.63,
+   "sharing": 0.87,
+   "briefing": 0.83,
+   "negotiation": 0.88,
+   "leading": 0.55,
+   "pressure": 0.79,
+   "flexibility": 0.42,
+   "learning": 0.59,
+   "improvising": 0.19,
+   "ideas": 0.58,
+   "curiosity": 0.47
+  },
+  "suggested": [
+   "reliability",
+   "negotiation",
+   "precision",
+   "sharing",
+   "sequencing",
+   "briefing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Legal knowledge",
+    "Writing",
+    "Reading",
+    "Customer service knowledge"
+   ],
+   "fr": [
+    "Connaissances juridiques",
+    "Rédaction",
+    "Lecture",
+    "Connaissance du service client"
+   ]
+  },
+  "coverage": 0.6,
+  "rationale": "O*NET 30.3 13-1041.00 Compliance Officers. Stands out for: Keeping one’s word (Integrity +2.9, Sincerity +1.3); Reliability (Dependability +2.6, Cautiousness +2.2); Negotiating (Resolving Conflicts and Negotiating with Others 3.4, Persuasion 3.2); Attention to detail (Evaluating Information to Determine Compliance with Standards 4.5, Importance of Being Exact or Accurate 4.5). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "policy-officer",
+  "title": {
+   "en": "Policy officer",
+   "fr": "Chargé / chargée de politiques publiques"
+  },
+  "aliases": {
+   "en": [
+    "policy analyst",
+    "policy adviser",
+    "public affairs officer",
+    "civil servant",
+    "programme officer public sector"
+   ],
+   "fr": [
+    "chargé de mission",
+    "chargée de mission",
+    "chargé de politiques publiques",
+    "conseiller politique",
+    "attaché territorial",
+    "collaborateur scientifique",
+    "fonctionnaire"
+   ]
+  },
+  "sector": "public-sector",
+  "onet": "19-3094.00",
+  "onetTitle": "Political Scientists",
+  "source": "expert-judgement",
+  "weights": {
+   "cause": 0.94,
+   "systems": 0.65,
+   "judgement": 0.91,
+   "sequencing": 0.69,
+   "prioritising": 0.86,
+   "resources": 0.56,
+   "precision": 0.43,
+   "vigilance": 0.26,
+   "reliability": 0.39,
+   "persistence": 0.64,
+   "challenge": 0.94,
+   "initiative": 0.87,
+   "fairness": 0.68,
+   "support": 0.49,
+   "empathy": 0.64,
+   "sharing": 0.72,
+   "briefing": 0.97,
+   "negotiation": 0.71,
+   "leading": 0.64,
+   "pressure": 0.51,
+   "flexibility": 0.85,
+   "learning": 0.93,
+   "improvising": 0.79,
+   "ideas": 0.83,
+   "curiosity": 1.0
+  },
+  "suggested": [
+   "briefing",
+   "cause",
+   "challenge",
+   "learning",
+   "judgement",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Working language",
+    "Reading",
+    "Legal knowledge",
+    "Writing"
+   ],
+   "fr": [
+    "Langue de travail",
+    "Lecture",
+    "Connaissances juridiques",
+    "Rédaction"
+   ]
+  },
+  "coverage": 0.55,
+  "rationale": "Expert judgement on O*NET 30.3 data, nearest code 19-3094.00 Political Scientists. O*NET lists the title under Political Scientists; mean with Management Analysts because most posts mix analysis and programme work. Stands out for: Curiosity (Intellectual Curiosity +2.6); Listening and briefing (Interpreting the Meaning of Information for Others 4.5, Active Listening 4.1); Finding causes (Analyzing Data or Information 4.6, Inductive Reasoning 4.0); Taking on challenges (Achievement Orientation +2.2). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "police-officer",
+  "title": {
+   "en": "Police officer",
+   "fr": "Policier / policière"
+  },
+  "aliases": {
+   "en": [
+    "patrol officer",
+    "constable",
+    "law enforcement officer",
+    "gendarme"
+   ],
+   "fr": [
+    "policier",
+    "policière",
+    "gardien de la paix",
+    "gendarme",
+    "agent de police",
+    "agente de police"
+   ]
+  },
+  "sector": "public-sector",
+  "onet": "33-3051.00",
+  "onetTitle": "Police and Sheriff's Patrol Officers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.83,
+   "systems": 0.53,
+   "judgement": 0.85,
+   "sequencing": 0.75,
+   "prioritising": 0.67,
+   "resources": 0.36,
+   "precision": 0.63,
+   "vigilance": 0.77,
+   "reliability": 0.98,
+   "persistence": 0.89,
+   "challenge": 0.59,
+   "initiative": 0.88,
+   "fairness": 0.93,
+   "support": 0.79,
+   "empathy": 0.76,
+   "sharing": 0.9,
+   "briefing": 0.77,
+   "negotiation": 0.91,
+   "leading": 0.8,
+   "pressure": 1.0,
+   "flexibility": 0.77,
+   "learning": 0.86,
+   "improvising": 0.39,
+   "ideas": 0.57,
+   "curiosity": 0.23
+  },
+  "suggested": [
+   "reliability",
+   "negotiation",
+   "sharing",
+   "persistence",
+   "initiative",
+   "learning"
+  ],
+  "blindSpots": {
+   "en": [
+    "Safety and security knowledge",
+    "Legal knowledge",
+    "Psychology knowledge",
+    "Self-confidence"
+   ],
+   "fr": [
+    "Connaissances en sécurité",
+    "Connaissances juridiques",
+    "Connaissances en psychologie",
+    "Confiance en soi"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "O*NET 30.3 33-3051.00 Police and Sheriff's Patrol Officers. Stands out for: Working under pressure (Stress Tolerance +3.0, Self-Control +2.6); Reliability (Dependability +2.9, Cautiousness +2.3); Keeping one’s word (Integrity +2.9, Sincerity +1.8); Negotiating (Resolving Conflicts and Negotiating with Others 4.7, Persuasion 3.6). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "firefighter",
+  "title": {
+   "en": "Firefighter",
+   "fr": "Sapeur-pompier / sapeuse-pompière"
+  },
+  "aliases": {
+   "en": [
+    "fire officer",
+    "fireman",
+    "rescue worker",
+    "firewoman"
+   ],
+   "fr": [
+    "pompier",
+    "pompière",
+    "sapeur-pompier",
+    "sapeuse-pompière"
+   ]
+  },
+  "sector": "public-sector",
+  "onet": "33-2011.00",
+  "onetTitle": "Firefighters",
+  "source": "onet",
+  "weights": {
+   "cause": 0.67,
+   "systems": 0.77,
+   "judgement": 0.84,
+   "sequencing": 0.56,
+   "prioritising": 0.54,
+   "resources": 0.61,
+   "precision": 0.65,
+   "vigilance": 0.75,
+   "reliability": 0.72,
+   "persistence": 0.98,
+   "challenge": 0.68,
+   "initiative": 0.88,
+   "fairness": 0.85,
+   "support": 0.95,
+   "empathy": 0.67,
+   "sharing": 0.87,
+   "briefing": 0.57,
+   "negotiation": 0.61,
+   "leading": 0.72,
+   "pressure": 1.0,
+   "flexibility": 0.83,
+   "learning": 0.77,
+   "improvising": 0.57,
+   "ideas": 0.49,
+   "curiosity": 0.35
+  },
+  "suggested": [
+   "persistence",
+   "support",
+   "initiative",
+   "sharing",
+   "judgement",
+   "flexibility"
+  ],
+  "blindSpots": {
+   "en": [
+    "Safety and security knowledge",
+    "Self-confidence",
+    "Building knowledge",
+    "Teaching knowledge"
+   ],
+   "fr": [
+    "Connaissances en sécurité",
+    "Confiance en soi",
+    "Connaissances du bâtiment",
+    "Connaissances pédagogiques"
+   ]
+  },
+  "coverage": 0.45,
+  "rationale": "O*NET 30.3 33-2011.00 Firefighters. Stands out for: Working under pressure (Stress Tolerance +3.0, Self-Control +3.0); Perseverance (Perseverance +2.5); Backing others up (Cooperation +2.8, Assisting and Caring for Others 4.5); Initiative (Freedom to Make Decisions 3.9, Initiative +2.1). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "ngo-programme-manager",
+  "title": {
+   "en": "NGO programme manager",
+   "fr": "Responsable de programme (ONG)"
+  },
+  "aliases": {
+   "en": [
+    "programme manager NGO",
+    "community service manager",
+    "humanitarian project manager",
+    "association director",
+    "field coordinator"
+   ],
+   "fr": [
+    "responsable de programme",
+    "chef de projet humanitaire",
+    "coordinateur de terrain",
+    "coordinatrice de terrain",
+    "directeur d’association",
+    "responsable associatif"
+   ]
+  },
+  "sector": "ngo",
+  "onet": "11-9151.00",
+  "onetTitle": "Social and Community Service Managers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.78,
+   "systems": 0.81,
+   "judgement": 0.81,
+   "sequencing": 0.87,
+   "prioritising": 0.97,
+   "resources": 0.58,
+   "precision": 0.48,
+   "vigilance": 0.39,
+   "reliability": 0.68,
+   "persistence": 0.82,
+   "challenge": 0.85,
+   "initiative": 0.89,
+   "fairness": 0.92,
+   "support": 0.91,
+   "empathy": 0.92,
+   "sharing": 1.0,
+   "briefing": 0.77,
+   "negotiation": 0.82,
+   "leading": 0.94,
+   "pressure": 0.82,
+   "flexibility": 0.75,
+   "learning": 0.89,
+   "improvising": 0.68,
+   "ideas": 0.87,
+   "curiosity": 0.56
+  },
+  "suggested": [
+   "sharing",
+   "prioritising",
+   "leading",
+   "empathy",
+   "support",
+   "initiative"
+  ],
+  "blindSpots": {
+   "en": [
+    "Customer service knowledge",
+    "Management knowledge",
+    "Liking contact with people",
+    "Psychology knowledge"
+   ],
+   "fr": [
+    "Connaissance du service client",
+    "Connaissances en gestion",
+    "Goût du contact",
+    "Connaissances en psychologie"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "O*NET 30.3 11-9151.00 Social and Community Service Managers. Stands out for: Sharing information (Work With or Contribute to a Work Group or Team 4.7, Communicating with Supervisors, Peers, or Subordinates 4.7); Prioritising (Determine Tasks, Priorities and Goals 4.4, Organizing, Planning, and Prioritizing Work 4.3); Leading and delegating (Leadership Orientation +2.6, Coordinating the Work and Activities of Others 4.0); Keeping one’s word (Integrity +2.3, Sincerity +2.2). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "social-worker",
+  "title": {
+   "en": "Social worker",
+   "fr": "Travailleur social / travailleuse sociale"
+  },
+  "aliases": {
+   "en": [
+    "case worker",
+    "family support worker",
+    "child protection worker",
+    "youth worker"
+   ],
+   "fr": [
+    "assistant social",
+    "assistante sociale",
+    "éducateur spécialisé",
+    "éducatrice spécialisée",
+    "travailleur social",
+    "travailleuse sociale"
+   ]
+  },
+  "sector": "ngo",
+  "onet": "21-1021.00",
+  "onetTitle": "Child, Family, and School Social Workers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.72,
+   "systems": 0.6,
+   "judgement": 0.87,
+   "sequencing": 0.76,
+   "prioritising": 0.92,
+   "resources": 0.15,
+   "precision": 0.47,
+   "vigilance": 0.48,
+   "reliability": 0.73,
+   "persistence": 0.73,
+   "challenge": 0.5,
+   "initiative": 0.86,
+   "fairness": 1.0,
+   "support": 0.98,
+   "empathy": 0.99,
+   "sharing": 0.97,
+   "briefing": 0.99,
+   "negotiation": 0.91,
+   "leading": 0.6,
+   "pressure": 0.93,
+   "flexibility": 0.76,
+   "learning": 0.68,
+   "improvising": 0.66,
+   "ideas": 0.71,
+   "curiosity": 0.48
+  },
+  "suggested": [
+   "empathy",
+   "briefing",
+   "support",
+   "sharing",
+   "prioritising",
+   "negotiation"
+  ],
+  "blindSpots": {
+   "en": [
+    "Counselling knowledge",
+    "Liking contact with people",
+    "Optimism",
+    "Psychology knowledge"
+   ],
+   "fr": [
+    "Connaissances en accompagnement",
+    "Goût du contact",
+    "Optimisme",
+    "Connaissances en psychologie"
+   ]
+  },
+  "coverage": 0.75,
+  "rationale": "O*NET 30.3 21-1021.00 Child, Family, and School Social Workers. Stands out for: Keeping one’s word (Sincerity +2.9, Integrity +2.5); Understanding others (Empathy +3.0, Social Perceptiveness 4.1); Listening and briefing (Active Listening 4.9, Oral Expression 4.6); Backing others up (Cooperation +3.0, Assisting and Caring for Others 4.4). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "journalist",
+  "title": {
+   "en": "Journalist",
+   "fr": "Journaliste"
+  },
+  "aliases": {
+   "en": [
+    "reporter",
+    "editor",
+    "news writer",
+    "correspondent",
+    "podcast producer"
+   ],
+   "fr": [
+    "journaliste",
+    "reporter",
+    "rédacteur en chef",
+    "rédactrice",
+    "correspondant",
+    "correspondante",
+    "journaliste reporter d’images"
+   ]
+  },
+  "sector": "content",
+  "onet": "27-3023.00",
+  "onetTitle": "News Analysts, Reporters, and Journalists",
+  "source": "onet",
+  "weights": {
+   "cause": 0.65,
+   "systems": 0.31,
+   "judgement": 0.5,
+   "sequencing": 0.6,
+   "prioritising": 0.88,
+   "resources": 0.22,
+   "precision": 0.45,
+   "vigilance": 0.21,
+   "reliability": 0.3,
+   "persistence": 0.84,
+   "challenge": 0.86,
+   "initiative": 1.0,
+   "fairness": 0.8,
+   "support": 0.3,
+   "empathy": 0.69,
+   "sharing": 0.68,
+   "briefing": 0.96,
+   "negotiation": 0.62,
+   "leading": 0.5,
+   "pressure": 0.83,
+   "flexibility": 0.86,
+   "learning": 0.7,
+   "improvising": 0.79,
+   "ideas": 0.79,
+   "curiosity": 0.94
+  },
+  "suggested": [
+   "initiative",
+   "briefing",
+   "prioritising",
+   "challenge",
+   "flexibility",
+   "improvising"
+  ],
+  "blindSpots": {
+   "en": [
+    "Working language",
+    "Media knowledge",
+    "Writing",
+    "Liking contact with people"
+   ],
+   "fr": [
+    "Langue de travail",
+    "Connaissance des médias",
+    "Rédaction",
+    "Goût du contact"
+   ]
+  },
+  "coverage": 0.5,
+  "rationale": "O*NET 30.3 27-3023.00 News Analysts, Reporters, and Journalists. Stands out for: Initiative (Freedom to Make Decisions 4.6, Initiative +2.0); Listening and briefing (Interpreting the Meaning of Information for Others 4.3, Speaking 4.1); Curiosity (Intellectual Curiosity +2.3); Prioritising (Determine Tasks, Priorities and Goals 4.3, Organizing, Planning, and Prioritizing Work 3.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "content-writer",
+  "title": {
+   "en": "Content writer",
+   "fr": "Rédacteur / rédactrice de contenus"
+  },
+  "aliases": {
+   "en": [
+    "copywriter",
+    "author",
+    "technical writer",
+    "content creator",
+    "content strategist",
+    "UX writer"
+   ],
+   "fr": [
+    "rédacteur web",
+    "rédactrice web",
+    "concepteur-rédacteur",
+    "rédacteur technique",
+    "créateur de contenu",
+    "créatrice de contenu",
+    "auteur"
+   ]
+  },
+  "sector": "content",
+  "onet": "27-3043.00",
+  "onetTitle": "Writers and Authors",
+  "source": "onet",
+  "weights": {
+   "cause": 0.34,
+   "systems": 0.14,
+   "judgement": 0.46,
+   "sequencing": 0.54,
+   "prioritising": 0.68,
+   "resources": 0.05,
+   "precision": 0.25,
+   "vigilance": 0.1,
+   "reliability": 0.25,
+   "persistence": 0.61,
+   "challenge": 0.82,
+   "initiative": 0.8,
+   "fairness": 0.31,
+   "support": 0.48,
+   "empathy": 0.68,
+   "sharing": 0.67,
+   "briefing": 0.74,
+   "negotiation": 0.65,
+   "leading": 0.64,
+   "pressure": 0.5,
+   "flexibility": 0.8,
+   "learning": 0.66,
+   "improvising": 0.91,
+   "ideas": 1.0,
+   "curiosity": 0.8
+  },
+  "suggested": [
+   "ideas",
+   "improvising",
+   "challenge",
+   "initiative",
+   "flexibility",
+   "briefing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Working language",
+    "Writing",
+    "Sales and marketing knowledge",
+    "Media knowledge"
+   ],
+   "fr": [
+    "Langue de travail",
+    "Rédaction",
+    "Connaissances en vente et marketing",
+    "Connaissance des médias"
+   ]
+  },
+  "coverage": 0.55,
+  "rationale": "O*NET 30.3 27-3043.00 Writers and Authors. Stands out for: Original solutions (Fluency of Ideas 3.9, Originality 3.9); Resourcefulness (Innovation +2.9, Adaptability +1.8); Taking on challenges (Achievement Orientation +1.9); Initiative (Freedom to Make Decisions 3.6, Initiative +1.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "executive-director",
+  "title": {
+   "en": "Chief executive / managing director",
+   "fr": "Directeur général / directrice générale"
+  },
+  "aliases": {
+   "en": [
+    "CEO",
+    "managing director",
+    "executive director",
+    "president",
+    "founder"
+   ],
+   "fr": [
+    "PDG",
+    "DG",
+    "directeur général",
+    "directrice générale",
+    "dirigeant",
+    "dirigeante",
+    "chef d’entreprise",
+    "fondateur",
+    "fondatrice"
+   ]
+  },
+  "sector": "leadership",
+  "onet": "11-1011.00",
+  "onetTitle": "Chief Executives",
+  "source": "onet",
+  "weights": {
+   "cause": 0.9,
+   "systems": 0.84,
+   "judgement": 0.96,
+   "sequencing": 0.89,
+   "prioritising": 0.95,
+   "resources": 0.89,
+   "precision": 0.5,
+   "vigilance": 0.34,
+   "reliability": 0.67,
+   "persistence": 0.92,
+   "challenge": 1.0,
+   "initiative": 0.96,
+   "fairness": 0.74,
+   "support": 0.61,
+   "empathy": 0.68,
+   "sharing": 0.94,
+   "briefing": 0.89,
+   "negotiation": 0.91,
+   "leading": 0.96,
+   "pressure": 0.9,
+   "flexibility": 0.88,
+   "learning": 0.83,
+   "improvising": 0.85,
+   "ideas": 0.87,
+   "curiosity": 0.77
+  },
+  "suggested": [
+   "challenge",
+   "judgement",
+   "initiative",
+   "leading",
+   "prioritising",
+   "sharing"
+  ],
+  "blindSpots": {
+   "en": [
+    "Management knowledge",
+    "Self-confidence",
+    "HR knowledge",
+    "Clear speech"
+   ],
+   "fr": [
+    "Connaissances en gestion",
+    "Confiance en soi",
+    "Connaissances RH",
+    "Élocution claire"
+   ]
+  },
+  "coverage": 0.85,
+  "rationale": "O*NET 30.3 11-1011.00 Chief Executives. Stands out for: Taking on challenges (Achievement Orientation +2.9); Judgement (Making Decisions and Solving Problems 4.8, Judgment and Decision Making 4.8); Initiative (Freedom to Make Decisions 5.0, Initiative +2.5); Leading and delegating (Leadership Orientation +3.0, Guiding, Directing, and Motivating Subordinates 4.7). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "operations-manager",
+  "title": {
+   "en": "Operations manager",
+   "fr": "Responsable des opérations"
+  },
+  "aliases": {
+   "en": [
+    "general manager",
+    "COO",
+    "business unit manager",
+    "plant manager",
+    "head of operations"
+   ],
+   "fr": [
+    "directeur des opérations",
+    "directrice des opérations",
+    "responsable d’exploitation",
+    "directeur de site",
+    "responsable d’unité",
+    "COO"
+   ]
+  },
+  "sector": "leadership",
+  "onet": "11-1021.00",
+  "onetTitle": "General and Operations Managers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.78,
+   "systems": 0.68,
+   "judgement": 0.91,
+   "sequencing": 0.86,
+   "prioritising": 0.98,
+   "resources": 0.86,
+   "precision": 0.45,
+   "vigilance": 0.35,
+   "reliability": 0.67,
+   "persistence": 0.93,
+   "challenge": 0.98,
+   "initiative": 1.0,
+   "fairness": 0.72,
+   "support": 0.7,
+   "empathy": 0.71,
+   "sharing": 0.97,
+   "briefing": 0.82,
+   "negotiation": 0.9,
+   "leading": 0.99,
+   "pressure": 0.85,
+   "flexibility": 0.84,
+   "learning": 0.75,
+   "improvising": 0.74,
+   "ideas": 0.71,
+   "curiosity": 0.61
+  },
+  "suggested": [
+   "initiative",
+   "leading",
+   "prioritising",
+   "challenge",
+   "sharing",
+   "persistence"
+  ],
+  "blindSpots": {
+   "en": [
+    "Management knowledge",
+    "Self-confidence",
+    "Writing",
+    "Customer service knowledge"
+   ],
+   "fr": [
+    "Connaissances en gestion",
+    "Confiance en soi",
+    "Rédaction",
+    "Connaissance du service client"
+   ]
+  },
+  "coverage": 0.75,
+  "rationale": "O*NET 30.3 11-1021.00 General and Operations Managers. Stands out for: Initiative (Freedom to Make Decisions 4.8, Initiative +2.2); Leading and delegating (Leadership Orientation +2.9, Guiding, Directing, and Motivating Subordinates 4.2); Prioritising (Determine Tasks, Priorities and Goals 4.7, Organizing, Planning, and Prioritizing Work 4.2); Taking on challenges (Achievement Orientation +2.4). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "team-lead",
+  "title": {
+   "en": "Team leader",
+   "fr": "Responsable d’équipe"
+  },
+  "aliases": {
+   "en": [
+    "team lead",
+    "supervisor",
+    "team manager",
+    "shift supervisor",
+    "office supervisor",
+    "line manager"
+   ],
+   "fr": [
+    "chef d’équipe",
+    "cheffe d’équipe",
+    "manager de proximité",
+    "superviseur",
+    "superviseure",
+    "responsable de service",
+    "encadrant"
+   ]
+  },
+  "sector": "leadership",
+  "onet": "43-1011.00",
+  "onetTitle": "First-Line Supervisors of Office and Administrative Support Workers",
+  "source": "onet",
+  "weights": {
+   "cause": 0.76,
+   "systems": 0.67,
+   "judgement": 0.9,
+   "sequencing": 0.73,
+   "prioritising": 0.93,
+   "resources": 0.83,
+   "precision": 0.68,
+   "vigilance": 0.51,
+   "reliability": 0.76,
+   "persistence": 0.65,
+   "challenge": 0.74,
+   "initiative": 0.73,
+   "fairness": 0.72,
+   "support": 0.85,
+   "empathy": 0.82,
+   "sharing": 1.0,
+   "briefing": 0.82,
+   "negotiation": 0.95,
+   "leading": 0.96,
+   "pressure": 0.83,
+   "flexibility": 0.62,
+   "learning": 0.78,
+   "improvising": 0.54,
+   "ideas": 0.79,
+   "curiosity": 0.37
+  },
+  "suggested": [
+   "sharing",
+   "leading",
+   "negotiation",
+   "prioritising",
+   "judgement",
+   "support"
+  ],
+  "blindSpots": {
+   "en": [
+    "Management knowledge",
+    "Customer service knowledge",
+    "Understanding speech",
+    "Administrative procedures"
+   ],
+   "fr": [
+    "Connaissances en gestion",
+    "Connaissance du service client",
+    "Compréhension de la parole",
+    "Procédures administratives"
+   ]
+  },
+  "coverage": 0.65,
+  "rationale": "O*NET 30.3 43-1011.00 First-Line Supervisors of Office and Administrative Support Workers. Stands out for: Sharing information (Work With or Contribute to a Work Group or Team 4.5, Communicating with Supervisors, Peers, or Subordinates 4.2); Leading and delegating (Leadership Orientation +2.5, Management of Personnel Resources 3.8); Negotiating (Resolving Conflicts and Negotiating with Others 3.9, Negotiation 3.6); Prioritising (Determine Tasks, Priorities and Goals 4.4, Time Management 3.8). Ratings: importance 1 to 5; work styles -3 to +3."
+ },
+ {
+  "id": "administrative-assistant",
+  "title": {
+   "en": "Administrative assistant",
+   "fr": "Assistant administratif / assistante administrative"
+  },
+  "aliases": {
+   "en": [
+    "secretary",
+    "office assistant",
+    "office administrator",
+    "admin assistant",
+    "clerk",
+    "executive assistant",
+    "personal assistant"
+   ],
+   "fr": [
+    "assistant administratif",
+    "assistante administrative",
+    "secrétaire",
+    "assistant de direction",
+    "assistante de direction",
+    "office manager",
+    "employé de bureau",
+    "employé de commerce"
+   ]
+  },
+  "sector": "admin",
+  "onet": "43-6014.00",
+  "onetTitle": "Secretaries and Administrative Assistants, Except Legal, Medical, and Executive",
+  "source": "onet",
+  "weights": {
+   "cause": 0.44,
+   "systems": 0.26,
+   "judgement": 0.4,
+   "sequencing": 0.79,
+   "prioritising": 1.0,
+   "resources": 0.28,
+   "precision": 0.56,
+   "vigilance": 0.31,
+   "reliability": 0.74,
+   "persistence": 0.22,
+   "challenge": 0.29,
+   "initiative": 0.61,
+   "fairness": 0.61,
+   "support": 0.95,
+   "empathy": 0.69,
+   "sharing": 0.99,
+   "briefing": 0.81,
+   "negotiation": 0.46,
+   "leading": 0.24,
+   "pressure": 0.63,
+   "flexibility": 0.41,
+   "learning": 0.47,
+   "improvising": 0.22,
+   "ideas": 0.39,
+   "curiosity": 0.18
+  },
+  "suggested": [
+   "prioritising",
+   "sharing",
+   "support",
+   "briefing",
+   "sequencing",
+   "reliability"
+  ],
+  "blindSpots": {
+   "en": [
+    "Administrative procedures",
+    "Working language",
+    "Writing",
+    "IT knowledge"
+   ],
+   "fr": [
+    "Procédures administratives",
+    "Langue de travail",
+    "Rédaction",
+    "Connaissances informatiques"
+   ]
+  },
+  "coverage": 0.4,
+  "rationale": "O*NET 30.3 43-6014.00 Secretaries and Administrative Assistants, Except Legal, Medical, and Executive. Stands out for: Prioritising (Determine Tasks, Priorities and Goals 4.3, Organizing, Planning, and Prioritizing Work 3.8); Sharing information (Work With or Contribute to a Work Group or Team 4.6, Communicating with Supervisors, Peers, or Subordinates 4.2); Backing others up (Cooperation +2.1, Service Orientation 3.5); Listening and briefing (Active Listening 4.0, Speaking 4.0). Ratings: importance 1 to 5; work styles -3 to +3."
+ }
+]

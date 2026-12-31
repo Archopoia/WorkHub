@@ -1,0 +1,75 @@
+@import '@fontsource/patrick-hand-sc/latin-400.css';
+@import '@fontsource/patrick-hand-sc/latin-ext-400.css';
+@import '@fontsource/patrick-hand/latin-400.css';
+@import '@fontsource/patrick-hand/latin-ext-400.css';
+@import '@fontsource-variable/montserrat/wght.css';
+@import '@fontsource-variable/playfair-display/wght.css';
+
+:root {
+  --ink: #1d1826;
+  --ink-soft: #4b4258;
+  --paper: #fffaf0;
+  --paper-deep: #f5e8cc;
+  --caption: #ffe9a8;
+  --red: #c41e3a;
+  --red-deep: #96142b;
+  --gold: #ffe692;
+  --gold-deep: #e5c14b;
+  --teal: #2f8f8a;
+  --night: #0d0d0d;
+  --hand: 'Patrick Hand SC', 'Patrick Hand', 'Comic Sans MS', cursive;
+  --body: 'Montserrat Variable', Montserrat, system-ui, sans-serif;
+  --title: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
+  --shadow: 3px 4px 0 rgb(29 24 38 / 0.28);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--body);
+  color: var(--ink);
+  background: var(--paper-deep);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

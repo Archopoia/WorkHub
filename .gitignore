@@ -43,3 +43,9 @@ yarn-error.log*
 node_modules/
 package-lock.json
 yarn.lock
+
+# The platform keeps its own documents and lockfile
+!platform/**/*.md
+!platform/package-lock.json
+platform/node_modules/
+platform/dist/

@@ -1,0 +1,40 @@
+{
+  "name": "workhub-platform",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "WorkHub: a hiring platform that is a game. Players apply by playing; recruiters open springs in the desert.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource-variable/montserrat": "^6.0.2",
+    "@fontsource-variable/playfair-display": "^6.0.2",
+    "@fontsource/patrick-hand": "^6.0.2",
+    "@fontsource/patrick-hand-sc": "^6.0.2",
+    "fflate": "^0.8.4",
+    "idb": "^8.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "oxlint": "^1.100.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

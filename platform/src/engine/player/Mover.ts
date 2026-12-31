@@ -1,0 +1,372 @@
+import * as THREE from 'three'
+import { clamp, lerp } from '@/world/noise'
+
+/**
+ * How the player's body moves. Fixed numbers for everybody: nothing bought, earned or worn
+ * may touch them, because any difference here would leak into what is being measured.
+ * tests/invariance.test.ts holds this module to that promise.
+ */
+export const MOVEMENT = Object.freeze({
+  walk: 3.4,
+  run: 6.6,
+  accel: 26,
+  airAccel: 9,
+  turn: 13,
+  jump: 6.4,
+  gravity: 17.5,
+  glideFall: 2.3,
+  glideSpeed: 9.5,
+  coyote: 0.12,
+  radius: 0.38,
+  height: 1.75,
+  climbSlope: 1.05,
+  stepUp: 0.55,
+  skiffCruise: 15.5,
+  skiffMax: 27,
+  skiffTurn: 2.15,
+  skiffGrip: 3.1,
+  skiffDrag: 0.022,
+})
+
+export type MoveMode = 'foot' | 'air' | 'glide' | 'skiff'
+
+export interface Ground {
+  heightAt(x: number, z: number): number
+}
+
+/** Upright cylinder or box that blocks the way. `top` lets the player stand on it. */
+export interface Solid {
+  x: number
+  z: number
+  /** Cylinder radius, or half extents of an oriented box. */
+  radius?: number
+  half?: readonly [number, number]
+  yaw?: number
+  bottom: number
+  top: number
+  /** Can be walked on when the player is above it. */
+  walkable?: boolean
+}
+
+export interface MoveIntent {
+  /** Desired horizontal direction in world space, length 0..1. */
+  x: number
+  z: number
+  run: boolean
+  jump: boolean
+  jumpHeld: boolean
+}
+
+export class SolidIndex {
+  private readonly cells = new Map<number, Set<Solid>>()
+  private readonly home = new Map<Solid, number[]>()
+  private readonly cell = 12
+
+  private key(i: number, j: number): number {
+    return (i + 4096) * 8192 + (j + 4096)
+  }
+
+  add(solid: Solid): () => void {
+    const reach = solid.radius ?? Math.hypot(solid.half?.[0] ?? 0, solid.half?.[1] ?? 0)
+    const keys: number[] = []
+    for (let i = Math.floor((solid.x - reach) / this.cell); i <= Math.floor((solid.x + reach) / this.cell); i++) {
+      for (let j = Math.floor((solid.z - reach) / this.cell); j <= Math.floor((solid.z + reach) / this.cell); j++) {
+        const k = this.key(i, j)
+        let set = this.cells.get(k)
+        if (!set) this.cells.set(k, (set = new Set()))
+        set.add(solid)
+        keys.push(k)
+      }
+    }
+    this.home.set(solid, keys)
+    return () => this.remove(solid)
+  }
+
+  remove(solid: Solid): void {
+    for (const k of this.home.get(solid) ?? []) this.cells.get(k)?.delete(solid)
+    this.home.delete(solid)
+  }
+
+  near(x: number, z: number, visit: (solid: Solid) => void): void {
+    const set = this.cells.get(this.key(Math.floor(x / this.cell), Math.floor(z / this.cell)))
+    if (set) for (const s of set) visit(s)
+  }
+}
+
+export class Mover {
+  readonly position = new THREE.Vector3()
+  readonly velocity = new THREE.Vector3()
+  /** Facing, radians, 0 looks along -z. */
+  yaw = 0
+  mode: MoveMode = 'foot'
+  grounded = true
+  /** Set for one step when the feet touch down; value is the fall speed. */
+  landed = 0
+  /** Lean of the skiff into turns, for the animation only. */
+  lean = 0
+  /** Ground slope under the skiff, for the animation only. */
+  readonly normal = new THREE.Vector3(0, 1, 0)
+  private airTime = 0
+  private wish = 0
+  /** Whether the last floor asked for was built rather than sand. */
+  private onBuilt = false
+
+  constructor(
+    private readonly ground: Ground,
+    readonly solids: SolidIndex,
+  ) {}
+
+  get speed(): number {
+    return Math.hypot(this.velocity.x, this.velocity.z)
+  }
+
+  place(x: number, z: number, yaw = this.yaw): void {
+    this.position.set(x, this.floorAt(x, z, Number.POSITIVE_INFINITY), z)
+    this.velocity.set(0, 0, 0)
+    this.yaw = yaw
+    this.mode = 'foot'
+    this.grounded = true
+  }
+
+  /** Mounts or leaves the sand-skiff. */
+  toggleSkiff(): void {
+    if (this.mode === 'skiff') {
+      this.mode = 'foot'
+      return
+    }
+    if (this.grounded) {
+      this.mode = 'skiff'
+      const boost = Math.max(this.speed, 5)
+      this.velocity.x = Math.sin(this.yaw) * boost
+      this.velocity.z = -Math.cos(this.yaw) * boost
+    }
+  }
+
+  /** Highest surface under the feet that the body can stand on. */
+  floorAt(x: number, z: number, feet: number): number {
+    let h = this.ground.heightAt(x, z)
+    this.onBuilt = false
+    this.solids.near(x, z, (s) => {
+      if (!s.walkable || s.top <= h || s.top > feet + MOVEMENT.stepUp) return
+      if (!this.inside(s, x, z, 0)) return
+      h = s.top
+      this.onBuilt = true
+    })
+    return h
+  }
+
+  step(intent: MoveIntent, dt: number): void {
+    this.landed = 0
+    if (this.mode === 'skiff') this.stepSkiff(intent, dt)
+    else this.stepFoot(intent, dt)
+    this.push()
+  }
+
+  private stepFoot(intent: MoveIntent, dt: number): void {
+    const M = MOVEMENT
+    const len = Math.min(1, Math.hypot(intent.x, intent.z))
+    const target = len * (intent.run ? M.run : M.walk)
+    const dx = len > 0.01 ? intent.x / (Math.hypot(intent.x, intent.z) || 1) : 0
+    const dz = len > 0.01 ? intent.z / (Math.hypot(intent.x, intent.z) || 1) : 0
+    if (len > 0.01) this.yaw = turnTowards(this.yaw, Math.atan2(dx, -dz), M.turn * dt)
+    const air = !this.grounded
+    const accel = (air ? M.airAccel : M.accel) * dt
+    const goal = this.mode === 'glide' ? Math.max(target, M.glideSpeed) : target
+    const gx = this.mode === 'glide' ? Math.sin(this.yaw) * goal : dx * goal
+    const gz = this.mode === 'glide' ? -Math.cos(this.yaw) * goal : dz * goal
+    const ex = gx - this.velocity.x
+    const ez = gz - this.velocity.z
+    const el = Math.hypot(ex, ez)
+    if (el > 0) {
+      const k = Math.min(1, accel / el)
+      this.velocity.x += ex * k
+      this.velocity.z += ez * k
+    }
+
+    this.airTime = this.grounded ? 0 : this.airTime + dt
+    if (intent.jump && (this.grounded || this.airTime < M.coyote)) {
+      this.velocity.y = M.jump
+      this.grounded = false
+      this.airTime = M.coyote
+      this.mode = 'air'
+    }
+    if (!this.grounded) {
+      const gliding = intent.jumpHeld && this.velocity.y < -0.6 && this.airTime > 0.28
+      this.mode = gliding ? 'glide' : 'air'
+      this.velocity.y -= M.gravity * dt
+      if (gliding) this.velocity.y = Math.max(this.velocity.y, lerp(this.velocity.y, -M.glideFall, 1 - Math.exp(-7 * dt)))
+    }
+
+    const nx = this.position.x + this.velocity.x * dt
+    const nz = this.position.z + this.velocity.z * dt
+    const floor = this.floorAt(nx, nz, this.position.y)
+    if (this.grounded) {
+      const run = Math.hypot(nx - this.position.x, nz - this.position.z)
+      const rise = floor - this.position.y
+      if (run > 1e-5 && !this.onBuilt && rise / run > M.climbSlope && rise > 0.05) {
+        // Too steep: slide along the contour instead of walking up the wall.
+        this.velocity.x *= 0.2
+        this.velocity.z *= 0.2
+        return
+      }
+      this.position.x = nx
+      this.position.z = nz
+      if (floor < this.position.y - 0.65) {
+        this.grounded = false
+        this.mode = 'air'
+        this.velocity.y = 0
+      } else {
+        this.position.y = floor
+        this.velocity.y = 0
+      }
+      return
+    }
+    this.position.x = nx
+    this.position.z = nz
+    this.position.y += this.velocity.y * dt
+    if (this.position.y <= floor) {
+      this.landed = -this.velocity.y
+      this.position.y = floor
+      this.velocity.y = 0
+      this.grounded = true
+      this.mode = 'foot'
+    }
+  }
+
+  private stepSkiff(intent: MoveIntent, dt: number): void {
+    const M = MOVEMENT
+    const len = Math.min(1, Math.hypot(intent.x, intent.z))
+    if (len > 0.1) {
+      const want = Math.atan2(intent.x, -intent.z)
+      const before = this.yaw
+      this.yaw = turnTowards(this.yaw, want, M.skiffTurn * dt)
+      this.lean = lerp(this.lean, clamp(wrap(want - before), -1, 1), 1 - Math.exp(-6 * dt))
+    } else {
+      this.lean = lerp(this.lean, 0, 1 - Math.exp(-6 * dt))
+    }
+    this.wish = lerp(this.wish, len, 1 - Math.exp(-3 * dt))
+    const hx = Math.sin(this.yaw)
+    const hz = -Math.cos(this.yaw)
+    const e = 0.7
+    const { x, z } = this.position
+    const sx = (this.ground.heightAt(x + e, z) - this.ground.heightAt(x - e, z)) / (2 * e)
+    const sz = (this.ground.heightAt(x, z + e) - this.ground.heightAt(x, z - e)) / (2 * e)
+    this.normal.set(-sx, 1, -sz).normalize()
+
+    if (this.grounded) {
+      const slopeAlong = sx * hx + sz * hz
+      this.velocity.x -= sx * M.gravity * 0.62 * dt
+      this.velocity.z -= sz * M.gravity * 0.62 * dt
+      let along = this.velocity.x * hx + this.velocity.z * hz
+      const sideX = this.velocity.x - along * hx
+      const sideZ = this.velocity.z - along * hz
+      const grip = Math.exp(-M.skiffGrip * dt)
+      const cruise = M.skiffCruise * this.wish * clamp(1 - slopeAlong * 0.9, 0.35, 1.2)
+      if (along < cruise) along += (8.5 + 5 * Math.max(0, slopeAlong)) * this.wish * dt
+      along -= along * Math.abs(along) * M.skiffDrag * dt
+      if (this.wish < 0.15) along *= Math.exp(-0.9 * dt)
+      along = clamp(along, -4, M.skiffMax)
+      this.velocity.x = along * hx + sideX * grip
+      this.velocity.z = along * hz + sideZ * grip
+      if (intent.jump) {
+        this.velocity.y = Math.max(0, this.velocity.x * sx + this.velocity.z * sz) * 0.6 + M.jump * 0.85
+        this.grounded = false
+      }
+    } else {
+      this.velocity.y -= M.gravity * 0.82 * dt
+    }
+
+    const nx = x + this.velocity.x * dt
+    const nz = z + this.velocity.z * dt
+    const floor = this.ground.heightAt(nx, nz)
+    if (this.grounded) {
+      const climb = (floor - this.position.y) / dt
+      // Leaves the crest when the ground falls away faster than the skiff can.
+      if (climb < this.velocity.y - 5.2 && this.speed > 8) {
+        this.grounded = false
+      } else {
+        this.velocity.y = climb
+        this.position.set(nx, floor, nz)
+        return
+      }
+    }
+    this.position.set(nx, this.position.y + this.velocity.y * dt, nz)
+    if (this.position.y <= floor) {
+      const vn = this.velocity.x * -this.normal.x + this.velocity.y * -this.normal.y + this.velocity.z * -this.normal.z
+      this.landed = Math.max(0, vn)
+      this.position.y = floor
+      this.velocity.y = 0
+      this.grounded = true
+    }
+  }
+
+  private inside(s: Solid, x: number, z: number, grow: number): boolean {
+    if (s.radius !== undefined) return Math.hypot(x - s.x, z - s.z) < s.radius + grow
+    const [hx, hz] = s.half ?? [0, 0]
+    const c = Math.cos(s.yaw ?? 0)
+    const n = Math.sin(s.yaw ?? 0)
+    const dx = x - s.x
+    const dz = z - s.z
+    return Math.abs(dx * c - dz * n) < hx + grow && Math.abs(dx * n + dz * c) < hz + grow
+  }
+
+  /** Slides the body out of anything solid. */
+  private push(): void {
+    const p = this.position
+    const r = this.mode === 'skiff' ? 0.9 : MOVEMENT.radius
+    this.solids.near(p.x, p.z, (s) => {
+      if (p.y + MOVEMENT.height < s.bottom || p.y > s.top - (s.walkable ? MOVEMENT.stepUp - 0.05 : 0.05)) return
+      let nx = 0
+      let nz = 0
+      let depth = 0
+      if (s.radius !== undefined) {
+        const dx = p.x - s.x
+        const dz = p.z - s.z
+        const d = Math.hypot(dx, dz) || 1e-4
+        depth = s.radius + r - d
+        nx = dx / d
+        nz = dz / d
+      } else {
+        const [hx, hz] = s.half ?? [0, 0]
+        const c = Math.cos(s.yaw ?? 0)
+        const n = Math.sin(s.yaw ?? 0)
+        const dx = p.x - s.x
+        const dz = p.z - s.z
+        const lx = dx * c - dz * n
+        const lz = dx * n + dz * c
+        const ox = hx + r - Math.abs(lx)
+        const oz = hz + r - Math.abs(lz)
+        if (ox <= 0 || oz <= 0) return
+        if (ox < oz) {
+          depth = ox
+          nx = Math.sign(lx) * c
+          nz = -Math.sign(lx) * n
+        } else {
+          depth = oz
+          nx = Math.sign(lz) * n
+          nz = Math.sign(lz) * c
+        }
+      }
+      if (depth <= 0) return
+      p.x += nx * depth
+      p.z += nz * depth
+      const into = this.velocity.x * nx + this.velocity.z * nz
+      if (into < 0) {
+        this.velocity.x -= nx * into
+        this.velocity.z -= nz * into
+      }
+      if (this.grounded && this.mode !== 'skiff') p.y = this.floorAt(p.x, p.z, p.y)
+    })
+  }
+}
+
+export function wrap(a: number): number {
+  let r = (a + Math.PI) % (Math.PI * 2)
+  if (r < 0) r += Math.PI * 2
+  return r - Math.PI
+}
+
+export function turnTowards(from: number, to: number, maxStep: number): number {
+  const d = wrap(to - from)
+  return wrap(from + clamp(d, -maxStep, maxStep))
+}

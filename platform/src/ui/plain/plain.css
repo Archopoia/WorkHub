@@ -1,0 +1,149 @@
+.plain {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 4rem;
+  font-family: var(--body);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.plain h1 {
+  font-family: var(--title);
+  font-size: 2rem;
+  line-height: 1.15;
+  margin: 0.4rem 0 0.2rem;
+}
+.plain h2 {
+  font-family: var(--title);
+  font-size: 1.35rem;
+  margin: 1.8rem 0 0.4rem;
+}
+.plain p {
+  max-width: 46rem;
+  margin: 0.5rem 0;
+}
+.plain .bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 0.6rem;
+}
+.plain progress {
+  accent-color: var(--teal);
+  width: 12rem;
+  height: 0.7rem;
+}
+.plain .notice {
+  background: var(--caption);
+  border: 2px solid var(--ink);
+  padding: 0.6rem 0.9rem;
+  max-width: 46rem;
+}
+.plain .says {
+  margin: 0.8rem 0;
+  padding: 0.55rem 1rem;
+  border-left: 5px solid var(--red);
+  background: var(--paper);
+  max-width: 46rem;
+}
+.plain .says cite {
+  font-style: normal;
+  font-weight: 700;
+}
+.plain .says p {
+  margin: 0.1rem 0;
+}
+.plain .live {
+  min-height: 1.6em;
+  font-weight: 600;
+}
+.plain .pills {
+  border: 0;
+  margin: 0.35rem 0;
+  padding: 0;
+  min-width: 0;
+}
+.plain .pills legend {
+  padding: 0;
+  font-weight: 600;
+}
+.plain .pills > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+.plain .pills label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  cursor: pointer;
+}
+.plain .pills label[data-on='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.plain .pills label[data-on='true'] svg {
+  filter: invert(1);
+}
+.plain .pills label:has(input:focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.plain .pills input {
+  accent-color: var(--red);
+  margin: 0;
+}
+.plain .pills:disabled label {
+  opacity: 0.55;
+  cursor: default;
+}
+.plain .act {
+  min-height: 2.9rem;
+  margin: 0.5rem 0.6rem 0.5rem 0;
+  padding: 0.4rem 1.2rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  font-weight: 650;
+}
+.plain .act.primary {
+  background: var(--red);
+  color: #fff;
+}
+.plain .act:disabled {
+  opacity: 0.45;
+}
+.plain .grid {
+  overflow-x: auto;
+  margin: 0.8rem 0;
+}
+.plain table {
+  border-collapse: collapse;
+  background: var(--paper);
+}
+.plain caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 0.3rem 0;
+}
+.plain th,
+.plain td {
+  border: 1.5px solid var(--ink-soft);
+  padding: 0.35rem 0.7rem;
+  text-align: left;
+  vertical-align: middle;
+}
+.plain thead th {
+  background: var(--paper-deep);
+}
+.plain .facts li {
+  margin: 0.35rem 0;
+}

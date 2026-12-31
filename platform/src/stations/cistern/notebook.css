@@ -1,0 +1,105 @@
+.notebook svg {
+  display: block;
+}
+
+.notebook .stamp rect,
+.notebook .stamp circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+
+.notebook .stamp[role='button'],
+.notebook .drawn {
+  cursor: pointer;
+}
+
+.notebook .stamp[data-on='true'] rect,
+.notebook .stamp[data-on='true'] circle,
+.notebook .stamp[role='button']:hover rect,
+.notebook .stamp[role='button']:hover circle {
+  fill: var(--gold);
+}
+
+.notebook .alone {
+  display: grid;
+  gap: 6px;
+  margin: -4px 0 6px;
+}
+
+.notebook .alone button {
+  padding: 3px 4px 4px;
+  font-family: inherit;
+  font-size: 0.86em;
+  background: none;
+  border: 2px dashed rgb(29 24 38 / 0.45);
+  border-radius: 8px;
+}
+
+.notebook .alone button:not([data-own='still']) {
+  background: var(--caption);
+  border-style: solid;
+  border-color: var(--ink);
+}
+
+.notebook .alone em {
+  display: block;
+  font-style: normal;
+  color: #2f7fc4;
+}
+
+.notebook .how {
+  margin: 0 0 6px;
+  font-family: var(--body);
+  font-size: 0.68em;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.notebook h3 {
+  margin: 8px 0 2px;
+  font-weight: 400;
+  font-size: 1em;
+}
+
+.notebook .rounds {
+  max-height: 23vh;
+  overflow-y: auto;
+}
+
+.notebook table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--body);
+  font-size: 0.74em;
+  font-variant-numeric: tabular-nums;
+}
+
+.notebook th {
+  padding: 2px 0;
+  border-bottom: 2px solid var(--ink);
+}
+
+.notebook td {
+  padding: 2px 0;
+  text-align: center;
+  font-weight: 700;
+  border-bottom: 1px solid rgb(29 24 38 / 0.16);
+}
+
+.notebook td[data-zero='true'] {
+  font-weight: 400;
+  color: rgb(29 24 38 / 0.45);
+}
+
+.notebook td[data-dir='1'] {
+  color: #1f6f8b;
+}
+
+.notebook td[data-dir='-1'] {
+  color: #b43a2a;
+}
+
+.notebook .then {
+  color: var(--ink-soft);
+}

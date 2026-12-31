@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sound</title>
+    <style>
+      * { box-sizing: border-box }
+      body { margin: 0; padding: 24px clamp(16px, 4vw, 48px) 64px; background: #f3e3c3; color: #1d1826; font: 15px/1.4 system-ui, sans-serif }
+      h1 { margin: 0 0 4px; font-size: 26px }
+      p { margin: 0 0 20px; max-width: 70ch }
+      main { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px }
+      section { padding: 14px 16px 16px; background: #fbf3df; border: 2px solid #1d1826; border-radius: 4px }
+      h2 { margin: 0 0 10px; font-size: 16px }
+      .row { display: flex; flex-wrap: wrap; gap: 6px }
+      .row + label, label + .row { margin-top: 10px }
+      button { padding: 6px 10px; background: #9bd3d6; color: inherit; border: 1.5px solid #1d1826; border-radius: 3px; font: inherit; cursor: pointer }
+      button:hover { background: #f4b183 }
+      button[aria-pressed='true'] { background: #e8765a }
+      :focus-visible { outline: 3px solid #e8765a; outline-offset: 2px }
+      label { display: grid; grid-template-columns: 88px 1fr 40px; gap: 10px; align-items: center }
+      output { text-align: right; font-variant-numeric: tabular-nums }
+    </style>
+  </head>
+  <body>
+    <h1>Sound</h1>
+    <p>Everything the game can be heard doing. The first click starts the audio; baking the kit takes a few seconds.</p>
+    <main id="bench"></main>
+    <script type="module" src="/src/dev/sound.ts"></script>
+  </body>
+</html>
