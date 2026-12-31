@@ -46,8 +46,8 @@ export const TRENCH = { from: -8.3, to: -4.95, between: -5.55 } as const
 /** Where tree and jar wait, near the diggers. */
 export const HOMES = { tree: 11.9, jar: 10.6, z: -8.3 } as const
 /** Where the heron and the tower stand on the next terrace, and the shade of the diggers below them. */
-export const HERON = { x: 15.1, z: 8.7, size: 1.6 } as const
-export const TOWER = { x: 11.6, z: 9.2, size: 1.3 } as const
+export const HERON = { x: 14.4, z: 8.7, size: 1.6 } as const
+export const TOWER = { x: 17.2, z: 9.2, size: 1.3 } as const
 export const SHADE = { x: 15.4, z: -10.4 } as const
 /** Raised beds along both sides of a terrace reach from here to here. */
 export const BEDS = [-3.9, 7.6] as const

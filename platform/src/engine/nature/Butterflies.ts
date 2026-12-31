@@ -11,6 +11,8 @@ import { swing, Troupe, type Habitat } from './Troupe'
 /** Wings are the pieces from here on; the last of each side is the eye drawn on it. */
 const WING = 2
 const EYE = 4
+/** Metres from the lens at which one has shrunk to nothing, and at which it is all there. */
+const NEAR = [1.4, 3.4] as const
 
 /** Two broad wings a side with an eye each, on a body like a quill. */
 function butterfly(): THREE.BufferGeometry {
@@ -69,8 +71,8 @@ export class Butterflies {
     this.fliers = Array.from({ length: count }, () => ({ at: new THREE.Vector3(), goal: new THREE.Vector3(), heading: 0, phase: this.rng.range(0, 6), rest: 0, size: 0, leaving: true }))
   }
 
-  /** Stays with the viewer at x, z. */
-  update(dt: number, x: number, z: number): void {
+  /** Stays with the traveller at x, z, and keeps out of the lens: right before the eye a wing would fill the picture. */
+  update(dt: number, x: number, z: number, eye?: THREE.Vector3): void {
     for (let i = 0; i < this.fliers.length; i++) {
       const f = this.fliers[i] as Flier
       if (f.size <= 0 && f.leaving) {
@@ -90,7 +92,7 @@ export class Butterflies {
         continue
       }
       f.size = Math.min(1, f.size)
-      this.fly(f, i, dt, x, z)
+      this.fly(f, i, dt, x, z, eye ? smoothstep(NEAR[0], NEAR[1], f.at.distanceTo(eye)) : 1)
     }
     this.troupe.commit()
   }
@@ -110,7 +112,7 @@ export class Butterflies {
     return true
   }
 
-  private fly(f: Flier, i: number, dt: number, x: number, z: number): void {
+  private fly(f: Flier, i: number, dt: number, x: number, z: number, shown: number): void {
     const dx = f.goal.x - f.at.x
     const dy = f.goal.y - f.at.y
     const dz = f.goal.z - f.at.z
@@ -138,7 +140,7 @@ export class Butterflies {
       pitch = -0.35
     }
     this.euler.set(pitch, f.heading, 0)
-    this.matrix.compose(f.at, this.turn.setFromEuler(this.euler), this.scale.setScalar(Math.max(0.01, f.size) * this.stout))
+    this.matrix.compose(f.at, this.turn.setFromEuler(this.euler), this.scale.setScalar(Math.max(0.01, f.size * shown) * this.stout))
     this.troupe.pose(i, this.matrix, this.bend)
   }
 

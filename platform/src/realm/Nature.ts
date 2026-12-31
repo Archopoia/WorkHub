@@ -47,7 +47,7 @@ export class Nature implements Resident {
     this.flock.update(dt, x, z)
     this.giant.update(dt, x, this.world.heightAt(x, z), z)
     this.lizards.update(dt, x, z)
-    this.butterflies.update(dt, x, z)
+    this.butterflies.update(dt, x, z, viewer)
     this.dust.update(dt)
   }
 
