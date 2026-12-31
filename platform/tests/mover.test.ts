@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOVEMENT, Mover, SolidIndex, type MoveIntent } from '@/engine/player/Mover'
+import { MOVEMENT, Mover, SolidIndex, topAt, type MoveIntent, type Solid } from '@/engine/player/Mover'
 
 const DT = 1 / 60
 const still: MoveIntent = { x: 0, z: 0, run: false, jump: false, jumpHeld: false }
@@ -71,6 +71,67 @@ describe('Mover on foot', () => {
     run(under, north, 3)
     expect(under.position.z).toBeLessThan(-8)
     expect(under.position.y).toBe(0)
+  })
+})
+
+describe('Mover on tops that are not level', () => {
+  /** A terrace two metres high with a pool of eight steps sunk into it. */
+  const garden: Solid = {
+    x: 0,
+    z: -12,
+    half: [9, 6],
+    bottom: -2,
+    top: 2,
+    walkable: true,
+    relief: (x, z) => {
+      const d = Math.max(Math.abs(x), Math.abs(z))
+      return 2 - 0.22 * Math.min(8, Math.max(0, Math.ceil((4.1 - d) / 0.42)))
+    },
+  }
+  const withGarden = (yaw = 0): Mover => {
+    const solids = new SolidIndex()
+    solids.add({ ...garden, yaw })
+    return new Mover(flat, solids)
+  }
+
+  it('walks down into a pool and up the other side without ever leaving the ground', () => {
+    const m = withGarden()
+    m.place(0, -7, 0)
+    expect(m.position.y).toBe(2)
+    let lowest = 2
+    let air = 0
+    run(m, north, 3, () => {
+      lowest = Math.min(lowest, m.position.y)
+      if (!m.grounded) air++
+    })
+    expect(lowest).toBeCloseTo(2 - 8 * 0.22, 6)
+    expect(air).toBe(0)
+    expect(m.position.z).toBeLessThan(-15.5)
+    expect(m.position.y).toBeCloseTo(2, 6)
+  })
+
+  it('runs through it as well, and stands on every step', () => {
+    const m = withGarden()
+    m.place(0, -7, 0)
+    const heights = new Set<number>()
+    run(m, { ...north, run: true }, 1.5, () => heights.add(Math.round(m.position.y * 100) / 100))
+    expect(m.position.y).toBeCloseTo(2, 6)
+    expect(heights.size).toBe(9)
+  })
+
+  it('is stopped by the outer wall, however low the pool behind it', () => {
+    const m = withGarden()
+    m.place(0, 0, 0)
+    run(m, north, 4)
+    expect(m.position.z).toBeCloseTo(-6 + MOVEMENT.radius, 1)
+    expect(m.position.y).toBe(0)
+  })
+
+  it('knows the height of a turned surface', () => {
+    const turned: Solid = { ...garden, yaw: Math.PI / 2, relief: (x) => (x > 0 ? 1 : 2) }
+    // A solid turned by a quarter has its own +x pointing to the world's -z.
+    expect(topAt(turned, 0, -14)).toBe(1)
+    expect(topAt(turned, 0, -10)).toBe(2)
   })
 })
 

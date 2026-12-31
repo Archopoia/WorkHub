@@ -9,7 +9,7 @@ import type { Player } from '@/engine/player/Player'
 import type { Stance } from '@/engine/player/stance'
 import type { Text } from '@/i18n/text'
 import type { Actor } from './Actor'
-import type { CompanionSpec, StationedSpec, Watch } from './Company'
+import type { AskSpec, CompanionSpec, StationedSpec, Watch } from './Company'
 import type { GripSpec, Haul } from './hands/Haul'
 import type { Item, ItemSpec, Socket, SocketSpec } from './hands/Item'
 import type { Coil, CoilSpec, Post, PostSpec } from './hands/Rope'
@@ -121,6 +121,25 @@ export type StageWatch = Omit<StationedSpec, 'at' | 'spots'> & {
   spots: ReadonlyArray<{ x: number; z: number; face: readonly [number, number] }>
 }
 
+/** Ground from which one sees everything one works on: the camera steps back and up while the player stands there. */
+export interface Vista {
+  /** Middle and half extents of that ground. */
+  x: number
+  z: number
+  half: readonly [number, number]
+  /** Its height above the land, for terraces one above the other. */
+  y?: number
+  /** Local point the view turns to. */
+  to: readonly [number, number]
+  /** Length of the camera's boom, metres. */
+  back?: number
+  /** How far the camera rises above the eyes, metres. */
+  rise?: number
+  /** Tilt of the view, radians; negative looks down. */
+  pitch?: number
+  enabled?(): boolean
+}
+
 /** Everything a station's place can use. Coordinates are local: the road arrives from +z, the place opens towards -z. */
 export interface StageContext<Form, State, Action> extends Feel {
   readonly form: Form
@@ -182,6 +201,8 @@ export interface StageContext<Form, State, Action> extends Feel {
   companion(who: Actor, spec?: CompanionSpec): () => void
   /** Where companions can be left. */
   watch(spec: StageWatch): Watch
+  /** Somebody who listens when they are beckoned: workers waiting for a word, an elder one turns to. */
+  ask(who: Actor, spec: AskSpec): () => void
   /** Somebody who takes things out of the player's hands. */
   receiver(who: Actor, accepts: (item: Item) => boolean, given: (item: Item) => void): () => void
   /** Something worth a close look through the spyglass. */
@@ -193,6 +214,8 @@ export interface StageContext<Form, State, Action> extends Feel {
   perch(x: number, z: number, y: number): () => void
   /** The next thing that matters. Plume sits down there when somebody seems lost; it never points at a solution. */
   lead(where: Where | null): void
+  /** Has the camera step back while the player stands on a certain piece of ground. */
+  vista(spec: Vista): () => void
   /** Local position of the player. */
   me(): readonly [number, number]
   near(x: number, z: number, radius: number): boolean

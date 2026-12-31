@@ -48,6 +48,22 @@ export interface Solid {
   top: number
   /** Can be walked on when the player is above it. */
   walkable?: boolean
+  /**
+   * Height of the surface at a point, for tops that are not level: steps, basins, trenches.
+   * Takes a point in the axes of the solid, answers in world height, never above `top`.
+   */
+  relief?(x: number, z: number): number
+}
+
+/** Height of a solid's surface under a world point; points beside it count as its nearest edge. */
+export function topAt(s: Solid, x: number, z: number): number {
+  if (!s.relief) return s.top
+  const dx = x - s.x
+  const dz = z - s.z
+  const c = Math.cos(s.yaw ?? 0)
+  const n = Math.sin(s.yaw ?? 0)
+  const [hx, hz] = s.half ?? [s.radius ?? 0, s.radius ?? 0]
+  return s.relief(clamp(dx * c - dz * n, -hx, hx), clamp(dx * n + dz * c, -hz, hz))
 }
 
 /** Whether a point lies within a solid seen from above, `margin` metres added all around. */
@@ -65,7 +81,9 @@ export function covers(s: Solid, x: number, z: number, margin: number): boolean 
 export function floorUnder(ground: Ground, solids: SolidIndex, x: number, z: number, feet: number, step: number = MOVEMENT.stepUp): number {
   let h = ground.heightAt(x, z)
   solids.near(x, z, (s) => {
-    if (s.walkable && s.top > h && s.top <= feet + step && covers(s, x, z, 0)) h = s.top
+    if (!s.walkable || s.top <= h || (!s.relief && s.top > feet + step) || !covers(s, x, z, 0)) return
+    const top = topAt(s, x, z)
+    if (top > h && top <= feet + step) h = top
   })
   return h
 }
@@ -73,7 +91,8 @@ export function floorUnder(ground: Ground, solids: SolidIndex, x: number, z: num
 /** Slides a body out of everything solid; `touched` is told the direction of each push. */
 export function pushOut(solids: SolidIndex, p: THREE.Vector3, radius: number, height: number, step: number, touched?: (nx: number, nz: number) => void): void {
   solids.near(p.x, p.z, (s) => {
-    if (p.y + height < s.bottom || p.y > s.top - (s.walkable ? step - 0.05 : 0.05)) return
+    const spare = s.walkable ? step - 0.05 : 0.05
+    if (p.y + height < s.bottom || p.y > s.top - spare || (s.relief && p.y > topAt(s, p.x, p.z) - spare)) return
     const dx = p.x - s.x
     const dz = p.z - s.z
     let nx = 0

@@ -18,7 +18,26 @@ export interface CameraShot {
   ease?: number
 }
 
+/**
+ * How a place wants to be seen while somebody works there: the camera steps back, rises and
+ * turns to what the work is about. Whoever turns the camera themselves keeps their own view.
+ */
+export interface Outlook {
+  /** World point the view turns to. */
+  to: THREE.Vector3
+  /** Length of the boom, metres; a longer one the player has chosen stays. */
+  back: number
+  /** How far the camera's pivot rises above the eyes, metres. */
+  rise: number
+  /** Tilt it settles at, radians; negative looks down. */
+  pitch: number
+}
+
 const EYE = 1.62
+/** Seconds the camera takes to step back for an outlook, and to come close again. */
+const STEP_BACK = 1.4
+/** Fastest turn the camera ever makes by itself in an outlook, radians per second. */
+const EASY_TURN = 0.7
 /** Width-to-height ratio of the area that must stay in view while roaming, and in a composed shot. */
 const ROAM_SPAN = 0.8
 const SHOT_SPAN = 1.25
@@ -56,6 +75,16 @@ export class CameraRig {
   private over = 0
   /** Heading of a body that is hard at work; the view swings round far enough to see it. */
   brace: number | null = null
+  /** Set every frame while the player stands where a place wants to be seen as a whole. */
+  outlook: Outlook | null = null
+  /** The last outlook, for coming back from it. */
+  private lookout: Outlook = { to: new THREE.Vector3(), back: 6.2, rise: 0, pitch: -0.12 }
+  /** 0 close behind the player, 1 fully stepped back. */
+  private wide = 0
+  /** Tilt before an outlook changed it; given back afterwards unless the player has tilted it themselves. */
+  private tilted: number | null = null
+  /** The player has turned the camera since this outlook began. */
+  private own = false
   private knock = { strength: 0, time: 0 }
   private glanceAt: { point: THREE.Vector3; left: number } | null = null
   /** Where a composed shot ended; the view glides back from there. */
@@ -149,7 +178,9 @@ export class CameraRig {
     this.idleLook = input.lookX !== 0 || input.lookY !== 0 ? 0 : this.idleLook + dt
     const first = this.firstPerson || this.lens
 
+    const k = this.stepBack(dt, subject, input)
     if (this.glanceAt) this.turnTo(this.glanceAt, input, dt)
+    else if (this.outlook && k > 0) this.settleInto(this.outlook, subject.speed > 0.5 || this.brace !== null, dt)
     else if (this.brace !== null && !this.calm && !first && this.idleLook > 0.25) {
       const off = wrap(this.yaw - this.brace)
       const most = 0.62
@@ -157,9 +188,9 @@ export class CameraRig {
     }
 
     // After a moment without touching the camera it drifts behind the direction of travel.
-    if (!this.calm && !this.glanceAt && this.brace === null && this.idleLook > 1.1 && subject.speed > 2 && !first) {
-      const k = (subject.skiffing ? 1.7 : 0.55) * Math.min(1, (this.idleLook - 1.1) * 1.4)
-      this.yaw = wrap(this.yaw + wrap(subject.yaw - this.yaw) * (1 - Math.exp(-k * dt)))
+    if (!this.calm && !this.glanceAt && !this.outlook && this.brace === null && this.idleLook > 1.1 && subject.speed > 2 && !first) {
+      const pull = (subject.skiffing ? 1.7 : 0.55) * Math.min(1, (this.idleLook - 1.1) * 1.4)
+      this.yaw = wrap(this.yaw + wrap(subject.yaw - this.yaw) * (1 - Math.exp(-pull * dt)))
       if (subject.skiffing) this.pitch = lerp(this.pitch, -0.16, 1 - Math.exp(-0.8 * dt))
     }
 
@@ -169,12 +200,14 @@ export class CameraRig {
     this.focus.y = lerp(this.focus.y, subject.position.y, 1 - Math.exp(-12 * dt))
     if (this.focus.distanceToSquared(subject.position) > 90) this.focus.copy(subject.position)
 
-    const wide = this.calm ? 0 : clamp((subject.speed - MOVEMENT.run) / 20, 0, 1) * 13
-    this.fov = lerp(this.fov, this.lens ? 22 : 55 + wide, 1 - Math.exp(-9 * dt))
+    const rush = this.calm ? 0 : clamp((subject.speed - MOVEMENT.run) / 20, 0, 1) * 13
+    this.fov = lerp(this.fov, this.lens ? 22 : 55 + rush, 1 - Math.exp(-9 * dt))
     this.applyLens(this.fov, ROAM_SPAN)
 
-    const eyeY = this.focus.y + EYE + (subject.skiffing ? 0.35 : 0)
-    let want = first ? 0 : this.distance * (subject.skiffing ? 1.25 : 1)
+    const eyeY = this.focus.y + EYE + (subject.skiffing ? 0.35 : 0) + (first ? 0 : this.lookout.rise * k)
+    // On narrow screens it takes more distance to show as much.
+    const back = this.lookout.back * clamp(1.6 / this.camera.aspect, 1, 1.45)
+    let want = first ? 0 : lerp(this.distance, Math.max(this.distance, back), k) * (subject.skiffing ? 1.25 : 1)
     this.over = lerp(this.over, first ? 0 : this.overLowThings(this.focus.x, eyeY, this.focus.z, want), 1 - Math.exp(-7 * dt))
     const pitch = this.pitch - this.over
     const cp = Math.cos(pitch)
@@ -192,6 +225,33 @@ export class CameraRig {
     this.camera.position.set(px, py, pz)
     this.camera.rotation.set(pitch, -this.yaw, 0)
     if (this.back) this.glideBack(this.back, dt)
+  }
+
+  /** How far the camera has stepped back for an outlook, 0 to 1. */
+  private stepBack(dt: number, subject: CameraSubject, input: InputFrame): number {
+    const { outlook } = this
+    if (outlook) this.lookout = outlook
+    const on = outlook !== null && !this.firstPerson && !this.lens && !subject.skiffing
+    this.wide = clamp(this.wide + ((on ? 1 : -1) * dt) / STEP_BACK, 0, 1)
+    if (!outlook) this.own = false
+    else if (input.lookX !== 0 || input.lookY !== 0) this.own = true
+    if (input.lookY !== 0) this.tilted = null
+    if (!outlook && this.tilted !== null) {
+      this.pitch = lerp(this.pitch, this.tilted, 1 - Math.exp(-2.4 * dt))
+      if (Math.abs(this.pitch - this.tilted) < 0.01) this.tilted = null
+    }
+    const u = this.wide
+    return u * u * (3 - 2 * u)
+  }
+
+  /** Turns gently to what an outlook is about. Somebody who has turned the camera themselves keeps their view until they get back to work. */
+  private settleInto({ to, pitch }: Outlook, busy: boolean, dt: number): void {
+    if (this.calm || this.idleLook < (this.own ? 4 : 0.9) || (this.own && !busy)) return
+    const k = 1 - Math.exp(-1.8 * dt)
+    const off = wrap(Math.atan2(to.x - this.focus.x, -(to.z - this.focus.z)) - this.yaw)
+    this.yaw = wrap(this.yaw + clamp(off * k, -EASY_TURN * dt, EASY_TURN * dt))
+    this.tilted ??= this.pitch
+    this.pitch = lerp(this.pitch, pitch, k)
   }
 
   private turnTo(glance: { point: THREE.Vector3; left: number }, input: InputFrame, dt: number): void {

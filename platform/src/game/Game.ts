@@ -3,6 +3,7 @@ import { CameraRig } from '@/engine/CameraRig'
 import { Input, type InputFrame, type Verb } from '@/engine/input/Input'
 import { Loop } from '@/engine/Loop'
 import { Guide, type Waypoint } from '@/engine/player/Guide'
+import { covers, floorUnder, topAt } from '@/engine/player/Mover'
 import { Player, type PlayerLook } from '@/engine/player/Player'
 import { inkGlobals, sunDirection } from '@/engine/render/InkMaterial'
 import { InkPipeline } from '@/engine/render/InkPipeline'
@@ -307,13 +308,19 @@ export class Game {
     if (goal) void this.walkTo(goal.x, goal.z).catch(() => {})
   }
 
+  /** Where a tap meets sand, a terrace, a step or a wall. */
   private groundUnder(clientX: number, clientY: number): THREE.Vector3 | null {
     const { camera } = this.rig
+    const { world } = this
     RAY.set((clientX / this.cssWidth) * 2 - 1, 1 - (clientY / this.cssHeight) * 2, 0.5).unproject(camera).sub(camera.position).normalize()
     const p = camera.position.clone()
     for (let i = 0; i < 260; i++) {
-      const above = p.y - this.world.heightAt(p.x, p.z)
-      if (above <= 0.05) return p
+      let wall = false
+      world.solids.near(p.x, p.z, (s) => {
+        wall ||= p.y < s.top && p.y > s.bottom && (!s.relief || p.y < topAt(s, p.x, p.z)) && covers(s, p.x, p.z, 0)
+      })
+      const above = p.y - floorUnder(world, world.solids, p.x, p.z, p.y, 0)
+      if (wall || above <= 0.05) return p
       p.addScaledVector(RAY, Math.max(0.15, above * 0.5))
       if (p.distanceToSquared(camera.position) > 160 * 160) return null
     }
@@ -443,6 +450,8 @@ export class Game {
     rig.lens = lens
     rig.calm = isCalm()
     rig.brace = this.hands.hauling ? player.yaw : null
+    rig.outlook = null
+    for (const g of this.stages) rig.outlook ??= g.outlook()
     player.frame(dt, alpha)
     subject.yaw = player.shownYaw
     subject.speed = player.mover.speed

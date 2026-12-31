@@ -13,6 +13,8 @@ export interface LocalSolid {
   top: number
   /** The player can stand on top of it. */
   walkable?: boolean
+  /** Height of the surface at a point of the solid, in its own axes, for steps and basins; never above `top`. */
+  relief?(x: number, z: number): number
 }
 
 /** Anything built: how it looks, what it blocks, how it moves. Its front faces +z. */
@@ -54,6 +56,8 @@ export function place<P extends Prop>(world: World, prop: P, x: number, z: numbe
       solid.yaw = yaw + (s.yaw ?? 0)
     }
     if (s.walkable) solid.walkable = true
+    const { relief } = s
+    if (relief) solid.relief = (lx, lz) => y + relief(lx, lz)
     return world.block(solid)
   })
   return {

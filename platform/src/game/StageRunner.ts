@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createRng, hashString, type Rng } from '@/core/rng'
+import type { Outlook } from '@/engine/CameraRig'
 import { place, toWorld, type Placed } from '@/engine/kit/prop'
 import type { Player } from '@/engine/player/Player'
 import type { Stance } from '@/engine/player/stance'
@@ -10,7 +11,7 @@ import type { Deal, Station, Timed } from '@/stations/contract'
 import { BLOOM, DAMP, GRASS } from '@/world/LifeField'
 import { Actor } from './Actor'
 import type { Clockwork } from './Clockwork'
-import { receiver, type Company } from './Company'
+import { askable, receiver, type Company } from './Company'
 import type { Contact } from './Contact'
 import type { Hands } from './hands/Hands'
 import { Haul } from './hands/Haul'
@@ -22,7 +23,7 @@ import type { Recorder } from './Journal'
 import type { Looks } from './Looks'
 import type { Plume } from './Plume'
 import type { StageSound } from './sound'
-import type { Stage, StageBuilder, StageContext, Tale, Where } from './stage'
+import type { Stage, StageBuilder, StageContext, Tale, Vista, Where } from './stage'
 import { Storyteller, type StoryHost } from './Storyteller'
 
 /** Where a place stands. `yaw` turns local +z towards the road the player arrives by. */
@@ -87,6 +88,7 @@ export class StageRunner<F, S, A> {
   private readonly items: Item[] = []
   private readonly coils: Coil[] = []
   private readonly perches: THREE.Vector3[] = []
+  private readonly vistas: Array<{ spec: Vista; floor: number; view: Outlook }> = []
   private perched: THREE.Vector3 | null = null
   private readonly stage: Stage
   private readonly form: F
@@ -200,6 +202,17 @@ export class StageRunner<F, S, A> {
     for (const u of this.undo.splice(0).reverse()) u()
   }
 
+  /** How the camera should show the place from where the player stands; null leaves it close behind them. */
+  outlook(): Outlook | null {
+    if (this.vistas.length === 0) return null
+    const [x, z] = this.me()
+    const { y } = this.services.player.mover.position
+    for (const { spec, floor, view } of this.vistas) {
+      if (Math.abs(x - spec.x) < spec.half[0] && Math.abs(z - spec.z) < spec.half[1] && Math.abs(y - floor) < 1.4 && (spec.enabled?.() ?? true)) return view
+    }
+    return null
+  }
+
   /** While notes are taken, the scribe sits on the perch nearest to the player and writes. */
   private write(): void {
     const { player, plume } = this.services
@@ -227,6 +240,17 @@ export class StageRunner<F, S, A> {
   private at(x: number, z: number, y = 0): THREE.Vector3 {
     const [wx, wz] = this.world2(x, z)
     return new THREE.Vector3(wx, this.services.world.heightAt(wx, wz) + y, wz)
+  }
+
+  /** Local position of the player. */
+  private me(): [number, number] {
+    const { site } = this
+    const p = this.services.player.mover.position
+    const c = Math.cos(site.yaw)
+    const s = Math.sin(site.yaw)
+    const dx = p.x - site.x
+    const dz = p.z - site.z
+    return [dx * c - dz * s, dx * s + dz * c]
   }
 
   /** Heading of a body at a local point that faces another. */
@@ -419,6 +443,7 @@ export class StageRunner<F, S, A> {
         keep(remove)
         return watch
       },
+      ask: (who, spec) => offer(askable(who, spec, contact)),
       receiver: (who, accepts, given) => open(receiver(who, accepts, given)),
       examine: ({ x, z, y, at, ...thing }) => keep(looks.add({ ...thing, id: `${this.station.id}.${thing.id}`, at: at ?? this.point({ x: x as number, z: z as number, y: y ?? 0 }) })),
       perch: (x, z, y) => {
@@ -428,14 +453,11 @@ export class StageRunner<F, S, A> {
       lead: (where) => {
         this.next = where ? this.point(where) : null
       },
-      me: () => {
-        const p = player.mover.position
-        const c = Math.cos(site.yaw)
-        const s = Math.sin(site.yaw)
-        const dx = p.x - site.x
-        const dz = p.z - site.z
-        return [dx * c - dz * s, dx * s + dz * c]
+      vista: (spec) => {
+        const { to, back = 9, rise = 2.4, pitch = -0.38 } = spec
+        return keep(listed(this.vistas, { spec, floor: this.at(spec.x, spec.z, spec.y ?? 0).y, view: { to: this.at(to[0], to[1]), back, rise, pitch } }))
       },
+      me: () => this.me(),
       near: (x, z, radius) => {
         const [wx, wz] = this.world2(x, z)
         const p = player.mover.position

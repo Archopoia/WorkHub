@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Player } from '@/engine/player/Player'
+import type { Gesture } from '@/engine/figure/Figure'
 import type { Worker } from '@/engine/player/stance'
 import type { Actor } from './Actor'
 import type { Destination, Feel, Held, Load, Reachable } from './hands/reach'
@@ -34,6 +35,33 @@ export interface CompanionSpec {
   /** They come along, or have been left; `where` is null in the open. */
   changed?(where: Watch | 'along' | null): void
   reach?: number
+}
+
+export interface AskSpec {
+  /** Whether they would listen right now. */
+  willing?(): boolean
+  /** They have been beckoned; returns how they answer. */
+  asked(): Extract<Gesture, 'nod' | 'refuse' | 'shrug'>
+  reach?: number
+}
+
+/** Somebody who does what they do for a living as soon as the player beckons them. */
+export function askable(who: Actor, spec: AskSpec, feel: Feel): Reachable {
+  return {
+    id: who.id,
+    touch: 'lead',
+    reach: spec.reach ?? 2.2,
+    priority: -0.1,
+    at: (out) => out.copy(who.position).setY(who.position.y + 1.25),
+    open: () => who.hold === null && (spec.willing?.() ?? true),
+    begin: (by): Held | null => {
+      by.figure.gesture('beckon')
+      const answer = spec.asked()
+      who.gesture(answer)
+      feel.hear(answer === 'nod' ? 'murmur-yes' : 'murmur-no', who.position, 0.5)
+      return null
+    },
+  }
 }
 
 /** People who walk with the player: a touch on the arm takes them along, another leaves them where they are needed. */
