@@ -1,8 +1,7 @@
 import { createRng, type Rng } from '@/core/rng'
-import type { Evidence, Fact, Reading, RecordFlag } from '@/science/evidence'
-import { plural, type Text } from '@/i18n/text'
-import { toneOf } from '../common'
+import type { Evidence, Reading, RecordFlag } from '@/science/evidence'
 import type { Band, Deal, Rules, Timed } from '../contract'
+import { tell, type Seen } from './telling'
 
 /**
  * The cistern: a hanging garden of stepped pools, fed through gates by pipes that lie under the sand.
@@ -73,6 +72,8 @@ export interface TerraceLog {
   tries: Stroke[]
   steering: Stroke[]
   plan: Plan
+  /** Gates barred by their beam. All of them should be before anybody climbs into a trench. */
+  barred: boolean[]
   /** Seconds at which the terrace was reached, its pipes were dug up, and its steering ended. */
   began: number
   dug: number | null
@@ -91,6 +92,7 @@ export type Action =
   | { do: 'pipe'; pool: number; gate: number; on: boolean }
   | { do: 'mark'; what: 'seeps' | 'wells'; pool: number | null }
   | { do: 'join'; from: number; to: number; on: boolean }
+  | { do: 'latch'; gate: number; on: boolean }
   | { do: 'dig' }
   | { do: 'climb' }
 
@@ -325,7 +327,7 @@ export function isolated(gates: readonly number[]): number | null {
 }
 
 function freshLog(t: Terrace, began: number): TerraceLog {
-  return { tries: [], steering: [], plan: blankPlan(t), began, dug: null, ended: null }
+  return { tries: [], steering: [], plan: blankPlan(t), barred: Array.from({ length: t.gates }, () => false), began, dug: null, ended: null }
 }
 
 function withLog(s: State, change: (log: TerraceLog) => TerraceLog): State {
@@ -346,7 +348,7 @@ export function actOn(list: readonly Terrace[], s: State, a: Action, at: number)
       const move = s.phase === 'try' ? tried : steered
       const stroke: Stroke = { gates: a.gates.slice(), before: s.level, after: move(t, s.level, a.gates) }
       if (s.phase === 'try') {
-        if (log.tries.length >= TRY_STROKES) return s
+        if (log.tries.length >= TRY_STROKES || a.gates.some((u, j) => u > 0 && log.barred[j])) return s
         return { ...withLog(s, (l) => ({ ...l, tries: [...l.tries, stroke] })), level: stroke.after }
       }
       if (log.ended !== null) return s
@@ -364,6 +366,9 @@ export function actOn(list: readonly Terrace[], s: State, a: Action, at: number)
       if (s.phase !== 'try' || a.from === a.to || !pool(a.from) || !pool(a.to) || there === a.on) return s
       return withLog(s, (l) => ({ ...l, plan: { ...l.plan, joins: a.on ? [...l.plan.joins, { from: a.from, to: a.to }] : l.plan.joins.filter((j) => !samePair(j, a)) } }))
     }
+    case 'latch':
+      if (s.phase !== 'try' || !(a.gate in log.barred) || log.barred[a.gate] === a.on) return s
+      return withLog(s, (l) => ({ ...l, barred: l.barred.map((v, j) => (j === a.gate ? a.on : v)) }))
     case 'dig':
       if (s.phase !== 'try') return s
       return { ...withLog(s, (l) => ({ ...l, dug: at })), phase: 'steer', level: t.rest }
@@ -399,12 +404,31 @@ export const rules: Rules<Form, State, Action> = {
 
 function readRecord(form: Form, record: readonly Timed<Action>[]): Reading {
   let s = rules.begin(form)
-  for (const { t, a } of record) s = rules.act(form, s, a, t)
+  /** Per terrace: whether a rope was led elsewhere after another stroke, or a beam lifted for one and laid back. */
+  const again = form.terraces.map(() => ({ moved: false, barred: false }))
+  const tied = new Map<string, number>()
+  const lifted = new Set<number>()
+  for (const { t, a } of record) {
+    const next = rules.act(form, s, a, t)
+    const tries = s.logs[s.at]?.tries.length ?? 0
+    const at = again[s.at]
+    if (next !== s && at) {
+      if (a.do === 'pipe' && a.on) tied.set(`${a.pool}:${a.gate}`, tries)
+      if (a.do === 'pipe' && !a.on) at.moved ||= tries > (tied.get(`${a.pool}:${a.gate}`) ?? tries)
+      if (a.do === 'latch' && !a.on) lifted.add(a.gate)
+      if (a.do === 'latch' && a.on) at.barred ||= lifted.delete(a.gate)
+      if (a.do === 'climb') {
+        tied.clear()
+        lifted.clear()
+      }
+    }
+    s = next
+  }
 
   const evidence: Evidence[] = []
   const measures: Record<string, number> = {}
   const flags: RecordFlag[] = []
-  const sum: Tally = { pipes: 0, found: 0, invented: 0, hidden: 0, hiddenFound: 0, steered: 0, exact: 0, clean: 0, dug: 0 }
+  const seen: Seen[] = []
   let lucky = 0
   let rushed = 0
   // The clock already runs during the practice, of which nothing is recorded.
@@ -414,7 +438,7 @@ function readRecord(form: Form, record: readonly Timed<Action>[]): Reading {
     const t = form.terraces[i] as Terrace
     const began = Math.max(log.began, first)
     const key = `terrace${i + 1}`
-    const kept = t.kind in KEPT
+    const more: Pick<Evidence, 'kept' | 'moments'> = { ...(t.kind in KEPT ? { kept: true } : {}), ...(i === 0 ? { moments: ['first'] } : {}) }
     const level = RUNG[t.kind]
     const moving = t.siphon !== null || t.own.some((v) => v !== 0)
     const known = new Set(log.tries.map((r) => isolated(r.gates)).filter((j) => j !== null))
@@ -427,86 +451,36 @@ function readRecord(form: Form, record: readonly Timed<Action>[]): Reading {
       if (moving) evidence.push({ observable: 'cistern.wait', episode: i, level: 1, hits: quiet ? 1 : 0, of: 1 })
     }
     if (log.dug === null) return
-    sum.dug++
     const c = comparePlans(t, log.plan)
     const quality = Math.max(0, c.found / c.pipes - Math.min(1, (c.invented + (c.hidden === 0 ? c.hiddenInvented : 0)) / Math.max(1, c.free)))
-    evidence.push({ observable: 'cistern.pipes', episode: i, level, hits: Math.round(quality * 300) / 100, of: 3, kept })
+    evidence.push({ observable: 'cistern.pipes', episode: i, level, hits: Math.round(quality * 300) / 100, of: 3, ...more })
     if (c.hidden > 0) {
       const right = Math.max(0, c.hiddenFound - 0.5 * c.hiddenInvented) / c.hidden
-      evidence.push({ observable: 'cistern.drift', episode: i, level, hits: Math.round(right * 100) / 100, of: 1, kept })
+      evidence.push({ observable: 'cistern.drift', episode: i, level, hits: Math.round(right * 100) / 100, of: 1, ...more })
     }
+    const barred = log.barred.filter(Boolean).length
+    evidence.push({ observable: 'cistern.agreed', episode: i, level: 1, hits: barred, of: t.gates })
     measures[`${key}.plan`] = quality
     measures[`${key}.exact`] = c.exact ? 1 : 0
     measures[`${key}.trySeconds`] = Math.round(log.dug - began)
-    sum.pipes += c.pipes
-    sum.found += c.found
-    sum.invented += c.invented + c.hiddenInvented
-    sum.hidden += c.hidden
-    sum.hiddenFound += c.hiddenFound
-    if (known.size === t.gates) sum.clean++
     if (c.exact && known.size < 2 && t.kind !== 'plain') lucky++
     if (log.tries.length < 3 && log.dug - began < 25) rushed++
+    const own = t.siphon ? 'runs' : t.own.includes(-1) ? 'seeps' : t.own.includes(1) ? 'wells' : null
+    const now: Seen = { ...c, own, alone: known.size === t.gates, quiet, moved: again[i]?.moved ?? false, gates: t.gates, barred, again: again[i]?.barred ?? false, steered: null }
+    seen.push(now)
     if (log.ended === null) return
-    sum.steered++
     const end = log.steering.at(-1)?.after ?? t.rest
     const exact = reached(t, end)
-    if (exact) sum.exact++
-    evidence.push({ observable: 'cistern.steer', episode: i, level, hits: exact ? 2 : near(t, end) ? 1 : 0, of: 2, kept })
+    now.steered = exact
+    evidence.push({ observable: 'cistern.steer', episode: i, level, hits: exact ? 2 : near(t, end) ? 1 : 0, of: 2, ...more })
     measures[`${key}.steer`] = exact ? 1 : near(t, end) ? 0.5 : 0
     measures[`${key}.steerStrokes`] = log.steering.length
   })
 
   const all = form.terraces.length
-  if (!rules.over(form, s)) flags.push({ id: 'left-early', text: { en: `Left after ${sum.steered} of ${all} terraces.`, fr: `Départ après ${sum.steered} terrasse${sum.steered > 1 ? 's' : ''} sur ${all}.` } })
-  if (sum.dug > 0 && rushed / sum.dug > 0.5) flags.push({ id: 'too-fast', text: { en: 'Most terraces were dug up after fewer than three strokes, within seconds.', fr: 'La plupart des terrasses ont été creusées après moins de trois coups de pompe, en quelques secondes.' } })
+  const steered = seen.filter((x) => x.steered !== null).length
+  if (!rules.over(form, s)) flags.push({ id: 'left-early', text: { en: `Left after ${steered} of ${all} terraces.`, fr: `Départ après ${steered} terrasse${steered > 1 ? 's' : ''} sur ${all}.` } })
+  if (seen.length > 0 && rushed / seen.length > 0.5) flags.push({ id: 'too-fast', text: { en: 'Most terraces were dug up after fewer than three strokes, within seconds.', fr: 'La plupart des terrasses ont été creusées après moins de trois coups de pompe, en quelques secondes.' } })
   if (lucky >= 2) flags.push({ id: 'known-answer', text: { en: 'Two or more terraces were marked exactly right without the tests that would show it.', fr: 'Au moins deux terrasses étaient balisées sans aucune erreur, sans les essais qui permettent de le savoir.' } })
-  return { evidence, facts: tell(sum), flags, commitments: [], measures }
-}
-
-interface Tally {
-  pipes: number
-  found: number
-  invented: number
-  hidden: number
-  hiddenFound: number
-  steered: number
-  exact: number
-  clean: number
-  dug: number
-}
-
-function tell(t: Tally): Fact[] {
-  const facts: Fact[] = []
-  if (t.dug === 0) return facts
-  const extra: Text =
-    t.invented === 0
-      ? { en: 'and marked none that was not there', fr: 'sans en baliser de trop' }
-      : { en: `and marked ${t.invented} that ${plural(t.invented, 'was', 'were')} not there`, fr: `et ${t.invented} en trop` }
-  facts.push({
-    id: 'cistern.pipes',
-    facet: 'cause',
-    text: { en: `Found ${t.found} of the ${t.pipes} hidden pipes of an unknown water garden, ${extra.en}.`, fr: `A trouvé ${t.found} des ${t.pipes} conduites cachées d’un jardin d’eau inconnu, ${extra.fr}.` },
-    tone: toneOf(t.found / t.pipes - t.invented / (t.pipes + 4)),
-  })
-  facts.push({
-    id: 'cistern.isolate',
-    facet: 'cause',
-    text: { en: `Tried every gate on its own on ${t.clean} of ${t.dug} terraces.`, fr: `A essayé chaque vanne séparément sur ${t.clean} terrasse${t.clean > 1 ? 's' : ''} sur ${t.dug}.` },
-    tone: 'plain',
-  })
-  if (t.hidden > 0)
-    facts.push({
-      id: 'cistern.drift',
-      facet: 'systems',
-      text: { en: `Noticed ${t.hiddenFound} of ${t.hidden} things the water did by itself (seeping away, welling up, running into the next pool).`, fr: `A remarqué ${t.hiddenFound} des ${t.hidden} mouvements que l’eau faisait seule (s’infiltrer, jaillir, couler dans le bassin voisin).` },
-      tone: toneOf(t.hiddenFound / t.hidden),
-    })
-  if (t.steered > 0)
-    facts.push({
-      id: 'cistern.steer',
-      facet: 'systems',
-      text: { en: `With the pipes laid bare, brought ${t.exact} of ${t.steered} terraces exactly to the wished level in at most ${STEER_STROKES} strokes.`, fr: `Conduites à découvert, a amené ${t.exact} terrasse${t.exact > 1 ? 's' : ''} sur ${t.steered} exactement au niveau voulu en ${STEER_STROKES} coups de pompe au plus.` },
-      tone: toneOf(t.exact / t.steered),
-    })
-  return facts
+  return { evidence, facts: tell(seen), flags, commitments: [], measures }
 }

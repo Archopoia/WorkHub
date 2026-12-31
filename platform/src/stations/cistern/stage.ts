@@ -18,7 +18,7 @@ import { lerp, smoothstep } from '@/world/noise'
 import { PRACTICE_GOES } from '../common'
 import { Crew } from './crew'
 import { Greens } from './garden'
-import { around, BACK, BAR, BEDS, COIL, CROWN, FRONT, HALF, ID, layOf, MASTHEAD, PORCH, poursInto, PULLEY, RIM_Z, RISE, RUNNER, SAND, STAIRS, upstairs, WALL_Z, YOKE, type Lay, type Spot } from './layout'
+import { around, BACK, BAR, BEAM, BEDS, COIL, CROWN, FRONT, HALF, ID, layOf, MASTHEAD, PORCH, poursInto, PULLEY, RIM_Z, RISE, RUNNER, SAND, STAIRS, upstairs, WALL_Z, YOKE, type Lay, type Spot } from './layout'
 import { beds, cliffs, curtains, handle, scaled, throat, wicket, witheredBeds } from './masonry'
 import { actOn, arrive, comparePlans, reached, type Action, type Form, type State, type Terrace } from './rules'
 import { gardensOf, lessonPools } from './scene'
@@ -88,12 +88,12 @@ class HangingGarden implements Stage {
       gaps: [[STAIRS.x * top.up, STAIRS.gap]], taps: top.gates, pours: poursInto(top), trim: PAINT.gold,
     })
     ctx.put(crown, 0, CROWN.z, 0, CROWN.top)
-    ctx.put(throat(), 0, CROWN.z, 0, CROWN.top)
+    ctx.set(throat(), 0, CROWN.z, 0, CROWN.top)
     this.decks = [...decks, crown]
-    ctx.put(cliffs(seed), 0, 0)
+    ctx.set(cliffs(seed), 0, 0)
     const first = this.lays[0] as Lay
-    ctx.put(stairs({ width: PORCH.width, height: first.top }), 0, first.z + FRONT)
-    for (const lay of this.lays) ctx.put(stairs({ width: STAIRS.width, height: RISE, trim: PAINT.gold }), STAIRS.x * lay.up, lay.z + WALL_Z, 0, lay.top)
+    ctx.set(stairs({ width: PORCH.width, height: first.top }), 0, first.z + FRONT)
+    for (const lay of this.lays) ctx.set(stairs({ width: STAIRS.width, height: RISE, trim: PAINT.gold }), STAIRS.x * lay.up, lay.z + WALL_Z, 0, lay.top)
     this.doors = this.lays.map((lay) => this.door(lay))
 
     // What grew here, and what will.
@@ -101,7 +101,7 @@ class HangingGarden implements Stage {
       const spots = [-1, 1].flatMap((s) => Array.from({ length: 6 }, (_, i): Spot => [s * (HALF - 1.02 + rng.range(-0.3, 0.3)), BEDS[0] + 1 + i * 1.75 + rng.range(-0.5, 0.5)]))
       const dead = witheredBeds(seed + k, spots)
       ctx.add(dead, 0, lay.z, lay.top)
-      ctx.put(beds(BEDS[0], BEDS[1]), 0, lay.z, 0, lay.top)
+      ctx.set(beds(BEDS[0], BEDS[1]), 0, lay.z, 0, lay.top)
       return dead
     })
     this.leaves = this.decks.map((_, k) => {
@@ -227,6 +227,11 @@ class HangingGarden implements Stage {
     await story.wait(1.4)
     await this.tie(w, ID.coil(0, 0), c, (lay.gates[0] as number) + COIL.beside, COIL.z)
 
+    // And its beam, before anybody climbs into the sand.
+    void story.say(keeper, SAY.latch, { gesture: 'point', to: () => w.world(lay.gates[0] as number, BEAM.z, BEAM.high) })
+    await this.bar(w, 0)
+    await story.wait(1.2)
+
     // The other gate is the player's.
     const gate = lay.gates[1] as number
     const bar = (): THREE.Vector3 => w.world(gate, BAR.z, BAR.high)
@@ -246,7 +251,7 @@ class HangingGarden implements Stage {
     this.lets(() => this.goAhead(0))
   }
 
-  /** The diggers of the practice know where its pipes run, and only dig once the ropes say so too. After a few goes the keeper lends a hand; then this place measures nobody. */
+  /** The diggers of the practice know where its pipes run, and only dig once the ropes say so too and every gate is barred. After a few goes the keeper lends a hand; then this place measures nobody. */
   private async proof(w: TerraceWorks, bar: () => THREE.Vector3, pool: number): Promise<boolean> {
     const { ctx, keeper } = this
     const { story, form } = ctx
@@ -260,6 +265,7 @@ class HangingGarden implements Stage {
     w.open = false
     void story.say(keeper, trBoth(SAY.letMe, { gate: bigOnlyFrench(gateName(form.lesson, 1)), a: poolName(form.lesson, pool) }))
     if (!w.coils[1]?.tied.includes(ID.post(0, pool))) await this.tie(w, ID.coil(0, 1), pool, (w.lay.gates[1] as number) + COIL.beside, COIL.z)
+    for (const [j, beam] of w.beams.entries()) if (beam.value < 1) await this.bar(w, j)
     this.crew.ready(true)
     this.called = ctx.clock()
     return false
@@ -277,7 +283,12 @@ class HangingGarden implements Stage {
     if (k > 1) ctx.act({ do: 'climb' })
     ctx.mood('work')
     w.open = true
-    void story.say(keeper, garden.dry, { gesture: 'sweep', to: () => w.world(-w.lay.up * HALF, 2, 0.5) })
+    const dry = story.say(keeper, garden.dry, { gesture: 'sweep', to: () => w.world(-w.lay.up * HALF, 2, 0.5) })
+    // Whoever has been here before has had no practice: what was agreed is said once.
+    if (k === 1 && ctx.known) this.lets(async () => {
+      await dry
+      await story.say(this.crew.foreman, SAY.asAlways, { gesture: 'nod' })
+    })
     await story.until(() => this.called !== null)
     await this.dig()
     await this.steer()
@@ -380,9 +391,17 @@ class HangingGarden implements Stage {
     const plan = w.log?.plan
     // Without a rope nobody knows where to dig.
     if (!plan?.pipe.some((row) => row.some(Boolean))) return 'shrug'
-    if (this.k === 0 && !comparePlans(w.brain.t, plan).exact) {
-      this.refused++
-      return 'refuse'
+    if (this.k === 0) {
+      if (!comparePlans(w.brain.t, plan).exact) {
+        this.refused++
+        return 'refuse'
+      }
+      // Forgetting the beam costs no go: it is said until it lies across.
+      const free = w.beams.findIndex((b) => b.value < 1)
+      if (free >= 0) {
+        void this.ctx.story.say(this.keeper, SAY.latchFirst, { gesture: 'point', tone: 'refusal', to: () => w.world(w.lay.gates[free] as number, BEAM.z, BEAM.high) })
+        return 'refuse'
+      }
     }
     this.called = this.ctx.clock() + SECOND_THOUGHTS
     crew.ready(true)
@@ -399,10 +418,14 @@ class HangingGarden implements Stage {
     }
     const { lay, log } = w
     const on = (x: number, z: number, y: number): void => ctx.lead({ x, z: lay.z + z, y: lay.top + y })
+    const gate = lay.gates[1] as number
+    // The keeper has seen to the first gate of the practice; the second is the player's.
+    const roped = (row: readonly boolean[]): boolean => (this.k === 0 ? row[1] === true : row.some(Boolean))
     if (!log || w.brain.state().phase === 'steer') on(lay.pumps[0] as number, YOKE.z, YOKE.high)
-    else if (this.k === 0 && log.tries.length < 3) on(lay.gates[1] as number, BAR.z, BAR.high)
+    else if (this.k === 0 && log.tries.length < 3) on(gate, BAR.z, BAR.high)
     else if (log.tries.length === 0) on(lay.pumps[0] as number, YOKE.z, YOKE.high)
-    else if (!log.plan.pipe.some((row) => row.some(Boolean))) on((lay.gates[1] as number) + COIL.beside, COIL.z, 0.8)
+    else if (!log.plan.pipe.some(roped)) on(gate + COIL.beside, COIL.z, 0.8)
+    else if (this.k === 0 && !log.barred[1]) on(gate + BEAM.side, BEAM.z, BEAM.high + BEAM.hand)
     else ctx.lead({ at: () => this.crew.foreman.position })
   }
 
@@ -438,6 +461,15 @@ class HangingGarden implements Stage {
     await keeper.haul(w.yokes[0] as Haul, 1)
     this.keeperAt = [x, lay.z + YOKE.z + YOKE.stand + YOKE.pull]
     await this.ctx.story.until(() => w.calm)
+  }
+
+  /** Pulls the beam across a gate. */
+  private async bar(w: TerraceWorks, j: number): Promise<void> {
+    const { lay } = w
+    const x = lay.gates[j] as number
+    await this.walk([x + 0.5, lay.z + BEAM.z + 1.2])
+    await this.keeper.haul(w.beams[j] as Haul, 1)
+    this.keeperAt = [x + 0.15, lay.z + BEAM.z + BEAM.stand]
   }
 
   /** Leads a rope from a coil to the post of a pool. */

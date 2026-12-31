@@ -7,9 +7,10 @@ import { finishMaterial } from '@/engine/kit/architecture/Mason'
 import { PAINT } from '@/engine/kit/paint'
 import type { HandsOn } from '@/engine/player/stance'
 import type { Actor } from '@/game/Actor'
+import type { Haul } from '@/game/hands/Haul'
 import type { Item, Socket } from '@/game/hands/Item'
 import { lerp } from '@/world/noise'
-import { around, HOMES, ID, JAR, RIM_Z, SHADE, TREE, upstairs, WALL_Z, type Lay, type Spot } from './layout'
+import { around, BEAM, HOMES, ID, JAR, RIM_Z, SHADE, TREE, upstairs, WALL_Z, type Lay, type Spot } from './layout'
 import { diggingSpade, SPADE } from './masonry'
 import type { Ctx, Digging, TerraceWorks } from './TerraceWorks'
 
@@ -78,7 +79,8 @@ class Spade implements HandsOn {
 
   /** Once per drawn frame, whatever the hands do. */
   frame(dt: number): void {
-    // Hands that hold something else have the spade on their back.
+    // Hands that hold something else have the spade on their back, and take it again when they are free.
+    this.who.busy ??= this
     const way = this.who.busy === this ? this.way : 'back'
     if (way === 'dig') {
       const before = this.t % 1
@@ -127,12 +129,12 @@ export class Crew {
     this.lay = start
     for (const lay of lays) {
       const at = (x: number): number => -x * lay.up
-      ctx.put(awning({ width: 4, depth: 2.6, color: PAINT.cream, trim: PAINT.coral }), at(SHADE.x), lay.z + SHADE.z, 0, lay.top)
-      ctx.put(bench({ width: 2.7 }), at(SHADE.x), lay.z + SHADE.z + 0.75, 0, lay.top)
-      ctx.put(stool(), at(FOREMAN[0]), lay.z + FOREMAN[1], 0, lay.top)
+      ctx.set(awning({ width: 4, depth: 2.6, color: PAINT.cream, trim: PAINT.coral }), at(SHADE.x), lay.z + SHADE.z, 0, lay.top)
+      ctx.set(bench({ width: 2.7 }), at(SHADE.x), lay.z + SHADE.z + 0.75, 0, lay.top)
+      ctx.set(stool(), at(FOREMAN[0]), lay.z + FOREMAN[1], 0, lay.top)
     }
     const first = lays[0] as Lay
-    ctx.put(toolRack(), -first.up * (SHADE.x - 3.6), first.z + SHADE.z + 0.35, 0, first.top)
+    ctx.set(toolRack(), -first.up * (SHADE.x - 3.6), first.z + SHADE.z + 0.35, 0, first.top)
     const person = (id: string, index: number): Actor => {
       const [x, z] = this.seat(start, index)
       const look = strangerLook(rng)
@@ -172,7 +174,7 @@ export class Crew {
     }
   }
 
-  /** Everybody opens the ground: along the ropes first, then where pipes were missed; and the tree and the fish go where they belong. */
+  /** Everybody opens the ground: along the ropes first, then where pipes were missed; and the tree and the fish go where they belong. Whoever climbs out last lifts the beams. */
   async dig(works: TerraceWorks): Promise<void> {
     const { foreman, diggers, spades, ctx } = this
     const { t } = works.brain
@@ -204,8 +206,8 @@ export class Crew {
       }),
     ])
     works.wake()
-    // Back into the shade, whoever is not needed any more.
-    for (const [i, who] of [foreman, ...diggers].entries()) void this.settle(who, i - 1)
+    void this.settle(foreman, -1)
+    for (const [i, who] of diggers.entries()) void this.leave(who, i, works, i)
   }
 
   /** The practice: somebody brings the tree or the fish to a pool, so that one sees what it stands for. */
@@ -283,6 +285,23 @@ export class Crew {
     })
     works.uncover(job)
     spade.way = 'shoulder'
+  }
+
+  /** Out of the trench: on the way a digger lifts the beam from a gate if it is barred, then sits down in the shade. */
+  private async leave(who: Actor, index: number, works: TerraceWorks, gate: number): Promise<void> {
+    const beam = works.beams[gate]
+    try {
+      if (beam && beam.value > 0) await this.lift(who, beam, works.lay.gates[gate] as number)
+    } catch {
+      return
+    }
+    await this.settle(who, index)
+  }
+
+  private async lift(who: Actor, beam: Haul, x: number): Promise<void> {
+    await this.walk(who, [x + 0.5, BEAM.z + 1.3])
+    await who.haul(beam, 0, 2.6)
+    this.spots.set(who, [x + 0.42, BEAM.z + BEAM.stand])
   }
 
   /** Somebody carries a thing to its place. */

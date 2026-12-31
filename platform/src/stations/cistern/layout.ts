@@ -31,6 +31,8 @@ export const PULLEY = { z: 4.98, high: 2.72 } as const
 /** Frogs in the wall behind the sand, and the coils beside them. */
 export const FROG_Z = -10.2
 export const COIL = { beside: 1.62, z: -8.75 } as const
+/** The beam that bars a gate stands on the paws of its frog: how far they are from the middle of the mouth, how far out from the wall, how high the beam lies across, how far from its axle one takes it, and how far before it one stands. */
+export const BEAM = { side: 0.95, z: FROG_Z + 0.8, high: 0.92, hand: 0.6, stand: 0.42 } as const
 /** On the far coping of every pool: the post for ropes in the middle, at its sides the young tree, the jar, or the coil that leads to other pools. */
 export const RIM_Z = -4.44
 export const TREE = 2.75
@@ -115,6 +117,7 @@ export function upstairs(lay: Lay): Spot[] {
 export const ID = {
   gate: (k: number, j: number) => `t${k}.gate${j}`,
   pump: (k: number, i: number) => `t${k}.pump${i}`,
+  beam: (k: number, j: number) => `t${k}.beam${j}`,
   coil: (k: number, j: number) => `t${k}.coil${j}`,
   post: (k: number, o: number) => `t${k}.post${o}`,
   runner: (k: number, o: number) => `t${k}.runner${o}`,

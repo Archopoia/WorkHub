@@ -127,14 +127,27 @@ export const SAY = {
     en: 'Now the {gate}, wide open, and only that one. The {c} rises by two steps. So a pipe runs there, and I lead a rope along it.',
     fr: 'Maintenant {gate}, grande ouverte, et elle seule. {c} monte de deux marches. Une conduite passe donc par là, et je tends une corde au-dessus.',
   },
+  latch: {
+    en: 'And the beam comes down across the gate. As long as somebody is in the trench, no gate may open. We agreed on that after a wet Tuesday.',
+    fr: 'Et la traverse se rabat devant la vanne. Tant que quelqu’un est dans la tranchée, aucune vanne ne doit s’ouvrir. On s’est mis d’accord là-dessus après un mardi humide.',
+  },
   yours: {
-    en: 'The other gate is yours. When the ropes lie as you want them, beckon my diggers.',
-    fr: 'L’autre vanne est pour vous. Quand les cordes sont comme vous le voulez, faites signe à mes terrassiers.',
+    en: 'The other gate is yours, rope and beam. When everything is as you want it, beckon my diggers.',
+    fr: 'L’autre vanne est pour vous, corde et traverse. Quand tout est comme vous le voulez, faites signe à mes terrassiers.',
   },
   /** The diggers of the practice terrace know better; those further up dig wherever they are told. */
   notYet: {
     en: 'My diggers shake their heads. Open that gate alone, work the pump, and see which pool rises more than it would by itself.',
     fr: 'Mes terrassiers secouent la tête. Ouvrez cette vanne seule, actionnez la pompe, et regardez quel bassin monte plus qu’il ne le ferait tout seul.',
+  },
+  latchFirst: {
+    en: 'There is a gate that is not barred. Nobody climbs down before that.',
+    fr: 'Il y a une vanne qui n’est pas barrée. Personne ne descend avant.',
+  },
+  /** For whoever has worked in the garden before and goes straight up. */
+  asAlways: {
+    en: 'Every gate barred before we climb down, as always. For the rest, we go as soon as you wave.',
+    fr: 'Chaque vanne barrée avant qu’on descende, comme toujours. Pour le reste, on y va dès que vous faites signe.',
   },
   letMe: {
     en: 'Let me. The {gate} feeds the {a}. There.',
@@ -146,5 +159,8 @@ export const SAY = {
   },
   there: { en: 'Right up to the turtles. Listen to them.', fr: 'Juste à hauteur des tortues. Écoutez-les.' },
   close: { en: 'That will do. I will bring the rest by bucket.', fr: 'Ça ira. J’apporterai le reste au seau.' },
-  upwards: { en: 'That was only for warming up. The garden proper begins up there.', fr: 'Ce n’était que pour s’échauffer. Le vrai jardin commence là-haut.' },
+  upwards: {
+    en: 'That was only for warming up. The garden proper begins up there. My diggers will climb down as soon as you wave, beam or no beam.',
+    fr: 'Ce n’était que pour s’échauffer. Le vrai jardin commence là-haut. Mes terrassiers descendront dès que vous ferez signe, traverse ou pas.',
+  },
 } satisfies Record<string, Text>

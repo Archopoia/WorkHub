@@ -57,6 +57,7 @@ const T = {
   joins: { en: 'Ropes between two pools, where water runs from one into the other', fr: 'Cordes entre deux bassins, là où l’eau coule de l’un dans l’autre' },
   nowhere: { en: 'nowhere', fr: 'nulle part' },
   both: { en: '{a} and {b}', fr: '{a} et {b}' },
+  barred: { en: 'Gates barred by their beam; they stay shut', fr: 'Vannes barrées par leur traverse ; elles restent fermées' },
   dig: { en: 'Beckon the diggers', fr: 'Faire signe aux terrassiers' },
   digNote: { en: 'They dig up the pipes. After that the ropes stay as they are.', fr: 'Ils déterrent les conduites. Ensuite, les cordes ne bougent plus.' },
   truth: { en: 'How the pipes really run', fr: 'Le vrai tracé des conduites' },
@@ -181,7 +182,7 @@ function Work({ t, state, siphons, garden, keeper, act, dig }: { t: Terrace; sta
         <>
           <h3>{say(T.gates)}</h3>
           {gates.map((u, j) => (
-            <Pills key={j} legend={label(gateName(t, j))} options={SETTINGS} value={u} onChange={(v) => setGates(gates.map((x, k) => (k === j ? v : x)))} />
+            <Pills key={j} legend={label(gateName(t, j))} options={SETTINGS} value={u} disabled={trying && log.barred[j] === true} onChange={(v) => setGates(gates.map((x, k) => (k === j ? v : x)))} />
           ))}
           <Act primary={!trying || !marked} label={T.pump} disabled={strokesLeft <= 0} onClick={pump} />
           <p>{say(trying ? (strokesLeft > 0 ? trBoth(T.left, { n: strokesLeft }) : T.empty) : trBoth(T.strokes, { n: strokesLeft }))}</p>
@@ -193,6 +194,15 @@ function Work({ t, state, siphons, garden, keeper, act, dig }: { t: Terrace; sta
         <>
           <h3>{say(T.found)}</h3>
           <Marks t={t} plan={log.plan} siphons={siphons} act={act} />
+          <Ticks
+            legend={T.barred}
+            options={range(t.gates).map((j) => ({ value: j, label: label(gateName(t, j)) }))}
+            value={range(t.gates).filter((j) => log.barred[j])}
+            onChange={(gate, on) => {
+              act({ do: 'latch', gate, on })
+              if (on) setGates(gates.map((u, j) => (j === gate ? 0 : u)))
+            }}
+          />
           <Act
             primary={marked}
             label={T.dig}
@@ -242,6 +252,11 @@ export function Plain({ form, state, act, tale, known, proven }: PlainProps<Form
     }
     const dig = (): void => {
       if (log && comparePlans(lesson, log.plan).exact) {
+        // Forgetting the beam costs no go: it is said until it lies across.
+        if (!log.barred.every(Boolean)) {
+          setAdvice(SAY.latchFirst)
+          return
+        }
         proven(true)
         setAdvice(null)
         try_({ do: 'dig' })
@@ -258,6 +273,7 @@ export function Plain({ form, state, act, tale, known, proven }: PlainProps<Form
       const truth = truePlan(lesson)
       let next = practice
       truth.pipe.forEach((row, pool) => row.forEach((on, gate) => (next = actOn([lesson], next, { do: 'pipe', pool, gate, on }, 0))))
+      for (const gate of range(lesson.gates)) next = actOn([lesson], next, { do: 'latch', gate, on: true }, 0)
       setPractice(actOn([lesson], next, { do: 'dig' }, 0))
     }
     return (
@@ -276,6 +292,7 @@ export function Plain({ form, state, act, tale, known, proven }: PlainProps<Form
               trBoth(SAY.quiet, { a: poolName(lesson, a), b: poolName(lesson, b) }),
               ...(form.siphons ? [SAY.runs] : [SAY.damp, SAY.fresh]),
               trBoth(SAY.alone, { gate: gateName(lesson, 0), c: bigOnlyFrench(poolName(lesson, c)) }),
+              SAY.latch,
               SAY.yours,
             ]}
           </Says>
@@ -302,7 +319,7 @@ export function Plain({ form, state, act, tale, known, proven }: PlainProps<Form
         {say(trBoth(T.terrace, { n: state.at + 1, all: form.terraces.length }))}
       </h2>
       {state.at === 0 && <p>{say(T.noted)}</p>}
-      <Says who={keeper.name}>{garden.dry}</Says>
+      <Says who={keeper.name}>{known && state.at === 0 ? [garden.dry, SAY.asAlways] : garden.dry}</Says>
       <Work key={state.at} t={t} state={state} siphons={form.siphons} garden={garden} keeper={keeper.name} act={act} dig={() => act({ do: 'dig' })} />
       {log?.ended !== null &&
         (last ? (

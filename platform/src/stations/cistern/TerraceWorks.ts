@@ -15,8 +15,8 @@ import type { Item, Socket } from '@/game/hands/Item'
 import { coiled, type Coil, type Post } from '@/game/hands/Rope'
 import type { StageContext } from '@/game/stage'
 import { clamp, lerp, smoothstep } from '@/world/noise'
-import { BACK, BAR, COIL, FROG_Z, FRONT, HERON, HOMES, ID, JAR, NECKS, PULLEY, RIM_Z, RISE, RUNNER, SIPHON, TOWER, TREE, TRENCH, WALL_Z, YOKE, type Lay, type Spot } from './layout'
-import { fishJar, fittings, gateColor, handle, JAR_WATER, neck, NECK_MOUTH, sapling, scaled, stakes, type Handle } from './masonry'
+import { BACK, BAR, BEAM, COIL, FROG_Z, FRONT, HERON, HOMES, ID, JAR, NECKS, PULLEY, RIM_Z, RISE, RUNNER, SIPHON, TOWER, TREE, TRENCH, WALL_Z, YOKE, type Lay, type Spot } from './layout'
+import { fishJar, fittings, gateBeam, gateColor, handle, JAR_WATER, neck, NECK_MOUTH, sapling, scaled, stakes, type Handle } from './masonry'
 import { NOTCHES, pour, STEER_STROKES, STEPS, TRY_STROKES, type Action, type Form, type State, type Terrace, type TerraceLog } from './rules'
 
 export type Ctx = StageContext<Form, State, Action>
@@ -57,6 +57,8 @@ const BROW = V(0, 2.15, FROG_Z + 0.42)
 export class TerraceWorks {
   readonly lay: Lay
   readonly bars: readonly Haul[]
+  /** The beams that bar the gates. */
+  readonly beams: readonly Haul[]
   readonly yokes: readonly Haul[]
   readonly coils: readonly Coil[]
   readonly runners: readonly Coil[]
@@ -111,7 +113,7 @@ export class TerraceWorks {
     const { siphons, pours, seed } = options
     this.lay = lay
     ctx.add(this.yard, 0, lay.z, lay.top)
-    ctx.put(fittings(lay, { pours, marks: !siphons }), 0, lay.z, 0, lay.top)
+    ctx.set(fittings(lay, { pours, marks: !siphons }), 0, lay.z, 0, lay.top)
 
     // Behind the sand: frogs in the wall; on it the heron that pumps and the tower it drinks from.
     this.frogs = lay.gates.map((x, j) => ctx.put(sluice({ color: gateColor(lay, j) }), x, lay.z + FROG_Z, 0, lay.top).prop)
@@ -124,6 +126,7 @@ export class TerraceWorks {
     this.yard.add(this.pumpRopes.mesh)
     this.yokeBars = lay.pumps.map(() => handle(PAINT.turquoise, 0.92))
     this.bars = lay.gates.map((x, j) => this.bar(x, j))
+    this.beams = lay.gates.map((x, j) => this.beam(x, j))
     this.yokes = lay.pumps.map((x, i) => this.yoke(x, i))
 
     // Ropes to lead along what one believes in.
@@ -132,7 +135,7 @@ export class TerraceWorks {
       ...lay.gates.map((x, j) => ({ x: x + COIL.beside, z: COIL.z, color: gateColor(lay, j) })),
       ...(siphons ? lay.pools.map((x) => ({ x: x + RUNNER, z: RIM_Z, color: PAINT.plum })) : []),
     ]
-    ctx.put(stakes(wood), 0, lay.z, 0, lay.top)
+    ctx.set(stakes(wood), 0, lay.z, 0, lay.top)
     this.posts = lay.pools.map((x, o) => ctx.post({ id: ID.post(lay.k, o), x, z: lay.z + RIM_Z, y: lay.top + KNOT }))
     this.coils = lay.gates.map((x, j) =>
       this.coil(ID.coil(lay.k, j), gateColor(lay, j), x + COIL.beside, COIL.z, t.pools, () => true, (tied) => {
@@ -355,6 +358,7 @@ export class TerraceWorks {
     if (this.tree && seeps) this.tree.stand(seeps.at(V(0, 0, 0)), 0, seeps)
     if (this.jar && wells) this.jar.stand(wells.at(V(0, 0, 0)), 0, wells)
     this.koi?.settle()
+    for (const b of this.beams) b.set(0)
   }
 
   // Building --------------------------------------------------------------------------------
@@ -397,11 +401,41 @@ export class TerraceWorks {
       stuff: 'wood',
       weight: 0.35,
       enabled: () => this.open && !this.stroking,
+      // As long as the beam lies across the frog's mouth its gate cannot rise.
+      stuck: () => (this.beams[j] as Haul).value > 0,
       moved: (v) => {
         value = v
         place()
         ;(this.frogs[j] as Sluice).setOpen(v / NOTCHES, 0)
       },
+    })
+  }
+
+  /** The beam across the mouth of a frog. It takes its gate along when it comes down, so nothing is ever barred open. */
+  private beam(x: number, j: number): Haul {
+    const { lay, ctx, brain } = this
+    const { object, hand, lay: across } = gateBeam(gateColor(lay, j))
+    object.position.set(x + BEAM.side, BEAM.high, BEAM.z)
+    this.yard.add(object)
+    return ctx.grip({
+      id: ID.beam(lay.k, j),
+      stance: (v) => ({ x: x + lerp(0.42, 0.15, v), z: lay.z + BEAM.z + BEAM.stand, yaw: 0 }),
+      right: hand,
+      effort: 'turn',
+      value: 0,
+      min: 0,
+      max: 1,
+      notches: [0, 1],
+      speed: 1.2,
+      stuff: 'wood',
+      weight: 0.5,
+      enabled: () => this.open && !this.stroking && brain.state().phase === 'try',
+      moved: (v) => {
+        across(v)
+        const bar = this.bars[j] as Haul
+        if (bar.value > NOTCHES * (1 - v)) bar.set(NOTCHES * (1 - v))
+      },
+      arrived: (v) => brain.act({ do: 'latch', gate: j, on: v === 1 }),
     })
   }
 

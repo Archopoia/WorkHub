@@ -1,7 +1,9 @@
 import type { Rng } from '@/core/rng'
 import { logistic } from '@/science/gaussian'
 import type { Presence } from '@/science/people'
+import { does, headStart } from '../common'
 import type { Policy, Timed } from '../contract'
+import { agreed } from './observables'
 import { blankPlan, gap, isolated, NOTCHES, reached, rules, settings, shut, steered, STEER_STROKES, STEPS, still, TRY_STROKES, type Action, type Form, type Plan, type State, type Stroke, type Terrace } from './rules'
 
 /** What somebody believes after a few strokes: the best they can say about each pipe and each pool. */
@@ -47,8 +49,6 @@ function conclude(t: Terrace, siphons: boolean, tries: readonly Stroke[], cause:
 
 /** Plays the garden as somebody of known skill would: tests more or less cleanly, forgets, overlooks, corrects. */
 export const policy: Policy<Form, Action> = (form, who: Presence, rng) => {
-  const cause = who.on('cause')
-  const systems = who.on('systems')
   const record: Timed<Action>[] = []
   let s: State = rules.begin(form)
   let t = 4
@@ -60,6 +60,8 @@ export const policy: Policy<Form, Action> = (form, who: Presence, rng) => {
   }
   form.terraces.forEach((terrace, i) => {
     if (i > 0) act({ do: 'climb' }, 9)
+    const cause = who.on('cause') + headStart(who, i)
+    const systems = who.on('systems') + headStart(who, i)
     const { gates } = terrace
     const tidy = logistic(1.2 * cause + 2.2)
     const waits = logistic(1.1 * systems + 0.4 * cause + 0.4)
@@ -79,6 +81,7 @@ export const policy: Policy<Form, Action> = (form, who: Presence, rng) => {
     if (plan.wells !== null) act({ do: 'mark', what: 'wells', pool: plan.wells }, 7)
     for (const j of plan.joins) act({ do: 'join', ...j, on: true }, 7)
     for (let gate = 0; gate < gates; gate++) plan.pipe.forEach((row, pool) => row[gate] && act({ do: 'pipe', pool, gate, on: true }, 6))
+    for (let gate = 0; gate < gates; gate++) if (does(who, agreed, rng)) act({ do: 'latch', gate, on: true }, 4)
     act({ do: 'dig' }, 6)
     steer(terrace, systems, rng, () => s, act)
   })

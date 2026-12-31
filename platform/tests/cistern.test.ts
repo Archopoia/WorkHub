@@ -144,9 +144,34 @@ describe('cistern scoring', () => {
     const form = rules.deal({ seed: 11, band: 2, family: 0, free: false })
     const reading = rules.read(form, explorer(form, 'isolates and waits'))
     expect(reading.flags).toEqual([])
-    expect(reading.facts.find((f) => f.id === 'cistern.isolate')?.text.en).toContain('3 of 3')
     const pipes = form.terraces.flatMap((t) => t.pipe.flat()).filter(Boolean).length
-    expect(reading.facts.find((f) => f.id === 'cistern.pipes')?.text.en).toContain(`${pipes} of the ${pipes}`)
+    const mapped = reading.facts.find((f) => f.id === 'cistern.pipes')
+    expect(mapped?.text.en).toContain(`${pipes} of the ${pipes}`)
+    expect(mapped?.count).toEqual({ hits: pipes, of: pipes })
+    expect(mapped?.moment?.en).toContain('You open a single gate')
+    // How somebody tests is kept for research and told to nobody.
+    expect(reading.facts.map((f) => f.id).filter((id) => id === 'cistern.isolate' || id === 'cistern.wait')).toEqual([])
+    expect(reading.evidence.filter((e) => e.moments?.includes('first')).map((e) => e.episode)).toEqual([0, 0, 0])
+  })
+
+  it('counts the gates that are barred when the diggers climb down, and lets no barred gate open', () => {
+    const form = rules.deal({ seed: 11, band: 2, family: 0, free: false })
+    const start = rules.begin(form)
+    const barred = rules.act(form, start, { do: 'latch', gate: 1, on: true }, 1)
+    expect(rules.act(form, barred, { do: 'stroke', gates: [0, 2, 0] }, 2)).toBe(barred)
+    expect(rules.act(form, barred, { do: 'stroke', gates: [2, 0, 0] }, 2)).not.toBe(barred)
+    expect(rules.act(form, barred, { do: 'latch', gate: 1, on: true }, 2)).toBe(barred)
+    const plain = explorer(form, 'isolates')
+    const none = rules.read(form, plain)
+    expect(total(form, plain, 'cistern.agreed')).toBe(0)
+    expect(none.facts.find((f) => f.id === 'cistern.agreed')?.count).toEqual({ hits: 0, of: 9 })
+    // The first beam comes down, goes up for one more stroke, and comes down again; the other two stay up.
+    const dig = plain.findIndex(({ a }) => a.do === 'dig')
+    const at = plain[dig]?.t ?? 0
+    const more: Timed<Action>[] = [{ do: 'latch', gate: 0, on: true }, { do: 'latch', gate: 0, on: false }, { do: 'stroke', gates: [1, 0, 0] }, { do: 'latch', gate: 0, on: true }].map((a, i) => ({ t: at - 0.4 + i / 10, a: a as Action }))
+    const reading = rules.read(form, plain.toSpliced(dig, 0, ...more))
+    expect(reading.evidence.filter((e) => e.observable === 'cistern.agreed').map((e) => [e.hits, e.of])).toEqual([[1, 3], [0, 3], [0, 3]])
+    expect(reading.facts.find((f) => f.id === 'cistern.agreed')?.moment?.en).toContain('lay it back across')
   })
 
   it('rewards skill and hardly minds which parallel form is dealt', () => {
@@ -160,7 +185,7 @@ describe('cistern scoring', () => {
           const rng = createRng(seed * 100 + i)
           const who = { ...present(person, 'cistern', 0, rng), on: () => skill }
           const { evidence } = rules.read(form, cistern.policy(form, who, rng))
-          const scored = evidence.filter((e) => e.observable !== 'cistern.isolate' && e.observable !== 'cistern.wait')
+          const scored = evidence.filter((e) => !['cistern.isolate', 'cistern.wait', 'cistern.agreed'].includes(e.observable))
           sum += scored.reduce((a, e) => a + e.hits, 0) / scored.reduce((a, e) => a + e.of, 0)
         }
         perForm.push(sum / 24)

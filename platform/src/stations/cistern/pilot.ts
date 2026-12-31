@@ -1,5 +1,5 @@
 import type { Pilot, PilotHands, PilotPlace } from '@/game/pilot'
-import { around, BAR, COIL, CROWN, FRONT, HOMES, ID, layOf, RIM_Z, upstairs, WALL_Z, YOKE, type Lay, type Spot } from './layout'
+import { around, BAR, BEAM, COIL, CROWN, FRONT, HOMES, ID, layOf, RIM_Z, upstairs, WALL_Z, YOKE, type Lay, type Spot } from './layout'
 import { lessonPools } from './scene'
 import type { Action, Form } from './rules'
 
@@ -86,6 +86,14 @@ class Body {
     await this.tie(ID.coil(lay.k, gate), [(lay.gates[gate] as number) + COIL.beside, COIL.z + 1.2], pool)
   }
 
+  /** Pulls the beam across a gate, or lifts it again. */
+  async latch(gate: number, on: boolean): Promise<void> {
+    const { hands, lay } = this
+    await this.ready('the water to come to rest', 20)
+    await this.go((lay.gates[gate] as number) + 0.35, BEAM.z + 1)
+    await hands.haul(ID.beam(lay.k, gate), on ? 1 : 0)
+  }
+
   /** Brings the young tree or the jar to a pool, or back to where it waits. */
   async mark(what: 'tree' | 'jar', pool: number | null): Promise<void> {
     const { hands, lay } = this
@@ -144,6 +152,7 @@ export const pilot: Pilot<Form, Action> = {
     await body.ready('the keeper to step aside', 150)
     await body.stroke([0, 2])
     await body.pipe(1, a)
+    await body.latch(1, true)
     await body.dig()
     for (const gates of form.lesson.proof) await body.stroke(gates)
     await body.climb()
@@ -161,6 +170,8 @@ export const pilot: Pilot<Form, Action> = {
         if (!action.on) throw new Error('the pilot never takes a rope back')
         return body.tie(ID.runner(lay.k, action.from), [(lay.pools[action.from] as number) + 2.75, RIM_Z - 1.2], action.to)
       }
+      case 'latch':
+        return body.latch(action.gate, action.on)
       case 'mark':
         return body.mark(action.what === 'seeps' ? 'tree' : 'jar', action.pool)
       case 'dig':

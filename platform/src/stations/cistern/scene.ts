@@ -14,13 +14,13 @@ export function lessonPools({ own, siphon, pipe }: Terrace): { a: number; b: num
   return { a: siphon ? siphon.from : own.indexOf(-1), b: siphon ? siphon.to : own.indexOf(1), c: pipe.findIndex((row) => row[0]) }
 }
 
-/** What the keeper does before stepping aside: one stroke with nothing open, what it shows, and one gate alone. */
+/** What the keeper does before stepping aside: one stroke with nothing open, what it shows, one gate alone, and the beam that bars it. */
 export function shown({ lesson, siphons }: Form): Action[] {
   const free = lesson.pipe.findIndex((row) => row[0])
   const alone: Action[] = siphons && lesson.siphon
     ? [{ do: 'join', ...lesson.siphon, on: true }]
     : [{ do: 'mark', what: 'seeps', pool: lesson.own.indexOf(-1) }, { do: 'mark', what: 'wells', pool: lesson.own.indexOf(1) }]
-  return [{ do: 'stroke', gates: shut(lesson.gates) }, ...alone, { do: 'stroke', gates: [2, 0] }, { do: 'pipe', pool: free, gate: 0, on: true }]
+  return [{ do: 'stroke', gates: shut(lesson.gates) }, ...alone, { do: 'stroke', gates: [2, 0] }, { do: 'pipe', pool: free, gate: 0, on: true }, { do: 'latch', gate: 0, on: true }]
 }
 
 /** The practice terrace as the keeper leaves it. */

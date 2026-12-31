@@ -9,7 +9,7 @@ import { POOL } from '@/engine/kit/terraces/pool'
 import { shaded } from '@/engine/kit/works/parts'
 import { ink } from '@/engine/render/InkMaterial'
 import { createRng } from '@/core/rng'
-import { BAR, COIL, CROWN, HALF, JAR, KERB, MASTHEAD, PULLEY, RIM_Z, TREE, type Lay } from './layout'
+import { BAR, BEAM, COIL, CROWN, HALF, JAR, KERB, MASTHEAD, PULLEY, RIM_Z, TREE, type Lay } from './layout'
 
 /** The gates of a terrace from left to right. None of them looks like water, and each is darker or lighter than the others. */
 export const GATE_COLORS = [PAINT.crimson, PAINT.gold, PAINT.navy] as const
@@ -21,18 +21,20 @@ export function gateColor(lay: Lay, gate: number): string {
 /** A grate in the floor that swallows water: a pale lip around a dark slot. */
 function gully(m: Mason, x: number, z: number, width: number): void {
   m.set(loaf(width / 2 + 0.24, 0.46, 0.2, [[0, 0], [0.02, 0.09], [0.08, 0.13]]), PAINT.bone, FINISH.plain, { at: [x, 0, z] })
+  m.crate(x, z, [width / 2 + 0.2, 0.42], 0.13, { walkable: true })
   m.set(loaf(width / 2, 0.24, 0.16, [[0, 0], [0.02, 0.145]]), PAINT.night, { hatch: 0.1 }, { at: [x, 0, z], flat: true })
   const bars = Math.round(width / 0.32)
   for (let i = 0; i < bars; i++) m.set(new THREE.BoxGeometry(0.07, 0.05, 0.5), PAINT.gold, FINISH.plain, { at: [x + (i - (bars - 1) / 2) * 0.32, 0.15, z], flat: true })
 }
 
-/** Everything that stands still on a terrace: pulley posts, kerbs for the bars, grates under the frogs, places on the copings. */
+/** Everything that stands still on a terrace: pulley posts, kerbs for the bars, grates under the frogs, posts for their beams, places on the copings. */
 export function fittings(lay: Lay, { pours, marks }: { pours: readonly number[]; marks: boolean }): Prop {
   const m = new Mason()
   lay.gates.forEach((x, j) => {
     pulleyPost(m, x, PULLEY.z, PULLEY.high, gateColor(lay, j))
     kerbs(m, x, gateColor(lay, j))
     gully(m, x, COIL.z + 0.15, 1.5)
+    paws(m, x)
   })
   for (const x of lay.pumps) pulleyPost(m, x, PULLEY.z, PULLEY.high, PAINT.turquoise)
   for (const x of pours) gully(m, x, -9.45, 2)
@@ -60,6 +62,19 @@ function kerbs(m: Mason, x: number, color: string): void {
       m.set(cradle, color, FINISH.plain, { at: [x + KERB.x * s, KERB.high - 0.01, BAR.z + BAR.notch * n] })
     }
   }
+}
+
+/** On the paws of a frog: a post with an axle for the beam that bars its mouth, and a forked one in which the beam comes to lie. */
+function paws(m: Mason, x: number): void {
+  const [foot, axle, fork] = [0.3, BEAM.z - 0.19, BEAM.z]
+  const post = (at: number, z: number, top: number): void => {
+    m.set(new THREE.CylinderGeometry(0.075, 0.1, top - foot, 10).translate(0, (top + foot) / 2, 0), PAINT.bark, FINISH.plain, { at: [at, 0, z] })
+    m.post(at, z, 0.1, top)
+  }
+  post(x + BEAM.side, axle, BEAM.high + 0.12)
+  m.set(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 10).rotateX(Math.PI / 2), PAINT.gold, FINISH.plain, { at: [x + BEAM.side, BEAM.high, axle + 0.14] })
+  post(x - BEAM.side, fork, BEAM.high - 0.08)
+  for (const s of [-1, 1]) m.set(limb([[0, -0.03, 0.03 * s], [0, 0.02, 0.12 * s], [0, 0.24, 0.13 * s]], [0.045, 0.045, 0.03], { sides: 7, steps: 6 }), PAINT.gold, FINISH.plain, { at: [x - BEAM.side, BEAM.high - 0.08, fork] })
 }
 
 /** A post with a wheel on top that leads a rope over the pools, striped so that one finds its gate. */
@@ -153,13 +168,13 @@ export function cliffs(seed: number): Prop {
       stand(s * (HALF + 1.2 + radius * 1.12), z, radius, height, i === 0 ? 'boulder' : 'mesa', i + (s > 0 ? 0 : 1))
     }
   }
-  // Behind the crown the rock keeps clear of the great frog, however it is shaped.
+  // Behind the crown the rock keeps clear of the great frog, however it is shaped, and nothing leaves the island.
   const back = CROWN.z - CROWN.back
-  stand(-15.5, back - 6.5, 9, 23, 'mesa', 1)
-  stand(14.5, back - 7, 8.5, 20, 'mesa', 0)
-  stand(-1, back - 14, 11.5, 27.5, 'mesa', 2)
-  stand(-27, back + 5, 8, 17, 'mesa', 3)
-  stand(27, back + 4, 7.6, 15.5, 'mesa', 2)
+  stand(-12.6, back - 2.6, 6.3, 23, 'mesa', 1)
+  stand(12.6, back - 2.8, 6.1, 20, 'mesa', 0)
+  stand(0, back - 4.6, 5.8, 27.5, 'mesa', 2)
+  stand(-26.5, back + 6, 7.6, 17, 'mesa', 3)
+  stand(26.5, back + 5.4, 7.3, 15.5, 'mesa', 2)
   return { object, solids }
 }
 
@@ -237,6 +252,38 @@ export function handle(color: string, width = 1.16, thick = 1): Handle {
     return o
   }
   return { object, right: anchor(0.2), left: anchor(-0.2) }
+}
+
+/** The beam that bars a gate. Its origin is the axle; a stone at the short end holds it upright until somebody pulls it over. */
+export interface Beam {
+  readonly object: THREE.Object3D
+  /** Where a hand takes it. */
+  readonly hand: THREE.Object3D
+  /** 0 upright and out of the way, 1 across the mouth of the frog. */
+  lay(value: number): void
+}
+
+export function gateBeam(color: string): Beam {
+  const m = new Mason()
+  const [below, above] = [0.5, 2 * BEAM.side + 0.2]
+  // Squared timber, a little thinner towards its far end.
+  m.set(new THREE.CylinderGeometry(0.085, 0.13, below + above, 4).rotateY(Math.PI / 4).translate(0, (above - below) / 2, 0), PAINT.wood)
+  const band = (y: number, half: number, r: number): void => void m.set(new THREE.CylinderGeometry(r, r, half * 2, 4).rotateY(Math.PI / 4), color, FINISH.plain, { at: [0, y, 0] })
+  band(above - 0.2, 0.14, 0.098)
+  band(above - 0.62, 0.05, 0.102)
+  band(BEAM.hand, 0.13, 0.122)
+  m.set(loaf(0.2, 0.13, 0.09, [[0.03, 0], [0, 0.06], [0, 0.26], [0.05, 0.33]]), PAINT.sand, FINISH.plain, { at: [0, -below - 0.12, 0] })
+  const object = m.raise('beam')
+  const hand = new THREE.Object3D()
+  hand.position.set(-0.03, BEAM.hand, 0.05)
+  object.add(hand)
+  return {
+    object,
+    hand,
+    lay: (value) => {
+      object.rotation.z = -0.1 + value * (Math.PI / 2 + 0.1)
+    },
+  }
 }
 
 /** A young tree in its pot. */
