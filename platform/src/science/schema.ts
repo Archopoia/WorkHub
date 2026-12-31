@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { Both } from '@/core/schema'
-import { GRASPS, STATION_IDS, TALLY_IDS, type Evidence, type Fact, type Reading, type VisitConditions } from './evidence'
+import { GRASPS, MOMENTS, STATION_IDS, type Evidence, type Fact, type Reading, type VisitConditions } from './evidence'
 import { FACET_IDS } from './taxonomy'
 
 /** Checks for everything of the measuring side that is stored, sent or read back. Anything not named here is refused or dropped. */
@@ -14,6 +14,7 @@ export const EvidenceSchema = z.object({
   hits: z.number().min(0),
   of: z.number().positive(),
   kept: z.boolean().optional(),
+  moments: z.array(z.enum(MOMENTS)).optional(),
 }) satisfies z.ZodType<Evidence>
 
 export const FactSchema = z.object({
@@ -30,7 +31,6 @@ export const ReadingSchema = z.object({
   facts: z.array(FactSchema),
   flags: z.array(z.object({ id: z.enum(['too-fast', 'left-early', 'known-answer', 'idle', 'slow-machine', 'helped', 'not-clear', 'unusual-pattern']), text: Both })),
   commitments: z.array(z.object({ p: z.number().min(0).max(1), right: z.boolean() })),
-  tallies: z.partialRecord(z.enum(TALLY_IDS), Count).optional(),
   measures: z.record(z.string(), z.number()),
 }) satisfies z.ZodType<Reading>
 

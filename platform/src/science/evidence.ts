@@ -8,6 +8,13 @@ export type StationId = (typeof STATION_IDS)[number]
 /** How strongly scores of this kind usually agree with one another; sets how cautious the model is. */
 export type EvidenceKind = 'ability' | 'behaviour' | 'knowledge' | 'control'
 
+/**
+ * Moments of a visit in which a result says something more than it usually does: the first counted round
+ * under rules nobody had met before, whatever comes after a change, and a round that runs on while one chooses.
+ */
+export const MOMENTS = ['first', 'after', 'clock'] as const
+export type Moment = (typeof MOMENTS)[number]
+
 /** Something a station watches for, decided before anybody plays. */
 export interface Observable {
   id: string
@@ -15,9 +22,13 @@ export interface Observable {
   /** One sentence, in the present tense, about what counts as a success. */
   counts: Text
   loads: Partial<Record<FacetId, number>>
+  /** What it speaks about on top of its loads at certain moments. */
+  moments?: Partial<Record<Moment, Partial<Record<FacetId, number>>>>
   kind: EvidenceKind
-  /** Only 'scored' reaches a profile; 'logged' is kept for research and never shown as a skill. */
+  /** Only 'scored' reaches a profile; 'logged' is kept for research and never shown as a skill nor told on a card. */
   use: 'scored' | 'logged'
+  /** Weight of one chance, 1 unless said otherwise: less where the same acts already speak through another observable. */
+  share?: number
   /** Chance of succeeding without the skill. */
   guess: number
   /** Assumed before calibration: how sharply success depends on skill, and the skill needed for even odds at levels 1, 2, 3... */
@@ -37,15 +48,11 @@ export interface Evidence {
   of: number
   /** The episode used a kind of task that free play never shows. */
   kept?: boolean
+  moments?: Moment[]
 }
 
-/**
- * Small things that happen at several places and mean little at any one of them.
- * They are only told once enough have come together.
- */
-export const TALLY_IDS = ['harder', 'change', 'need', 'window', 'retry', 'promise'] as const
-export type TallyId = (typeof TALLY_IDS)[number]
-export interface Tally {
+/** Successes out of chances. */
+export interface Count {
   hits: number
   of: number
 }
@@ -58,7 +65,7 @@ export interface Fact {
   /** Where it could go in a conversation: something done well, something to ask about, or neither. */
   tone: 'strong' | 'open' | 'plain'
   /** The count behind the sentence, where it is one, so that a card can show how far luck reaches. */
-  count?: Tally
+  count?: Count
   /**
    * The same thing told as one small scene, in the second person, for somebody who has never seen the game:
    * no number, no verdict, nothing about feelings. Used at the end of an interview, after the last rating.
@@ -93,8 +100,6 @@ export interface Reading {
   flags: RecordFlag[]
   /** Pooled over all stations: how well the chances people give match being right. */
   commitments: Commitment[]
-  /** Pooled over all stations; see TALLY_IDS. */
-  tallies?: Partial<Record<TallyId, Tally>>
   /** Raw measures kept for research, by name. */
   measures: Record<string, number>
 }
@@ -120,6 +125,8 @@ export type Grasp = (typeof GRASPS)[number]
 /** One finished visit to one station, as the model sees it. */
 export interface Visit {
   station: StationId
+  /** Set of rules it was dealt with. */
+  family?: number
   /** Days since some fixed date; only differences matter. */
   day: number
   /** How well the person knew the place beforehand, 0 to 1; see practice.ts. */

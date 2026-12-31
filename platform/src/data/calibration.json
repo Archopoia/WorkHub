@@ -1,0 +1,62 @@
+[
+ {
+  "observable": "cistern.pipes",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.965,
+  "difficulty": [
+   -2.041,
+   -1.437,
+   -1.737,
+   -0.816,
+   -0.504,
+   -0.557
+  ]
+ },
+ {
+  "observable": "cistern.drift",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.374,
+  "difficulty": [
+   0,
+   0.289,
+   0,
+   0.283,
+   0.912,
+   0.882
+  ]
+ },
+ {
+  "observable": "cistern.steer",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.269,
+  "difficulty": [
+   -0.697,
+   -0.675,
+   -0.037,
+   0.77,
+   0.502,
+   1.024
+  ]
+ },
+ {
+  "observable": "cistern.isolate",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.05,
+  "difficulty": [
+   -2.239
+  ]
+ },
+ {
+  "observable": "cistern.wait",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.28,
+  "difficulty": [
+   -0.493
+  ]
+ }
+]
