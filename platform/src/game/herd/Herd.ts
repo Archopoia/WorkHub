@@ -257,6 +257,20 @@ export class Herd {
     if (beast.mode !== 'follow') this.follow(beast)
   }
 
+  /** They are at a certain place already when somebody comes, and vanish from the land with it. */
+  dwell(fold: Fold, signal: AbortSignal): void {
+    this.present = true
+    for (const b of this.beasts) {
+      this.send(b, fold)
+      const m = fold.middle()
+      const a = (b.index / this.beasts.length) * Math.PI * 2
+      this.set(b, m.x + Math.cos(a) * fold.spec.radius * 0.7, m.z + Math.sin(a) * fold.spec.radius * 0.7)
+    }
+    signal.addEventListener('abort', () => {
+      this.present = false
+    }, { once: true })
+  }
+
   /** Puts the whole herd around the player at once, after a journey or a cut. */
   gather(): void {
     this.heading = this.player.yaw

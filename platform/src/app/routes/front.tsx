@@ -10,7 +10,7 @@ import './front.css'
 
 /** Who comes here is looking for work, or hiring, or curious. The first door is the main one. */
 const DOORS: ReadonlyArray<{ to: Way; name: Text }> = [
-  { to: href('/jobs'), name: { en: 'I am looking for work', fr: 'Je cherche un emploi' } },
+  { to: href('/play'), name: { en: 'I am looking for work', fr: 'Je cherche un emploi' } },
   { to: href('/house'), name: { en: 'I am hiring', fr: 'Je recrute' } },
   { to: href('/observatory'), name: { en: 'I am curious', fr: 'Je viens par curiosité' } },
 ]

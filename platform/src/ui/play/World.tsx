@@ -1,42 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
 import { FIRST_MOUNT } from '@/engine/player/Mount'
+import type { Actor } from '@/game/Actor'
+import { isSceneLeft } from '@/game/Clockwork'
 import { setHud } from '@/game/hud'
-import { untouched } from '@/game/settings'
 import { SoundBoard } from '@/game/SoundBoard'
-import type { Text } from '@/i18n/text'
-import type { Reusable } from '@/journey/candidacy'
+import { lang, trBoth, type Text } from '@/i18n/text'
 import { newJourney } from '@/journey/journey'
+import { mayApply } from '@/journey/ledger'
+import { noticeFor } from '@/journey/notice'
+import { Refusal } from '@/journey/refusal'
 import { FIRST_OUTFIT, outfitLook } from '@/journey/wardrobe'
+import { theirs } from '@/journey/words'
 import { atlasFor, chart } from '@/realm/chart'
-import type { StationRecord } from '@/game/StageRunner'
-import { Quest, type OnPaper } from '@/realm/Quest'
+import { tellOffer } from '@/realm/company/hiring'
+import { headOf } from '@/realm/hub/Hub'
+import { Quest } from '@/realm/Quest'
 import { Realm } from '@/realm/Realm'
-import type { Reading } from '@/science/evidence'
-import { station } from '@/stations'
 import { boardStore } from '@/store/board'
 import { journeyStore } from '@/store/journey'
 import { mailbox } from '@/store/mailbox'
+import { sendApplication, startApplication } from '@/store/post'
+import { sought } from '@/store/sought'
+import { useShared } from '@/ui/player/useShared'
 import { atmosphereOf } from '@/world/atmosphere'
 import { bakeWorld, type BakedWorld } from '@/world/bake'
 import { LAND } from '@/world/land'
 import { go, href } from '../kit/address'
-import { Button } from '../kit/Button'
-import { Dialog } from '../kit/Dialog'
-import { useWords } from '../kit/words'
-import { PlainVisit } from '../plain/PlainVisit'
-import { Beginning } from './Beginning'
 import { useStill } from './hooks'
 import { Lost, type Loss } from './Lost'
 import { PausePage } from './Pause'
 import { PlayHud } from './PlayHud'
-import { useShared } from '@/ui/player/useShared'
 import { Waiting } from './Waiting'
-
-const GATE = {
-  title: { en: 'You have been here before', fr: 'Vous connaissez déjà ce lieu' },
-  open: { en: 'Open the gate', fr: 'Ouvrir la vanne' },
-  play: { en: 'Leave it closed and play', fr: 'La laisser fermée et jouer' },
-} satisfies Record<string, Text>
 
 /** The bare land, which is the same for everybody and every visit; it is made once for as long as the page is open. */
 let land: { done: number; heard: Set<(done: number) => void>; baked: Promise<BakedWorld> } | null = null
@@ -67,8 +62,23 @@ interface Opened {
   quest: Quest | null
 }
 
-/** What lies over the world. */
-type Cover = { kind: 'pause' } | { kind: 'gate'; offer: Reusable; answer(open: boolean): void } | { kind: 'paper'; place: OnPaper; answer(record: StationRecord, reading: Reading): void }
+const GOAL: Text = { en: 'Talk to somebody who offers work: {title}', fr: 'Parlez à quelqu’un qui propose du travail : {title}' }
+const EMPTY: Text = { en: 'Nobody is looking for people today. The desert is yours.', fr: 'Personne ne cherche quelqu’un aujourd’hui. Le désert est à vous.' }
+
+/** Puts somebody without a road in front of the first who offers work: the one they came for by a link, or the newest. */
+function welcome({ game, chart: { roads }, nearby }: Realm): void {
+  const open = roads.filter((r) => r.open && !r.candidacy)
+  const first = open.find((r) => r.job.id === sought.get()) ?? open.toSorted((a, b) => b.job.publishedOn.localeCompare(a.job.publishedOn))[0]
+  if (first) {
+    const [from, to] = [headOf(first, 18), headOf(first)]
+    game.arrive(from.x, from.z, Math.atan2(to.x - from.x, -(to.z - from.z)))
+    game.goal = { says: trBoth(GOAL, { title: theirs(first.job.title) }), at: () => new THREE.Vector3(to.x, game.world.heightAt(to.x, to.z) + 2, to.z) }
+  } else {
+    game.arrive(0, 24, 0)
+    game.goal = { says: EMPTY, at: null }
+  }
+  nearby.settle()
+}
 
 /**
  * '/play': the world. This is the only page of the platform that brings three.js along. It reads
@@ -77,11 +87,10 @@ type Cover = { kind: 'pause' } | { kind: 'gate'; offer: Reusable; answer(open: b
  */
 export default function World(): React.ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [asked, setAsked] = useState(() => !untouched())
   const [progress, setProgress] = useState(0)
   const [opened, setOpened] = useState<Opened | null>(null)
   const [loss, setLoss] = useState<Loss | null>(() => (canDraw() ? null : 'none'))
-  const [cover, setCover] = useState<Cover | null>(null)
+  const [paused, setPaused] = useState(false)
   const [round, setRound] = useState(0)
 
   useEffect(() => {
@@ -103,9 +112,29 @@ export default function World(): React.ReactElement {
       void sound.prepare()
       const realm = new Realm({
         canvas: place, baked, sound, chart: chart(candidacies, open, atlasFor(candidacies, open)), look: { figure: outfitLook(journeyStore.getState().journey?.outfit ?? FIRST_OUTFIT), mount: FIRST_MOUNT },
-        onJob: (id) => go(href('/job/:id', { id })),
+        sought: sought.get(),
+        onJob: (id, who) => void offered(id, who),
       })
       const { game } = realm
+      /** Somebody tells of their job; whoever takes it finds the land drawn anew, with their road in it. */
+      const offered = async (id: string, who: Actor): Promise<void> => {
+        const offer = open.find((o) => o.job.id === id)
+        if (!offer || game.talk.open) return
+        const { journey } = journeyStore.getState()
+        const now = new Date().toISOString()
+        try {
+          const outlook = mayApply(journey ?? newJourney(now), offer.job, now)
+          if (!outlook.open) return await game.talk.say(who, outlook.says)
+          const name = await tellOffer(game.talk, who, offer, { name: journey?.candidacies.at(-1)?.person.name ?? '', linked: offer.job.id === sought.get() })
+          if (name === null) return
+          const { edition } = noticeFor(offer.house, offer.job)
+          await startApplication(offer, { edition, on: new Date().toISOString(), lang: lang() }, name)
+          if (!left) setRound((n) => n + 1)
+        } catch (e) {
+          if (e instanceof Refusal) await game.talk.say(who, e.text).catch(() => {})
+          else if (!isSceneLeft(e)) throw e
+        }
+      }
       world = { realm, quest: null }
       game.onLost = (gone) => {
         if (gone && !left) setLoss('gone')
@@ -120,35 +149,15 @@ export default function World(): React.ReactElement {
             now: () => new Date().toISOString(),
           },
           {
-            onGate: (offer) =>
-              new Promise((resolve) => {
-                setCover({
-                  kind: 'gate', offer,
-                  answer: (yes) => {
-                    setCover(null)
-                    resolve(yes)
-                  },
-                })
-              }),
-            onPaper: (paper) =>
-              new Promise((resolve) => {
-                setCover({
-                  kind: 'paper', place: paper,
-                  answer: (record, reading) => {
-                    setCover(null)
-                    resolve({ record, reading })
-                  },
-                })
-              }),
-            onHome: (application) => go(href('/apply/:application', { application })),
+            send: async (application) => (await sendApplication(application)).say,
+            onSent: () => !left && setRound((n) => n + 1),
           },
         )
       fit()
       if (world.quest) await world.quest.open()
       else {
         game.setAir(atmosphereOf('noon', null), 0)
-        game.arrive(0, 24, 0)
-        realm.nearby.settle()
+        welcome(realm)
       }
       if (left) return
       setProgress(1)
@@ -169,25 +178,19 @@ export default function World(): React.ReactElement {
     }
   }, [loss, round])
 
-  // Until the first questions are answered nobody is at the controls, and nothing may happen without them.
-  useEffect(() => {
-    if (opened && !asked) opened.realm.game.paused = true
-  }, [opened, asked])
-
   const application = opened?.realm.chart.travelled?.candidacy?.id
   useShared(application ?? null)
   const pages = (): void => go(application ? href('/apply/:application', { application }) : href('/jobs'))
   return (
     <div className="play">
       <canvas ref={canvas} key={round} tabIndex={0} />
-      {opened && asked && !loss && <Over opened={opened} cover={cover} onCover={setCover} onPages={pages} onLeave={() => go(application ? href('/apply/:application', { application }) : href('/'))} hasPages={application !== undefined} />}
-      {!asked && !loss && <Beginning onReady={() => setAsked(true)} onPlain={pages} />}
-      {asked && !opened && !loss && <Waiting progress={progress} />}
+      {opened && !loss && <Over key={round} opened={opened} paused={paused} onPause={setPaused} onPages={pages} onLeave={() => go(application ? href('/apply/:application', { application }) : href('/'))} hasPages={application !== undefined} />}
+      {!opened && !loss && <Waiting progress={progress} />}
       {loss && (
         <Lost
           loss={loss}
           onRetry={() => {
-            setCover(null)
+            setPaused(false)
             setLoss(canDraw() ? null : 'none')
             setRound((n) => n + 1)
           }}
@@ -198,27 +201,25 @@ export default function World(): React.ReactElement {
   )
 }
 
-/** The little that is drawn while somebody plays, and the page that lies over the world when it stands still. */
-function Over({ opened: { realm, quest }, cover, onCover, onPages, onLeave, hasPages }: { opened: Opened; cover: Cover | null; onCover(cover: Cover | null): void; onPages(): void; onLeave(): void; hasPages: boolean }): React.ReactElement {
-  const words = useWords()
-  const { game } = realm
-  useStill(game, cover !== null)
+/** What is drawn while somebody plays, and the pause page while the world stands still. */
+function Over({ opened: { realm, quest }, paused, onPause, onPages, onLeave, hasPages }: { opened: Opened; paused: boolean; onPause(on: boolean): void; onPages(): void; onLeave(): void; hasPages: boolean }): React.ReactElement {
+  const { game, chart } = realm
+  useStill(game, paused)
   const runner = quest?.playing ? quest.runner : null
+  const { travelled } = chart
   return (
     <>
-      {cover?.kind !== 'paper' && <PlayHud anchors={game.anchors} input={game.input} onPause={() => onCover({ kind: 'pause' })} />}
-      {cover?.kind === 'paper' && (
-        <div className="play-paper">
-          <PlainVisit station={station(cover.place.station)} deal={cover.place.leg.deal} tale={cover.place.tale} familiar={cover.place.terms.familiar} counts={cover.place.terms.counts} known={cover.place.terms.known} watch={cover.place.watch} onDone={cover.answer} />
-        </div>
-      )}
-      {cover?.kind === 'pause' && (
-        <PausePage station={runner?.station ?? null} family={runner?.deal.family ?? 0} counted={runner?.noting === true && quest?.terms?.counts === true} onResume={() => onCover(null)} onPlain={hasPages ? onPages : null} onLeave={onLeave} />
-      )}
-      {cover?.kind === 'gate' && (
-        <Dialog title={GATE.title} back={GATE.play} onClose={() => cover.answer(false)} main={<Button main label={GATE.open} onClick={() => cover.answer(true)} />}>
-          <p>{words(cover.offer.says)}</p>
-        </Dialog>
+      <PlayHud game={game} chart={chart} onPause={() => onPause(true)} />
+      {paused && (
+        <PausePage
+          station={runner?.station ?? null}
+          family={runner?.deal.family ?? 0}
+          counted={runner?.noting === true && quest?.terms?.counts === true}
+          notice={travelled && noticeFor(travelled.house, travelled.job)}
+          onResume={() => onPause(false)}
+          onPlain={hasPages ? onPages : null}
+          onLeave={onLeave}
+        />
       )}
     </>
   )

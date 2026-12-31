@@ -34,14 +34,14 @@ function Round({ name }: { name: IconName }): React.ReactElement {
 /** What the body can do, in the order in which somebody needs it. */
 export const DOES = {
   walk: { en: 'Walk', fr: 'Marcher' },
-  run: { en: 'Run', fr: 'Courir' },
+  run: { en: 'Run. On open sand the skiff unfolds by itself; stop, and it folds.', fr: 'Courir. Sur le sable libre, la voile se déplie toute seule ; arrêtez-vous, elle se replie.' },
   look: { en: 'Look around', fr: 'Regarder autour de vous' },
-  use: { en: 'Hands: take, pull, push, give, put down', fr: 'Mains : prendre, tirer, pousser, donner, poser' },
-  call: { en: 'Leave an animal where you stand', fr: 'Laisser un animal là où vous êtes' },
+  use: { en: 'Do what is written beside a thing: talk, take, pull, put down', fr: 'Faire ce qui est écrit à côté d’une chose : parler, prendre, tirer, poser' },
+  call: { en: 'The other answer in a conversation; among animals, leave one where you stand', fr: 'L’autre réponse dans une conversation ; parmi les bêtes, en laisser une là où vous êtes' },
   whistle: { en: 'Whistle for all the animals', fr: 'Siffler tout le troupeau' },
   jump: { en: 'Jump, and glide', fr: 'Sauter, et planer' },
   lens: { en: 'Look through the spyglass', fr: 'Regarder dans la longue-vue' },
-  skiff: { en: 'Get on the sand-skiff, and off', fr: 'Monter sur la voile des sables, en descendre' },
+  map: { en: 'Open and close the map', fr: 'Ouvrir et fermer la carte' },
   follow: { en: 'Follow the road without steering', fr: 'Suivre la route sans diriger' },
   back: { en: 'Open this page', fr: 'Ouvrir cette page' },
 } satisfies Record<string, Text>
@@ -55,21 +55,14 @@ export const HOW = {
   latch: { en: 'Press to take hold, press again to let go.', fr: 'Appuyez pour saisir, appuyez encore pour lâcher.' },
   short: { en: 'A short press.', fr: 'Un appui court.' },
   long: { en: 'For half a second.', fr: 'Pendant une demi-seconde.' },
-  longOr: { en: 'for half a second, or', fr: 'pendant une demi-seconde, ou' },
   glide: { en: 'Keep it down to glide.', fr: 'Maintenez l’appui pour planer.' },
   glides: { en: 'You glide by yourself.', fr: 'Vous planez ensuite sans rien faire.' },
   down: { en: 'As long as it is down.', fr: 'Tant que vous appuyez.' },
   toggle: { en: 'Press again to stop.', fr: 'Appuyez encore pour arrêter.' },
-  clickRoad: { en: 'Click on the road, far ahead.', fr: 'Cliquez sur la route, loin devant.' },
-  clickGround: { en: 'Click on the ground.', fr: 'Cliquez sur le sol.' },
-  longWay: { en: 'By itself, on a long way.', fr: 'De soi-même, sur un long trajet.' },
-  drag: { en: 'Left button down, then move.', fr: 'Bouton gauche enfoncé, puis bougez.' },
+  move: { en: 'Move the mouse. The keys I, J, K and L do the same.', fr: 'Bougez la souris. Les touches I, J, K et L font de même.' },
+  orLeft: { en: 'Or the left button of the mouse.', fr: 'Ou le bouton gauche de la souris.' },
+  orC: { en: 'The right button, or the key C.', fr: 'Le bouton droit, ou la touche C.' },
   nearer: { en: 'The wheel goes closer or farther.', fr: 'La molette rapproche ou éloigne.' },
-  right: { en: 'Right button. Move the mouse to pull or push. Or click on the thing.', fr: 'Bouton droit. Bougez la souris pour tirer ou pousser. Ou cliquez sur la chose.' },
-  wheel: { en: 'Press the wheel.', fr: 'Appuyez sur la molette.' },
-  rear: { en: 'The rear button at the side.', fr: 'Le bouton arrière, sur le côté.' },
-  front: { en: 'The front button at the side.', fr: 'Le bouton avant, sur le côté.' },
-  still: { en: 'Left button, without moving.', fr: 'Bouton gauche, sans bouger.' },
   corner: { en: 'The button in the upper right corner.', fr: 'Le bouton dans le coin en haut à droite.' },
   thumb: { en: 'Left half: put a thumb down and push it. Or tap on the ground.', fr: 'Moitié gauche : posez un pouce et poussez-le. Ou touchez le sol.' },
   farther: { en: 'Push the left thumb farther.', fr: 'Poussez le pouce gauche plus loin.' },
@@ -104,7 +97,7 @@ function waysOf(device: InputDevice, latch: boolean): Array<[Deed, ...ReactNode[
       ['whistle', <Way drawn={<Round name={latch ? 'whistle' : 'call'} />} says={latch ? [] : [HOW.long]} />],
       ['jump', <Way drawn={<Round name="jump" />} says={[glide]} />],
       ['lens', <Way drawn={<Round name="lens" />} says={[down]} />],
-      ['skiff', <Way drawn={<Round name="skiff" />} />],
+      ['map', <Way drawn={<Round name="map" />} says={[HOW.corner]} />],
       ['follow', <Way says={[HOW.tapRoad]} />],
       ['back', <Way drawn={<Round name="pause" />} says={[HOW.corner]} />],
     ]
@@ -118,29 +111,22 @@ function waysOf(device: InputDevice, latch: boolean): Array<[Deed, ...ReactNode[
       ['whistle', <Way drawn={<Pad parts={['right']} />} says={[HOW.padRight, HOW.long]} />],
       ['jump', <Way drawn={<Pad parts={['down']} />} says={[HOW.padDown, glide]} />],
       ['lens', <Way drawn={<Pad parts={['leftShoulder', 'leftTrigger']} />} says={[HOW.shoulders, down]} />],
-      ['skiff', <Way drawn={<Pad parts={['up']} />} says={[HOW.padUp]} />],
+      ['map', <Way drawn={<Pad parts={['up']} />} says={[HOW.padUp]} />],
       ['follow', <Way drawn={<Pad parts={['back']} />} says={[HOW.middleLeft]} />],
       ['back', <Way drawn={<Pad parts={['start']} />} says={[HOW.middleRight]} />],
     ]
   return [
-    ['walk', <Way drawn={<Four up="KeyW" left="KeyA" down="KeyS" right="KeyD" />} says={[HOW.arrows]} />, <Way drawn={<Mouse part="left" />} says={[HOW.clickGround]} />],
-    ['run', <Way drawn={<Key code="ShiftLeft" />} says={[down]} />, <Way says={[HOW.longWay]} />],
-    ['look', <Way drawn={<Four up="KeyI" left="KeyJ" down="KeyK" right="KeyL" />} />, <Way drawn={<Mouse part="left" />} says={[HOW.drag, HOW.nearer]} />],
-    ['use', <Way drawn={<Key code="KeyE" />} says={[hold]} />, <Way drawn={<Mouse part="right" />} says={[HOW.right]} />],
-    ['call', <Way drawn={<Key code="KeyQ" />} says={[HOW.short]} />, <Way drawn={<Mouse part="wheel" />} says={[HOW.wheel, HOW.short]} />],
-    [
-      'whistle',
-      <span className="way">
-        <Way drawn={<Key code="KeyQ" />} says={[HOW.longOr]} />
-        <Key code="KeyX" />
-      </span>,
-      <Way drawn={<Mouse part="wheel" />} says={[HOW.wheel, HOW.long]} />,
-    ],
-    ['jump', <Way drawn={<Key code="Space" />} says={[glide]} />, <Way drawn={<Mouse part="back" />} says={[HOW.rear]} />],
-    ['lens', <Way drawn={<Key code="KeyC" />} says={[down]} />, <Way drawn={<Mouse part="left" />} says={[HOW.still]} />],
-    ['skiff', <Way drawn={<Key code="KeyF" />} />, <Way drawn={<Mouse part="forth" />} says={[HOW.front]} />],
-    ['follow', <Way drawn={<Key code="KeyR" />} />, <Way says={[HOW.clickRoad]} />],
-    ['back', <Way drawn={<Key code="Escape" />} />, <Way says={[HOW.corner]} />],
+    ['walk', <Way drawn={<Four up="KeyW" left="KeyA" down="KeyS" right="KeyD" />} says={[HOW.arrows]} />],
+    ['look', <Way drawn={<Mouse part="none" />} says={[HOW.move, HOW.nearer]} />],
+    ['use', <Way drawn={<Key code="KeyE" />} says={[HOW.orLeft, hold]} />],
+    ['run', <Way drawn={<Key code="ShiftLeft" />} says={[down]} />],
+    ['jump', <Way drawn={<Key code="Space" />} says={[glide]} />],
+    ['map', <Way drawn={<Key code="KeyM" />} />],
+    ['lens', <Way drawn={<Mouse part="right" />} says={[HOW.orC, down]} />],
+    ['call', <Way drawn={<Key code="KeyQ" />} says={[HOW.short]} />],
+    ['whistle', <Way drawn={<Key code="KeyQ" />} says={[HOW.long]} />],
+    ['follow', <Way drawn={<Key code="KeyR" />} />],
+    ['back', <Way drawn={<Key code="Escape" />} />],
   ]
 }
 
@@ -159,8 +145,7 @@ function Four({ up, left, down, right }: Record<'up' | 'left' | 'down' | 'right'
 const HEADS = {
   caption: { en: 'How the hands work', fr: 'Comment marchent les mains' },
   does: { en: 'What you do', fr: 'Ce que vous faites' },
-  keys: { en: 'Keys', fr: 'Clavier' },
-  mouse: { en: 'Mouse', fr: 'Souris' },
+  keyboard: { en: 'Keys and mouse', fr: 'Clavier et souris' },
   touch: { en: 'On the screen', fr: 'À l’écran' },
   gamepad: { en: 'Gamepad', fr: 'Manette' },
 } satisfies Record<string, Text>
@@ -169,6 +154,6 @@ const HEADS = {
 export function HandsTable({ device }: { device: InputDevice }): React.ReactElement {
   const words = useWords()
   const { latch } = useSettings()
-  const columns = device === 'keyboard' ? [HEADS.does, HEADS.keys, HEADS.mouse] : [HEADS.does, HEADS[device]]
+  const columns = [HEADS.does, HEADS[device]]
   return <Table caption={HEADS.caption} columns={columns} rows={waysOf(device, latch).map(([deed, ...ways]) => ({ key: deed, cells: [words(DOES[deed]), ...ways] }))} />
 }

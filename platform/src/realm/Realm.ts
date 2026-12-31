@@ -6,6 +6,7 @@ import { DOMAINS } from '@/science/taxonomy'
 import type { BakedWorld } from '@/world/bake'
 import { armId, ringOf, spot, type Arm } from '@/world/land'
 import { legOf, siteOf, wet, type Chart } from './chart'
+import type { OnJob } from './company/Witness'
 import { grow } from './growth'
 import { openCamp, trodden, type Camp } from './houses/Camp'
 import { openHub } from './hub/Hub'
@@ -23,7 +24,9 @@ export interface RealmOptions {
   look: PlayerLook
   sound?: GameSound
   /** Somebody who waits for a House has been beckoned: its job is to be shown. */
-  onJob?(job: string): void
+  onJob?: OnJob
+  /** The job somebody came for; whoever offers it stands in front. */
+  sought?: string | null
   /** Keeps the last picture readable, for screenshots. */
   keepPicture?: boolean
 }
@@ -58,11 +61,13 @@ export class Realm {
   private readonly islands: ReadonlyArray<Quiet & { taken(dx: number, dz: number): boolean }>
   private readonly quiet = new Set<Quiet>()
   private readonly camps = new Map<string, Camp>()
-  private readonly onJob: (job: string) => void
+  private readonly onJob: OnJob
+  private readonly sought: string | null
 
-  constructor({ canvas, baked, chart, look, sound, onJob = () => {}, keepPicture = false }: RealmOptions) {
+  constructor({ canvas, baked, chart, look, sound, onJob = () => {}, sought = null, keepPicture = false }: RealmOptions) {
     this.chart = chart
     this.onJob = onJob
+    this.sought = sought
     this.islands = ['hub', ...chart.places.keys(), ...chart.camps.keys()].map((id) => {
       const { x, z, room } = spot(id)
       const ring = ringOf(spot(id))
@@ -117,7 +122,7 @@ export class Realm {
       for (const arm of arms.values()) this.quiet.add({ ...onBridge(id, crossing(id, arm), arm === arrival ? POSTS + 1 : REACH + 1), ring: arm === arrival ? 6 : 4.5 })
       nearby.add({ x, z, near: SMALL, build: () => new Island(game, id, site, [...arms.values()], arrival).scene })
     }
-    nearby.add({ x: 0, z: 0, near: HOUSE, build: () => openHub(game, chart, this.onJob) })
+    nearby.add({ x: 0, z: 0, near: HOUSE, build: () => openHub(game, chart, this.onJob, this.sought) })
     for (const id of chart.camps.keys()) nearby.add({ ...spot(id), near: HOUSE, build: () => this.camp(id).scene, gone: () => this.camps.delete(id) })
   }
 

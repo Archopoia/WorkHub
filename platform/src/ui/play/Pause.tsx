@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { hud } from '@/game/hud'
 import type { Text } from '@/i18n/text'
+import type { Notice } from '@/journey/notice'
 import type { Station } from '@/stations/contract'
 import { useText } from '../hooks'
 import { Actions, Button } from '../kit/Button'
@@ -57,6 +58,8 @@ export interface PausePageProps {
   family: number
   /** What is done here is noted right now. */
   counted: boolean
+  /** What was said about the application one is travelling for, whole and in writing. */
+  notice?: Notice | null
   onResume(): void
   /** Goes on with this place on the page without a world; null where there is no such page. */
   onPlain: (() => void) | null
@@ -68,7 +71,7 @@ export interface PausePageProps {
  * paper. It says what is noted, has the task in writing, what was said, what the hands can do and
  * every setting; whoever opened it finds the way on at the lower right, always at the same spot.
  */
-export function PausePage({ station, family, counted, onResume, onPlain, onLeave }: PausePageProps): React.ReactElement {
+export function PausePage({ station, family, counted, notice = null, onResume, onPlain, onLeave }: PausePageProps): React.ReactElement {
   const words = useWords()
   const id = useId()
   const box = useRef<HTMLDialogElement>(null)
@@ -144,6 +147,19 @@ export function PausePage({ station, family, counted, onResume, onPlain, onLeave
           </Strip>
           <HandsTable device={device} />
           <SettingsCards device={device} />
+          {notice && (
+            <details className="pause-more">
+              <summary>{words(notice.title)}</summary>
+              {[...notice.short, ...notice.full].map((part) => (
+                <section key={part.id}>
+                  <h3>{words(part.name)}</h3>
+                  {part.says.map((line) => (
+                    <p key={line.en}>{words(line)}</p>
+                  ))}
+                </section>
+              ))}
+            </details>
+          )}
           {onPlain && (
             <section className="pause-plain">
               <h2>{words(PAUSE.plainTitle)}</h2>

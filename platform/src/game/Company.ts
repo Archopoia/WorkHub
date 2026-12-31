@@ -5,6 +5,11 @@ import type { Worker } from '@/engine/player/stance'
 import type { Actor } from './Actor'
 import type { Destination, Feel, Held, Load, Reachable } from './hands/reach'
 import { Item } from './hands/Item'
+import type { Text } from '@/i18n/text'
+
+const TALK: Text = { en: 'Talk', fr: 'Parler' }
+const COME: Text = { en: 'Come with me', fr: 'Venez avec moi' }
+const STAY: Text = { en: 'Stay here', fr: 'Restez ici' }
 
 /** A place where people can be left: a lookout, a post, a seat by the fire. */
 export interface StationedSpec {
@@ -43,6 +48,8 @@ export interface AskSpec {
   /** Also somebody who is hauling at something; otherwise nobody disturbs a person at work. */
   busy?: boolean
   /** They have been beckoned; returns how they answer. Null when something else answers for them, the thing they hold for instance. */
+  /** What the key says beside them. */
+  says?: Text
   asked(): Extract<Gesture, 'nod' | 'refuse' | 'shrug'> | null
   reach?: number
 }
@@ -52,6 +59,7 @@ export function askable(who: Actor, spec: AskSpec, feel: Feel): Reachable {
   return {
     id: who.id,
     touch: 'lead',
+    says: spec.says ?? TALK,
     reach: spec.reach ?? 2.2,
     priority: -0.1,
     at: (out) => out.copy(who.position).setY(who.position.y + 1.25),
@@ -86,9 +94,13 @@ export class Company {
 
   /** Makes somebody take part; returns what the player's hand can reach. */
   companion(who: Actor, spec: CompanionSpec): Reachable {
+    const along = (a: Actor): boolean => this.along.includes(a)
     return {
       id: who.id,
       touch: 'lead',
+      get says() {
+        return along(who) ? STAY : COME
+      },
       reach: spec.reach ?? 1.9,
       priority: -0.1,
       at: (out) => out.copy(who.position).setY(who.position.y + 1.25),

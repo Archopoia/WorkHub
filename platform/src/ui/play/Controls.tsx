@@ -10,7 +10,7 @@ import './controls.css'
 export function Key({ code, hold, blank = false }: { code: string; hold?: boolean; blank?: boolean }): React.ReactElement {
   const name = useKeyName(code)
   return (
-    <kbd className="key" data-hold={hold} data-wide={code === 'Space'}>
+    <kbd className="key" data-hold={hold} data-wide={code === 'Space' || undefined}>
       {blank ? '' : name}
     </kbd>
   )
@@ -26,7 +26,7 @@ const MOUSE = {
 export type MousePart = keyof typeof MOUSE
 
 /** A mouse from above. */
-export function Mouse({ part, hold }: { part: MousePart; hold?: boolean }): React.ReactElement {
+export function Mouse({ part, hold }: { part: MousePart | 'none'; hold?: boolean }): React.ReactElement {
   return (
     <svg className="control" data-hold={hold} width="34" height="48" viewBox="0 0 40 56" aria-hidden="true">
       <path d="M8 20C8 9 13 4 20 4s12 5 12 16v16c0 10-5 16-12 16S8 46 8 36Z" />

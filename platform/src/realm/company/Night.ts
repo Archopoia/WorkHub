@@ -82,21 +82,21 @@ export function openNight(game: Game, road: Road, site: Standing): Night {
     async run(witness) {
       const { story: told, player } = ctx
       ctx.mood('rest')
-      ctx.lead({ x: 0, z: 2, y: 1 })
+      ctx.lead({ x: 0, z: 2, y: 1 }, { en: 'Stop at the fire for the night', fr: 'Arrêtez-vous près du feu pour la nuit' })
       await told.until(() => ctx.near(0, 0, 15))
       void witness.sit(ctx.at(-1.9, 0.9), ctx.at(0, 0))
       const [first, second] = frame.turn.lines
       if (first) await witness.say(first)
       await told.wait(0.8)
       if (second && way === null) await witness.say(second, { gesture: 'sweep', to: () => ctx.at(turn.first.x ?? 0, turn.first.z ?? 0, 1) })
-      ctx.lead(turn.first)
+      ctx.lead(turn.first, { en: 'Your choice: there is no wrong one', fr: 'À vous de choisir : il n’y a pas de mauvais choix' })
       await told.until(() => way !== null)
       ctx.lead(null)
       await told.wait(0.9)
       witness.actor.gesture('nod')
       await witness.say(frame.turn.answer)
       // Whoever comes back to the fire and stays there sits down; whoever rides on has decided to do without sleep.
-      ctx.lead({ x: 0.4, z: 1.6, y: 0.8 })
+      ctx.lead({ x: 0.4, z: 1.6, y: 0.8 }, { en: 'Rest at the fire until morning', fr: 'Reposez-vous près du feu jusqu’au matin' })
       let still = 0
       const undo = ctx.onTick((dt) => {
         still = ctx.near(0, 0, 4.4) && player.mover.speed < 0.4 && !player.hold ? still + dt : 0

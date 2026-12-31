@@ -9,9 +9,11 @@ interface Pin {
   /** The element hangs below its point instead of standing on it. */
   below: boolean
   margin: number
+  /** Shown only from this near, metres. */
+  within: number
 }
 
-export type PinOptions = Partial<Pick<Pin, 'clamp' | 'below' | 'margin'>>
+export type PinOptions = Partial<Pick<Pin, 'clamp' | 'below' | 'margin' | 'within'>>
 
 const V = new THREE.Vector3()
 
@@ -30,7 +32,7 @@ export class AnchorLayer {
   }
 
   pin(el: HTMLElement, at: PointInWorld, options: PinOptions = {}): () => void {
-    const pin: Pin = { el, at, clamp: options.clamp ?? false, below: options.below ?? false, margin: options.margin ?? 16 }
+    const pin: Pin = { el, at, clamp: options.clamp ?? false, below: options.below ?? false, margin: options.margin ?? 16, within: options.within ?? Number.POSITIVE_INFINITY }
     this.pins.add(pin)
     el.style.visibility = 'hidden'
     return () => {
@@ -49,7 +51,12 @@ export class AnchorLayer {
   update(camera: THREE.PerspectiveCamera): void {
     camera.updateMatrixWorld()
     for (const pin of this.pins) {
-      const { x, y, behind } = this.project(pin.at(), camera)
+      const at = pin.at()
+      if (at.distanceTo(camera.position) > pin.within) {
+        pin.el.style.visibility = 'hidden'
+        continue
+      }
+      const { x, y, behind } = this.project(at, camera)
       const { el, margin } = pin
       let px = x
       let py = y

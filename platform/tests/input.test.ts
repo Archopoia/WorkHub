@@ -426,6 +426,33 @@ describe('a mouse alone', () => {
   })
 })
 
+describe('a mouse that belongs to the world', () => {
+  it('looks around by moving, uses the hands with the left button, and asks for the page when the browser takes it back', () => {
+    const page = Object.assign(new EventTarget(), { pointerLockElement: null as unknown, exitPointerLock: () => {} })
+    vi.stubGlobal('document', page)
+    const { pointer, input, verbs, frames } = controls()
+    const surface = (input as unknown as { surface: { requestPointerLock?: () => void } }).surface
+    surface.requestPointerLock = () => {
+      page.pointerLockElement = surface
+      page.dispatchEvent(new Event('pointerlockchange'))
+    }
+    const mouse = (buttons: number, more = {}): object => ({ pointerType: 'mouse', buttons, ...more })
+    // The first click only takes the mouse.
+    pointer('down', 400, 200, mouse(1))
+    expect([verbs, input.captured]).toEqual([[], true])
+    pointer('up', 400, 200, mouse(0))
+    pointer('move', 400, 200, mouse(0, { movementX: 100, movementY: 0 }))
+    expect(sum(frames(STEP), 'lookX')).toBeGreaterThan(0.1)
+    pointer('down', 400, 200, mouse(1))
+    expect([verbs, input.isHeld('use')]).toEqual([['use'], true])
+    pointer('up', 400, 200, mouse(0))
+    expect(input.isHeld('use')).toBe(false)
+    page.pointerLockElement = null
+    page.dispatchEvent(new Event('pointerlockchange'))
+    expect([verbs, input.captured]).toEqual([['use', 'back'], false])
+  })
+})
+
 describe('a gamepad', () => {
   it('walks in a circle around the rest of its stick, and only listens to pads it knows', () => {
     const { pad, input, verbs } = controls()

@@ -1,3 +1,4 @@
+import type { Text } from '@/i18n/text'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PAINT } from '@/engine/kit/paint'
@@ -8,6 +9,8 @@ import type { Destination, Feel, Held, Load, Reachable } from './reach'
 
 export interface PostSpec {
   id: string
+  /** What the key says beside it. */
+  says?: Text
   /** Where a rope is tied, world space. */
   at: THREE.Vector3
   reach?: number
@@ -24,6 +27,10 @@ export class Post implements Destination {
   readonly id: string
   readonly reach: number
   readonly ropes: Rope[] = []
+
+  get says(): Text | undefined {
+    return this.spec.says
+  }
 
   constructor(readonly spec: PostSpec) {
     this.id = spec.id
@@ -48,6 +55,8 @@ export class Post implements Destination {
 
 export interface CoilSpec {
   id: string
+  /** What the key says beside it. */
+  says?: Text
   color: string
   /** Where ropes leave the coil, world space. */
   at: THREE.Vector3
@@ -68,6 +77,10 @@ export class Coil implements Reachable {
   readonly id: string
   readonly reach: number
   readonly ropes: Rope[] = []
+
+  get says(): Text | undefined {
+    return this.spec.says
+  }
 
   constructor(
     readonly spec: CoilSpec,

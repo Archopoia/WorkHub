@@ -23,6 +23,8 @@ import type { Destination, Reachable } from './hands/reach'
 import { Coil, coiled, Post, STAKE_TOP, stake } from './hands/Rope'
 import { Strap } from './hands/Strap'
 import type { Herd } from './herd/Herd'
+import { hud, type GoalView, type SignView } from './hud'
+import type { Text } from '@/i18n/text'
 import type { Recorder } from './Journal'
 import type { Looks } from './Looks'
 import { Passage } from './Passage'
@@ -115,6 +117,13 @@ export class Scene {
   private readonly vistas: Array<{ spec: Vista; floor: number; view: Outlook }> = []
   /** What matters next, for somebody who seems lost. */
   next: (() => THREE.Vector3) | null = null
+  /** The same with what is to be done, as it is shown to everybody. */
+  goal: GoalView | null = null
+  /** What a goal says as long as nothing more precise has been said. */
+  protected get task(): Text | null {
+    return null
+  }
+
   /** The light as it was before this scene changed it. */
   private daylight: Atmosphere | null = null
   /** This scene has put dust into the air. */
@@ -442,8 +451,15 @@ export class Scene {
         there.then(undo, undo)
         return there
       },
-      lead: (where) => {
+      lead: (where, says) => {
         this.next = where ? this.point(where) : null
+        const now = says ?? this.task ?? (where ? this.goal?.says : null)
+        this.goal = now ? { says: now, at: this.next } : null
+      },
+      sign: (who, name, says) => {
+        const sign: SignView = { id: who.id, at: who.crown, name, says }
+        hud.setState((s) => ({ signs: [...s.signs, sign] }))
+        return keep(() => hud.setState((s) => ({ signs: s.signs.filter((one) => one !== sign) })))
       },
       vista: (spec) => {
         const { to, back = 9, rise = 2.4, pitch = -0.38 } = spec
@@ -561,6 +577,10 @@ export class StageRunner<F, S, A> extends Scene {
     }
   }
 
+  protected override get task(): Text {
+    return this.station.pitch
+  }
+
   /** Share of the visit that is behind the player. */
   get progress(): number {
     return this.station.rules.progress(this.form, this.current)
@@ -575,6 +595,7 @@ export class StageRunner<F, S, A> extends Scene {
     this.beganAt = new Date().toISOString()
     this.beganWall = performance.now()
     this.running = true
+    this.goal = { says: this.task, at: null }
     plume.tear()
     recorder.event('station', { id: this.station.id, deal: this.deal, ...terms })
     try {
@@ -582,7 +603,7 @@ export class StageRunner<F, S, A> extends Scene {
     } finally {
       this.running = false
       this.perched = null
-      this.next = null
+      this.next = this.goal = null
       plume.come()
       sound.mood('calm')
       this.relight()

@@ -7,9 +7,9 @@ import type { Scene } from '@/game/StageRunner'
 import { DOMAINS } from '@/science/taxonomy'
 import { mouth } from '@/world/land'
 import { legOf, type Chart, type Road } from '../chart'
-import { envoy } from '../company/Witness'
+import { envoy, type OnJob } from '../company/Witness'
 
-/** How many people wait in one direction at most; the newest jobs come first, the full list is a page. */
+/** How many people wait in one direction at most; the newest jobs come first. */
 const WAITING = 3
 /** Distance from the middle at which they wait, at the head of the channels, metres. */
 const HEAD = 29.5
@@ -33,7 +33,7 @@ export function headOf(road: Road, out = HEAD, aside = 0): { x: number; z: numbe
  * how much water stands in each direction, a table with the land in small, tea, and the envoys of
  * the Houses, each at the head of the channel that leads to them.
  */
-export function openHub(game: Game, chart: Chart, onJob: (job: string) => void): Scene {
+export function openHub(game: Game, chart: Chart, onJob: OnJob, first: string | null = null): Scene {
   return game.open('hub', { x: 0, z: 0, yaw: 0 }, (ctx) => {
     const { rng } = ctx
     const colors = DOMAINS.map((d) => d.color)
@@ -78,7 +78,7 @@ export function openHub(game: Game, chart: Chart, onJob: (job: string) => void):
     // Whoever waits for travellers stands at the head of the channel that leads home.
     const { travelled } = chart
     const waiting = new Map<number, number>(travelled?.done === 0 ? [[Math.round(bearingOf(travelled) * 10), 1]] : [])
-    const open = chart.roads.filter((r) => r.open && !r.candidacy).toSorted((a, b) => b.job.publishedOn.localeCompare(a.job.publishedOn))
+    const open = chart.roads.filter((r) => r.open && !r.candidacy).toSorted((a, b) => Number(b.job.id === first) - Number(a.job.id === first) || b.job.publishedOn.localeCompare(a.job.publishedOn))
     for (const road of open) {
       const arm = Math.round(bearingOf(road) * 10)
       const n = waiting.get(arm) ?? 0

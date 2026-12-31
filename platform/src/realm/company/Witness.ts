@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { said } from '@/core/schema'
 import { PAINT } from '@/engine/kit/paint'
 import type { Actor } from '@/game/Actor'
 import type { SayOptions, SceneContext } from '@/game/stage'
@@ -95,16 +96,21 @@ function cast(ctx: SceneContext, id: string, story: StoryId, scarf: string, x: n
   return ctx.cast({ id, name, look: { ...look, scarf }, x, z, face })
 }
 
+/** Somebody who stands for a House has been spoken to. */
+export type OnJob = (job: string, who: Actor) => void
+
 /** Somebody who waits for travellers on behalf of a House, with the thing their story is about at their feet. Whoever beckons them hears of the job. */
-export function envoy(ctx: SceneContext, { house, job }: Pick<Road, 'house' | 'job'>, x: number, z: number, face: [number, number], onJob: (job: string) => void): Actor {
+export function envoy(ctx: SceneContext, { house, job }: Pick<Road, 'house' | 'job'>, x: number, z: number, face: [number, number], onJob: OnJob): Actor {
   const { story } = job.quest
   const who = cast(ctx, `envoy:${job.id}`, story, PAINT[house.color], x, z, face)
   ctx.put(COMPANY[story].thread(), x + 0.75, z + 0.15)
   ctx.ask(who, {
+    reach: 3,
     asked: () => {
-      onJob(job.id)
+      onJob(job.id, who)
       return 'nod'
     },
   })
+  ctx.sign(who, { en: house.name, fr: house.name }, { en: said(job.title, 'en'), fr: said(job.title, 'fr') })
   return who
 }

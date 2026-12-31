@@ -13,7 +13,7 @@ import type { Text } from '@/i18n/text'
 import { atmosphereOf, facing } from '@/world/atmosphere'
 import type { Road, Standing } from '../chart'
 import { FRAMES } from '../company/frames'
-import { envoy, type Names, type Witness } from '../company/Witness'
+import { envoy, type Names, type OnJob, type Witness } from '../company/Witness'
 
 /** The building language in which a House of each kind settles. */
 const STYLE: Record<FrontId, BuildingStyle> = {
@@ -49,6 +49,8 @@ export function trodden(x: number, z: number, houses: number): boolean {
 /** A House at its spring: a front, a dry basin, a pennant, and the people who wait for water and for somebody to work with. */
 export interface Camp {
   readonly scene: Scene
+  /** Whoever speaks for the House. */
+  readonly host: Actor
   /** The last water has arrived: the basin fills, everybody comes to see it, and the land around turns green. */
   arrive(witness: Witness): Promise<void>
   /** Evening at the long table, and one true day of the job, told by somebody who does it. */
@@ -59,7 +61,7 @@ export interface CampOptions {
   /** The water of a road has already come here. */
   full: boolean
   /** Somebody asks a House about its job. */
-  onJob(job: string): void
+  onJob: OnJob
 }
 
 /** Sets up the camp of one or several Houses that share a spring. The first has its front there, the others pitch tents beside it. */
@@ -112,6 +114,7 @@ export function openCamp(game: Game, id: string, roads: readonly Road[], site: S
 
   return {
     scene,
+    host,
     async arrive(witness) {
       const { story } = ctx
       ctx.mood('wonder')
@@ -138,7 +141,7 @@ export function openCamp(game: Game, id: string, roads: readonly Road[], site: S
       ctx.mood('rest')
       // They go and sit down; whoever comes to the table finds a place left for them.
       void host.walkTo(world(ctx.at(x - 2.9, z - 0.4)), 2).then(() => host.gesture('beckon'))
-      ctx.lead({ x: x - 2.4, z: z + 1, y: 1 })
+      ctx.lead({ x: x - 2.4, z: z + 1, y: 1 }, { en: 'Go to the long table', fr: 'Allez à la grande table' })
       await story.until(() => ctx.near(x, z, 4.2))
       ctx.lead(null)
       await story.curtain(true, 0.9)

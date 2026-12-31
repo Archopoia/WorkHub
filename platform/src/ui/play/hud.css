@@ -279,3 +279,274 @@ html:has(.play) {
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* The key beside whatever is in reach, and what it does. */
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px 6px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  font: 700 17px/1.2 var(--body);
+  white-space: nowrap;
+}
+
+.prompt .key,
+.keybar .key,
+.talk .key {
+  min-width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+  box-shadow: 0 4px 0 var(--ink);
+  font-size: 15px;
+}
+
+.prompt em {
+  font-style: normal;
+  font-weight: 500;
+}
+
+/* What the player is after. */
+.goal {
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  max-width: min(680px, calc(100vw - 150px));
+  margin: 0;
+  padding: 8px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--gold);
+  font: 700 17px/1.3 var(--body);
+  translate: -50% 0;
+}
+
+.goal b {
+  flex: none;
+  font-weight: 500;
+}
+
+.marker {
+  display: block;
+  fill: var(--gold);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  animation: bob 1.6s ease-in-out infinite;
+}
+
+.marker circle {
+  fill: var(--ink);
+  stroke: none;
+}
+
+@keyframes bob {
+  50% {
+    translate: 0 -5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker {
+    animation: none;
+  }
+}
+
+.sign {
+  display: grid;
+  margin: 0;
+  max-width: 260px;
+  padding: 5px 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  font: 500 15px/1.3 var(--body);
+  text-align: center;
+}
+
+.keybar {
+  left: 16px;
+  bottom: 14px;
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #fffaf0;
+  font: 600 15px/1.2 var(--body);
+  text-shadow: 0 0 4px var(--ink), 0 1px 2px var(--ink), 0 0 2px var(--ink);
+}
+
+.keybar li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.keybar .key {
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.hud .keybar .key,
+.hud .talk .key {
+  animation: none;
+}
+
+.keybar .control {
+  width: 22px;
+  height: 30px;
+}
+
+/* Somebody has spoken and waits for an answer. */
+.talk {
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+  width: min(720px, calc(100vw - 32px));
+  padding: 14px 20px 16px;
+  border: 2.5px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  font: 500 18px/1.45 var(--body);
+  translate: -50% 0;
+  pointer-events: auto;
+}
+
+.talk strong {
+  color: var(--red-deep);
+}
+
+.talk p {
+  margin: 0;
+}
+
+.talk input,
+.talk textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2.5px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font: 500 18px/1.4 var(--body);
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.talk-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+}
+
+.talk-ways button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 17px/1.2 var(--body);
+  cursor: pointer;
+}
+
+.talk-ways button:disabled {
+  opacity: 0.45;
+}
+
+.corner-map {
+  right: calc(max(14px, env(safe-area-inset-right)) + 60px);
+}
+
+.map {
+  inset: 24px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 6px;
+}
+
+.map svg {
+  width: 100%;
+  height: 100%;
+}
+
+.map p {
+  margin: 0;
+  padding: 6px 16px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  font: 600 16px/1.3 var(--body);
+}
+
+.map-land {
+  fill: rgb(250 226 184 / 0.94);
+  stroke: var(--ink);
+  stroke-width: 6;
+}
+
+.map path {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.map-bed {
+  fill: none;
+  stroke: rgb(29 24 38 / 0.28);
+}
+
+.map-road {
+  fill: none;
+  stroke: #1f8fb3;
+}
+
+.map-hub,
+.map-place circle,
+.map-house path {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.map-place[data-mine='true'] circle,
+.map-house[data-mine='true'] path {
+  fill: var(--gold);
+}
+
+.map-place[data-awake='true'] circle {
+  fill: #5bb381;
+}
+
+.map-me path {
+  fill: var(--red);
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.map text {
+  fill: var(--ink);
+  font-family: var(--body);
+  paint-order: stroke;
+  stroke: rgb(250 226 184 / 0.94);
+  stroke-width: 9;
+}
+
+.grab {
+  left: 50%;
+  bottom: 34%;
+  margin: 0;
+  padding: 10px 18px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  font: 700 18px/1.3 var(--body);
+  translate: -50% 0;
+}

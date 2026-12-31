@@ -1,3 +1,4 @@
+import type { Text } from '@/i18n/text'
 import * as THREE from 'three'
 import type { Player } from '@/engine/player/Player'
 import { SEAT } from '@/engine/player/stance'
@@ -5,6 +6,8 @@ import type { Held, Reachable } from './hands/reach'
 
 export interface SeatSpec {
   id: string
+  /** What the key says beside it. */
+  says?: Text
   /** What carries whoever sits there. Its origin is where the feet rest, its front looks along -z; it may move, turn and tilt. */
   on: THREE.Object3D
   /** Height of the seat above the feet, metres; that of a bench when absent. */
@@ -31,6 +34,10 @@ export class Seat implements Reachable {
   /** The traveller sits here. */
   taken = false
   private lingered = 0
+
+  get says(): Text | undefined {
+    return this.spec.says
+  }
 
   constructor(
     readonly spec: SeatSpec,

@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { HandsOn, Worker } from '@/engine/player/stance'
+import type { Text } from '@/i18n/text'
 
 /** What a hand does with a thing. It decides the gesture and which key is shown to somebody who has never done it. */
 export type Touch = 'haul' | 'take' | 'give' | 'tie' | 'lead' | 'pat' | 'sit'
@@ -8,6 +9,8 @@ export type Touch = 'haul' | 'take' | 'give' | 'tie' | 'lead' | 'pat' | 'sit'
 export interface Reachable {
   readonly id: string
   readonly touch: Touch
+  /** What the key does here, in a word or two; `touch` says it when absent. */
+  readonly says?: Text | undefined
   /** How close somebody must stand, metres. */
   readonly reach: number
   /** Wins over its neighbours when several are in reach. */
@@ -49,6 +52,7 @@ export interface Destination {
   readonly reach: number
   /** How giving it feels: laid down, tied, or handed over. */
   readonly touch: Touch
+  readonly says?: Text | undefined
   at(out: THREE.Vector3): THREE.Vector3
   takes(load: Load): boolean
   receive(load: Load, by: Worker): void

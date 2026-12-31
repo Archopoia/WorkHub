@@ -1,9 +1,12 @@
+import type { Text } from '@/i18n/text'
 import type * as THREE from 'three'
 import type { HandsOn, Stance, Worker } from '@/engine/player/stance'
 import type { Feel, Held, Reachable } from './reach'
 
 export interface StrapSpec {
   id: string
+  /** What the key says beside it. */
+  says?: Text
   /** The end one holds, world space. It moves with whoever leads. */
   at(out: THREE.Vector3): THREE.Vector3
   /** Where somebody who holds it goes now, feet and heading. Whoever leads decides. */
@@ -29,6 +32,10 @@ export class Strap implements Reachable {
   readonly id: string
   readonly reach: number
   holder: Worker | null = null
+
+  get says(): Text | undefined {
+    return this.spec.says
+  }
 
   constructor(
     readonly spec: StrapSpec,

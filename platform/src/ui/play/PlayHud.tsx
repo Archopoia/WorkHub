@@ -1,12 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import * as THREE from 'three'
 import type { Input, InputDevice } from '@/engine/input/Input'
 import type { AnchorLayer } from '@/game/AnchorLayer'
-import type { HintView, HudState, WordsView } from '@/game/hud'
+import type { Game } from '@/game/Game'
+import type { GoalView, HintView, HudState, SignView, WordsView } from '@/game/hud'
+import type { TalkView } from '@/game/Talk'
 import type { Text } from '@/i18n/text'
+import type { Chart } from '@/realm/chart'
 import { useText } from '../hooks'
-import { Key, Mouse, Pad, type MousePart } from './Controls'
+import { Key, Mouse } from './Controls'
 import { useHud, usePin, useSettings } from './hooks'
 import { Icon } from './icons'
+import { MapSheet } from './MapSheet'
 import './hud.css'
 
 /** What the buttons are called, and what the world is to somebody who cannot see it. */
@@ -14,58 +19,86 @@ export const OVER = {
   world: { en: 'The world. The Escape key opens a page that says in writing what is going on here.', fr: 'Le monde. La touche Échap ouvre une page qui dit par écrit ce qui se passe ici.' },
   pause: { en: 'Pause', fr: 'Pause' },
   use: { en: 'Hands', fr: 'Mains' },
-  call: { en: 'Leave an animal here, hold to whistle for all', fr: 'Laisser un animal ici, tenir pour siffler tout le troupeau' },
-  whistle: { en: 'Whistle for all the animals', fr: 'Siffler tout le troupeau' },
-  skiff: { en: 'Sand-skiff', fr: 'Voile des sables' },
+  grab: { en: 'Click once, then look around with the mouse', fr: 'Cliquez une fois, puis regardez avec la souris' },
+  hold: { en: 'Hold:', fr: 'Maintenir :' },
+  walk: { en: 'Walk', fr: 'Marcher' },
+  look: { en: 'Look around', fr: 'Regarder' },
+  act: { en: 'Do what it says', fr: 'Faire ce qui est écrit' },
+  run: { en: 'Run, then ride', fr: 'Courir, puis glisser' },
+  map: { en: 'Map', fr: 'Carte' },
+  metres: { en: '{n} m', fr: '{n} m' },
   jump: { en: 'Jump, hold to glide', fr: 'Sauter, tenir pour planer' },
   lens: { en: 'Spyglass', fr: 'Longue-vue' },
   said: { en: '{who}: {what}', fr: '{who} : {what}' },
 } satisfies Record<string, Text>
 
-const CODES: Record<HintView['key'], string> = { use: 'KeyE', call: 'KeyQ', lens: 'KeyC', skiff: 'KeyF', jump: 'Space' }
-/** The same for a mouse alone. */
-const BUTTONS: Record<HintView['key'], MousePart> = { use: 'right', call: 'wheel', lens: 'left', skiff: 'forth', jump: 'back' }
-/** Which of the four round buttons of a gamepad: right, down, left, up. The spyglass lies under the left shoulder. */
-const PAD_BUTTON: Record<Exclude<HintView['key'], 'lens'>, number> = { use: 2, call: 0, skiff: 3, jump: 1 }
+/** Which of the four round buttons of a gamepad is the hands: right, down, left, up. */
+const PAD_USE = 2
 /** The buttons for a thumb. The hands come last and are the biggest. */
-const ROUND = ['lens', 'skiff', 'call', 'whistle', 'jump', 'use'] as const
+const ROUND = ['lens', 'jump', 'use'] as const
 
 export interface PlayHudProps {
-  anchors: AnchorLayer
-  input: Input
+  game: Game
+  /** The land for the map; null where there is none. */
+  chart: Chart | null
   onPause(): void
 }
 
-/** The little that is drawn over the world: a key beside something new, buttons on touch screens, words for those who asked for them. */
-export function PlayHud({ anchors, input, onPause }: PlayHudProps): React.ReactElement {
+const heardLock = (heard: () => void): (() => void) => {
+  document.addEventListener('pointerlockchange', heard)
+  return () => document.removeEventListener('pointerlockchange', heard)
+}
+
+/** What is drawn over the world: the goal, the key beside whatever is in reach, what people say, names above those who hire, and the map for whoever opens it. */
+export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElement {
+  const { anchors, input } = game
   const t = useText()
   const mode = useHud((s) => s.mode)
   const device = useHud((s) => s.device)
   const hint = useHud((s) => s.hint)
+  const goal = useHud((s) => s.goal)
+  const signs = useHud((s) => s.signs)
+  const talk = useHud((s) => s.talk)
   const words = useHud((s) => s.words)
   const lens = useHud((s) => s.lens)
   const last = useHud((s) => s.said[s.said.length - 1])
   const { latch, buttons } = useSettings()
+  const [map, setMap] = useState(false)
+  const captured = useSyncExternalStore(heardLock, () => document.pointerLockElement !== null, () => false)
   const playing = mode === 'play'
   const pad = device === 'touch' || buttons
   const world = t(OVER.world)
   useEffect(() => {
     input.latch = latch
-  }, [input, latch])
+    input.capture = !buttons
+  }, [input, latch, buttons])
   useEffect(() => input.describe(world), [input, world])
-  useBreaks(input, playing, onPause)
+  useEffect(() => input.onVerb((verb) => verb === 'map' && setMap((on) => !on)), [input])
+  useBreaks(input, playing, () => (map ? setMap(false) : onPause()), onPause)
   useWayBack(mode, onPause)
   return (
     <div className="hud" data-mode={mode} onContextMenu={(e) => e.preventDefault()}>
       {lens && <div className="glass" />}
-      {playing && hint && !pad && <Hint anchors={anchors} hint={hint} device={device} mouse={input.mouseAlone} />}
-      {playing && pad && <TouchPad input={input} wanted={hint?.key ?? null} whistle={latch} />}
+      {playing && !talk && signs.map((s) => <Sign key={s.id} anchors={anchors} view={s} />)}
+      {playing && goal?.at && <Marker key={`${goal.says.en}`} game={game} goal={goal} />}
+      {playing && goal && !map && <Goal game={game} goal={goal} />}
+      {playing && hint && <Hint anchors={anchors} hint={hint} device={pad ? 'touch' : device} />}
+      {playing && !talk && !pad && device === 'keyboard' && !captured && <p className="grab">{t(OVER.grab)}</p>}
+      {playing && !map && !talk && <KeyBar device={pad ? 'touch' : device} />}
+      {playing && pad && !talk && <TouchPad input={input} wanted={hint?.key === 'use'} />}
+      {playing && map && chart && <MapSheet chart={chart} game={game} onClose={() => setMap(false)} />}
       {mode !== 'title' && (
         <button type="button" className="round corner" data-always={pad} aria-label={t(OVER.pause)} onMouseDown={keepFocus} onTouchEnd={(e) => lifted(e) && onPause()} onClick={onPause}>
           <Icon name="pause" size={24} />
         </button>
       )}
-      {playing && words.map((w) => <Words key={w.id} anchors={anchors} view={w} />)}
+      {mode !== 'title' && pad && (
+        <button type="button" className="round corner corner-map" data-always aria-label={t(OVER.map)} onMouseDown={keepFocus} onClick={() => setMap((on) => !on)}>
+          <Icon name="map" size={24} />
+        </button>
+      )}
+      {playing && !talk && words.map((w) => <Words key={w.id} anchors={anchors} view={w} />)}
+      {playing && talk && <TalkBox key={talk.text.en} talk={talk} input={input} />}
       <div className="visually-hidden" aria-live="polite">
         {last && t(OVER.said, { who: last.speaker, what: last.text })}
       </div>
@@ -95,13 +128,15 @@ function lifted(e: React.TouchEvent): boolean {
  * Opens the pause page for the key that is made for it, and for somebody who turns to another window
  * or another tab: nothing goes on without them, and nobody comes back into the middle of something.
  */
-function useBreaks(input: Input, playing: boolean, onPause: () => void): void {
+function useBreaks(input: Input, playing: boolean, onBack: () => void, onPause: () => void): void {
   const pause = useRef(onPause)
   pause.current = onPause
+  const back = useRef(onBack)
+  back.current = onBack
   useEffect(
     () =>
       input.onVerb((verb) => {
-        if (verb === 'back') pause.current()
+        if (verb === 'back') back.current()
       }),
     [input],
   )
@@ -146,31 +181,192 @@ function useWayBack(mode: HudState['mode'], onPause: () => void): void {
   }, [])
 }
 
-function Hint({ anchors, hint, device, mouse }: { anchors: AnchorLayer; hint: HintView; device: InputDevice; mouse: boolean }): React.ReactElement {
-  const ref = usePin<HTMLDivElement>(anchors, hint.at, { clamp: true, margin: 28 })
-  const { key, hold } = hint
+function Hint({ anchors, hint, device }: { anchors: AnchorLayer; hint: HintView; device: InputDevice }): React.ReactElement {
+  const t = useText()
+  const ref = usePin<HTMLDivElement>(anchors, hint.at, { clamp: true, margin: 40 })
+  const { key, hold, says } = hint
   return (
-    <div ref={ref} className="pin" aria-hidden="true">
-      {device === 'gamepad' ? (
-        key === 'lens' ? (
-          <Pad parts={['leftShoulder']} />
-        ) : (
-          <svg className="control" data-hold={hold} width="44" height="44" viewBox="0 0 44 44">
+    <div ref={ref} className="pin">
+      <p className="prompt">
+        {key === 'steer' ? (
+          device === 'keyboard' ? (
+            <>
+              <Key code="KeyW" />
+              <Key code="KeyS" />
+            </>
+          ) : null
+        ) : device === 'gamepad' ? (
+          <svg className="control" data-hold={hold} width="30" height="30" viewBox="0 0 44 44" aria-hidden="true">
             {[
               [36, 22],
               [22, 36],
               [8, 22],
               [22, 8],
             ].map(([x, y], i) => (
-              <circle key={i} cx={x} cy={y} r={i === PAD_BUTTON[key] ? 7 : 5} data-on={i === PAD_BUTTON[key]} />
+              <circle key={i} cx={x} cy={y} r={i === PAD_USE ? 7 : 5} data-on={i === PAD_USE} />
             ))}
           </svg>
-        )
-      ) : mouse ? (
-        <Mouse part={BUTTONS[key]} hold={hold} />
-      ) : (
-        <Key code={CODES[key]} hold={hold} blank={key === 'jump'} />
+        ) : device === 'keyboard' ? (
+          <Key code="KeyE" hold={hold} />
+        ) : null}
+        <span>
+          {hold && <em>{t(OVER.hold)} </em>}
+          {t(says)}
+        </span>
+      </p>
+    </div>
+  )
+}
+
+/** The line at the top: what the player is after, and how far it is. */
+function Goal({ game, goal }: { game: Game; goal: GoalView }): React.ReactElement {
+  const t = useText()
+  const metres = useMetres(game, goal)
+  return (
+    <p className="goal">
+      <span>{t(goal.says)}</span>
+      {metres !== null && <b>{t(OVER.metres, { n: metres })}</b>}
+    </p>
+  )
+}
+
+/** Metres to the goal, told a few times a second. */
+function useMetres(game: Game, goal: GoalView): number | null {
+  const far = (): number | null => {
+    if (goal.far) return goal.far()
+    return goal.at ? goal.at().distanceTo(game.player.position) : null
+  }
+  const [now, setNow] = useState<number | null>(far)
+  const read = useRef(far)
+  read.current = far
+  useEffect(() => {
+    const timer = setInterval(() => setNow(read.current()), 250)
+    return () => clearInterval(timer)
+  }, [])
+  return now === null || now < 4 ? null : now > 60 ? Math.round(now / 10) * 10 : Math.round(now)
+}
+
+/** A mark that hangs over the next thing to do, and waits at the edge of the picture while that is out of sight. */
+function Marker({ game, goal }: { game: Game; goal: GoalView }): React.ReactElement {
+  const ref = usePin<HTMLDivElement>(game.anchors, () => LIFTED.copy(goal.at?.() ?? game.player.position).add(LIFT), { clamp: true, margin: 34 })
+  return (
+    <div ref={ref} className="pin" aria-hidden="true">
+      <svg className="marker" width="26" height="34" viewBox="0 0 26 34">
+        <path d="M13 32 3 14a10.500 10.500 0 1 1 20 0Z" />
+        <circle cx="13" cy="11" r="4" />
+      </svg>
+    </div>
+  )
+}
+const LIFTED = new THREE.Vector3()
+const LIFT = new THREE.Vector3(0, 0.7, 0)
+
+/** Who hires, and for what, above whoever stands for a House. */
+function Sign({ anchors, view }: { anchors: AnchorLayer; view: SignView }): React.ReactElement {
+  const t = useText()
+  const ref = usePin<HTMLDivElement>(anchors, view.at, { within: 34 })
+  return (
+    <div ref={ref} className="pin">
+      <p className="sign">
+        <strong>{t(view.name)}</strong>
+        <span>{t(view.says)}</span>
+      </p>
+    </div>
+  )
+}
+
+/** The few keys there are. All of them stand there at first; later only the two nobody could guess. */
+function KeyBar({ device }: { device: InputDevice }): React.ReactElement | null {
+  const t = useText()
+  const [all, setAll] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setAll(false), 45_000)
+    return () => clearTimeout(timer)
+  }, [])
+  if (device !== 'keyboard') return null
+  return (
+    <ul className="keybar">
+      {all && (
+        <>
+          <li>
+            <Key code="KeyW" />
+            <Key code="KeyA" />
+            <Key code="KeyS" />
+            <Key code="KeyD" />
+            {t(OVER.walk)}
+          </li>
+          <li>
+            <Mouse part="none" />
+            {t(OVER.look)}
+          </li>
+          <li>
+            <Key code="KeyE" />
+            {t(OVER.act)}
+          </li>
+          <li>
+            <Key code="ShiftLeft" />
+            {t(OVER.run)}
+          </li>
+          <li>
+            <Key code="Space" />
+            {t(OVER.jump)}
+          </li>
+        </>
       )}
+      <li>
+        <Key code="KeyM" />
+        {t(OVER.map)}
+      </li>
+      <li>
+        <Key code="Escape" />
+        {t(OVER.pause)}
+      </li>
+    </ul>
+  )
+}
+
+/** Somebody has spoken and waits. One key goes on; where there is a choice, a second key takes the other way; where words are asked for, they are typed right here. */
+function TalkBox({ talk, input }: { talk: TalkView; input: Input }): React.ReactElement {
+  const t = useText()
+  const { field } = talk
+  const [value, setValue] = useState(field?.value ?? '')
+  const ready = !field || field.free || value.trim().length >= 2
+  const answer = (yes: boolean): void => {
+    if (yes && !ready) return
+    talk.answer(field ? value : yes)
+    // A box one has typed in had the keyboard.
+    input.focus()
+  }
+  const typed = {
+    value,
+    maxLength: field?.most,
+    autoFocus: true,
+    'aria-label': t(talk.text),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValue(e.target.value),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      e.stopPropagation()
+      if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+      e.preventDefault()
+      answer(true)
+    },
+  }
+  return (
+    <div className="talk" role="group" aria-live="polite">
+      <strong>{t(talk.speaker)}</strong>
+      <p>{t(talk.text)}</p>
+      {field && (field.long ? <textarea rows={3} {...typed} /> : <input type={field.kind === 'email' ? 'text' : 'text'} autoComplete={field.kind ?? 'off'} {...typed} />)}
+      <div className="talk-ways">
+        <button type="button" disabled={!ready} onMouseDown={keepFocus} onClick={() => answer(true)}>
+          <Key code={field ? 'Enter' : 'KeyE'} />
+          {t(talk.yes)}
+        </button>
+        {talk.no && (
+          <button type="button" onMouseDown={keepFocus} onClick={() => answer(false)}>
+            <Key code="KeyQ" />
+            {t(talk.no)}
+          </button>
+        )}
+      </div>
     </div>
   )
 }
@@ -193,19 +389,19 @@ function Curtain(): React.ReactElement | null {
 }
 
 /** Round buttons under the right thumb. */
-function TouchPad({ input, wanted, whistle }: { input: Input; wanted: HintView['key'] | null; whistle: boolean }): React.ReactElement {
+function TouchPad({ input, wanted }: { input: Input; wanted: boolean }): React.ReactElement {
   const t = useText()
   const ready = useHud((s) => s.ready)
   return (
     <div className="pad">
-      {ROUND.filter((verb) => whistle || verb !== 'whistle').map((verb) => (
+      {ROUND.map((verb) => (
         <button
           key={verb}
           type="button"
           className="round"
           data-verb={verb}
           data-ready={verb === 'use' && ready}
-          data-wanted={wanted === verb}
+          data-wanted={wanted && verb === 'use'}
           aria-label={t(OVER[verb])}
           onPointerDown={(e) => {
             if (e.button > 0) return

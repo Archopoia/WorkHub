@@ -22,12 +22,12 @@ export function usePin<E extends HTMLElement>(anchors: AnchorLayer, at: PointInW
   const ref = useRef<E>(null)
   const point = useRef(at)
   point.current = at
-  const { clamp = false, below = false, margin = 16 } = options ?? {}
+  const { clamp = false, below = false, margin = 16, within = Number.POSITIVE_INFINITY } = options ?? {}
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    return anchors.pin(el, () => point.current(), { clamp, below, margin })
-  }, [anchors, clamp, below, margin])
+    return anchors.pin(el, () => point.current(), { clamp, below, margin, within })
+  }, [anchors, clamp, below, margin, within])
   return ref
 }
 
@@ -55,6 +55,7 @@ export function useOpened<E extends HTMLElement>(): React.RefObject<E | null> {
 const NAMED: Readonly<Record<string, Text>> = {
   Space: { en: 'Space', fr: 'Espace' },
   ShiftLeft: { en: 'Shift', fr: 'Maj' },
+  Enter: { en: 'Enter', fr: 'Entrée' },
   Escape: { en: 'Esc', fr: 'Échap' },
 }
 

@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import { createStore } from 'zustand/vanilla'
 import type { InputDevice } from '@/engine/input/Input'
 import type { Text } from '@/i18n/text'
+import type { TalkView } from './Talk'
 
 /**
  * What little is drawn over the world. The game writes here, React reads; things pinned to
@@ -12,15 +13,34 @@ export type PointInWorld = () => THREE.Vector3
 
 export type HudMode = 'title' | 'play' | 'paused'
 
-/** A key, shown beside something the player has been standing at without ever having used its like. */
+/** A key and what it does, shown beside whatever is in reach. */
 export interface HintView {
-  key: 'use' | 'call' | 'lens' | 'skiff' | 'jump'
+  /** 'steer': the keys that move the feet, for something heavy in the hands. */
+  key: 'use' | 'steer'
+  says: Text
   /** The key has to stay down. */
   hold: boolean
   at: PointInWorld
 }
 
-/** What somebody says, in writing, for people who asked for it. */
+/** What the player is after right now, and where that is. */
+export interface GoalView {
+  says: Text
+  /** Where to go next. */
+  at: PointInWorld | null
+  /** Metres left when the way there is not straight. */
+  far?: () => number
+}
+
+/** Who somebody is, written above them for whoever comes near: a House and the job it offers. */
+export interface SignView {
+  id: string
+  at: PointInWorld
+  name: Text
+  says: Text
+}
+
+/** What somebody says, in writing. */
 export interface WordsView {
   id: number
   at: PointInWorld
@@ -32,6 +52,10 @@ export interface HudState {
   mode: HudMode
   device: InputDevice
   hint: HintView | null
+  goal: GoalView | null
+  signs: readonly SignView[]
+  /** A conversation that waits for an answer. */
+  talk: TalkView | null
   words: readonly WordsView[]
   /** The last things that were said, kept for reading them again on the pause page. */
   said: ReadonlyArray<{ speaker: Text; text: Text }>
@@ -42,7 +66,7 @@ export interface HudState {
   curtain: number
 }
 
-export const EMPTY_HUD: HudState = { mode: 'title', device: 'keyboard', hint: null, words: [], said: [], lens: false, ready: false, curtain: 0 }
+export const EMPTY_HUD: HudState = { mode: 'title', device: 'keyboard', hint: null, goal: null, signs: [], talk: null, words: [], said: [], lens: false, ready: false, curtain: 0 }
 
 export const hud = createStore<HudState>(() => EMPTY_HUD)
 

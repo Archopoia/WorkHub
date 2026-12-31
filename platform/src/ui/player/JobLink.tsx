@@ -6,6 +6,7 @@ import { Refusal } from '@/journey/refusal'
 import { readJobCode } from '@/net/links'
 import { boardStore } from '@/store/board'
 import type { Offer } from '@/store/examples'
+import { sought } from '@/store/sought'
 import { href } from '@/ui/kit/address'
 import { Button } from '@/ui/kit/Button'
 import { Page } from '@/ui/kit/Page'
@@ -18,6 +19,8 @@ const T = {
     fr: 'Cette offre est arrivée par un lien. Un lien ne prouve pas qui l’a fait. Si vous ne connaissez pas {house}, cherchez vous-même son numéro et demandez avant d’écrire quoi que ce soit de personnel.',
   },
 } satisfies Record<string, Text>
+
+const drawsWorlds = (): boolean => document.createElement('canvas').getContext('webgl2') !== null
 
 function open(code: string): { offer: Offer } | { why: Text } {
   try {
@@ -32,7 +35,12 @@ function open(code: string): { offer: Offer } | { why: Text } {
 export default function JobLink({ code }: { code: string }): React.ReactElement {
   const read = useMemo(() => open(code), [code])
   useEffect(() => {
-    if ('offer' in read && !closed(read.offer.job, new Date().toISOString())) void boardStore.add(read.offer)
+    if (!('offer' in read) || closed(read.offer.job, new Date().toISOString())) return
+    void boardStore.add(read.offer).then(() => {
+      sought.set(read.offer.job.id)
+      // The job is told in the world, by somebody who stands for its House.
+      if (drawsWorlds()) window.location.replace(href('/play'))
+    })
   }, [read])
   if ('offer' in read) return <OfferPage offer={read.offer} above={trBoth(T.from, { house: read.offer.house.name })} />
   return (

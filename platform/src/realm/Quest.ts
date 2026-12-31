@@ -1,22 +1,24 @@
 import * as THREE from 'three'
 import type { Waypoint } from '@/engine/player/Guide'
-import type { Scene, StageRunner, StationRecord } from '@/game/StageRunner'
+import type { Scene, StageRunner } from '@/game/StageRunner'
 import { isSceneLeft } from '@/game/Clockwork'
 import type { SceneContext, Tale } from '@/game/stage'
 import { said } from '@/core/schema'
-import { choose, reusable, reuse, settlePlot, settleStop, takeUp, type NextStop, type Reusable } from '@/journey/candidacy'
+import { choose, reusable, reuse, settlePlot, settleStop, takeUp, write, type NextStop } from '@/journey/candidacy'
 import { candidacyOf, keepVisit, termsFor, type Terms } from '@/journey/ledger'
 import type { Candidacy, Journey } from '@/journey/model'
 import type { Leg } from '@/quests/model'
-import type { Reading, StationId } from '@/science/evidence'
+import type { StationId } from '@/science/evidence'
 import { station } from '@/stations'
-import { isBuilt } from '@/stations/common'
 import { atmosphereOf, facing, type Hour } from '@/world/atmosphere'
 import { ringOf, spot } from '@/world/land'
 import { siteOf, wet, type Road, type Standing } from './chart'
 import { FRAMES } from './company/frames'
 import { campSite, nightfall, openNight, type Night } from './company/Night'
+import { askAtTable, askReuse } from './company/hiring'
 import { Witness } from './company/Witness'
+import { COMPANY } from './company/witnesses'
+import { trBoth, type Text } from '@/i18n/text'
 import { namesOf } from './houses/Camp'
 import { headOf } from './hub/Hub'
 import type { Realm } from './Realm'
@@ -34,25 +36,19 @@ export interface Diary {
   now(): string
 }
 
-/** A place whose landscape does not stand yet, with everything it takes to cross it on paper. */
-export interface OnPaper {
-  station: StationId
-  leg: Leg
-  tale: Tale
-  terms: Terms
-  /** Has the visit confirmed by somebody else while it is being played. */
-  watch(actions: () => readonly unknown[]): () => void
-}
-
 /** What a road asks of whoever shows it. */
 export interface Outside {
-  /** An earlier visit could answer for this place. The person decides; nothing is sent unless they say so. */
-  onGate(offer: Reusable): Promise<boolean>
-  /** The traveller stands before a place without a landscape. It is played on paper, with the same tasks and the same rules. */
-  onPaper(place: OnPaper): Promise<{ record: StationRecord; reading: Reading }>
-  /** Supper is over: what is left is a page. */
-  onHome(application: string): void
+  /** Sends the application and says where it is then. */
+  send(application: string): Promise<Text>
+  /** It has been sent: this road is over, and the land may be drawn anew. */
+  onSent(): void
 }
+
+const GOAL = {
+  start: { en: 'Listen to {who}, then follow the river', fr: 'Écoutez {who}, puis suivez la rivière' },
+  ride: { en: 'Follow the river to: {place}', fr: 'Suivez la rivière jusqu’à : {place}' },
+  home: { en: 'Follow the water to {house}', fr: 'Suivez l’eau jusque chez {house}' },
+} satisfies Record<string, Text>
 
 /** Rides are told by their light: morning, day, evening. */
 const RIDES: readonly Hour[] = ['dawn', 'noon', 'noon']
@@ -151,30 +147,21 @@ export class Quest {
 
   // The call --------------------------------------------------------------------------------
 
-  /** At the hub, somebody waits at the head of a dry channel. They say what they came for; whoever beckons them sets out. */
+  /** At the hub, somebody waits at the head of a dry channel. They say what they came for while the traveller comes near, and come along. */
   private async call(): Promise<void> {
     const { ctx, witness, road } = this
     const { story } = ctx
     ctx.mood('calm')
-    let going = false
-    const undo = ctx.ask(witness.actor, {
-      reach: 2.8,
-      asked: () => {
-        going = true
-        return 'nod'
-      },
-    })
+    this.realm.game.goal = { says: trBoth(GOAL.start, { who: COMPANY[road.job.quest.story].name }), at: () => witness.actor.crown() }
+    const edge = Math.hypot(headOf(road).x, headOf(road).z) + 9
+    const gone = (): boolean => Math.hypot(...this.me()) > edge
     const near = (r: number): boolean => witness.actor.position.distanceTo(this.realm.game.player.position) < r
-    await story.until(() => near(9) || going)
+    await story.until(() => near(16) || gone())
     for (const line of FRAMES[road.job.quest.story].call) {
-      if (going) break
+      if (gone()) break
       await witness.say(line, line === FRAMES[road.job.quest.story].call.at(-1) ? { gesture: 'here' } : {})
       await story.wait(0.7)
     }
-    // Setting out without a sign is an answer too.
-    const edge = Math.hypot(headOf(road).x, headOf(road).z) + 9
-    await story.until(() => going || Math.hypot(...this.me()) > edge)
-    undo()
     witness.join()
   }
 
@@ -191,6 +178,8 @@ export class Quest {
       const to = lookAhead(rest(), ...this.me(), AHEAD)
       return new THREE.Vector3(to.x, this.realm.world.heightAt(to.x, to.z) + 1, to.z)
     }
+    const at = index < this.road.spots.length ? trBoth(GOAL.ride, { place: station(goal.station as StationId).name }) : trBoth(GOAL.home, { house: this.road.house.name })
+    game.goal = { says: at, at: game.next, far: () => Math.hypot(goal.x - this.me()[0], goal.z - this.me()[1]) }
     game.herd.scent = new THREE.Vector3(goal.x, this.realm.world.heightAt(goal.x, goal.z) + 1, goal.z)
   }
 
@@ -256,6 +245,10 @@ export class Quest {
     const fire = { x: site.x, z: site.z }
     game.road = () => [...ahead(road, index, this.way, ...this.me()).filter((p) => Math.hypot(p.x - site.x, p.z - site.z) > 24 && this.comesBefore(p, fire)), fire]
     game.next = () => ctx.at(fire.x, fire.z, 1.4)
+    const along = game.goal
+    void ctx.story.until(() => far(DUSK)).then(() => {
+      if (game.goal === along) game.goal = null
+    }, () => {})
     await ctx.story.until(() => far(DUSK))
     nightfall(game, site)
     const way = await night.run(witness)
@@ -291,7 +284,7 @@ export class Quest {
     this.terms = termsFor(diary.journey(), stop.station, leg.deal, diary.now())
     const last = this.runner
     const place = station(stop.station)
-    this.runner = isBuilt(place) ? await realm.game.raise(place, this.site(road.spots[index] as string), leg.deal, this.tale(index, leg), { known: this.terms.known }) : null
+    this.runner = await realm.game.raise(place, this.site(road.spots[index] as string), leg.deal, this.tale(index, leg), { known: this.terms.known })
     if (this.before) realm.game.lower(this.before)
     this.before = last
   }
@@ -310,7 +303,7 @@ export class Quest {
     const { index, leg, stop } = next
     const id = road.spots[index] as string
     const site = this.site(id)
-    const runner = this.runner
+    const runner = this.runner as StageRunner<unknown, unknown, unknown>
     await ctx.story.until(() => this.inside(id))
     // Everything that belongs to the road stays outside, and the light is the same for whoever comes here.
     const over = crossing(id, road.course.arms[road.course.spots.indexOf(id) - 1] as Road['course']['arms'][number])
@@ -320,19 +313,19 @@ export class Quest {
     game.setAir(facing(atmosphereOf(station(stop.station).hour ?? 'noon', this.region(id)), site.yaw), 10)
     game.herd.scent = null
     game.next = null
+    game.goal = null
     const offer = reusable(diary.journey(), application, diary.now())
-    if (offer && (await this.outside.onGate(offer))) {
+    if (offer && (await this.unless(() => askReuse(game.talk, witness.actor, offer, ctx.signal)))) {
       await diary.change((j) => reuse(j, application, offer.visit.id, diary.now()))
-      runner?.awake()
+      runner.awake()
       return
     }
     const terms = termsFor(diary.journey(), stop.station, leg.deal, diary.now())
     this.terms = terms
     this.playing = true
-    // On paper it is the page that knows what has been done so far.
-    const stopWatching = runner ? diary.watch(this.candidacy, leg, () => runner.report().record.actions) : () => {}
+    const stopWatching = diary.watch(this.candidacy, leg, () => runner.report().record.actions)
     try {
-      const { record, reading } = runner ? await runner.run(terms) : await this.outside.onPaper({ station: stop.station, leg, terms, tale: this.tale(index, leg), watch: (actions) => diary.watch(this.candidacy, leg, actions) })
+      const { record, reading } = await runner.run(terms)
       await diary.change((j) => {
         const kept = keepVisit(j, record, reading, 'apply', application)
         const made = kept.visits.find((v) => v.startedOn === record.at && v.station === record.station)
@@ -341,6 +334,16 @@ export class Quest {
     } finally {
       this.playing = false
       stopWatching()
+    }
+  }
+
+  /** Somebody who walks away in the middle of a question has said no. */
+  private async unless(question: () => Promise<boolean>): Promise<boolean> {
+    try {
+      return await question()
+    } catch (e) {
+      if (!isSceneLeft(e) || this.ctx.signal.aborted) throw e
+      return false
     }
   }
 
@@ -373,6 +376,7 @@ export class Quest {
   /** The last stretch, with the water of the whole road beside the traveller, and the evening at the House. */
   private async home(index: number): Promise<void> {
     const { realm, road, ctx, witness } = this
+    const { game } = realm
     const [hx, hz] = [spot(road.spring).x, spot(road.spring).z]
     if (this.flow) this.ride(index)
     await ctx.story.until(() => Math.hypot(this.me()[0] - hx, this.me()[1] - hz) < HOME)
@@ -380,8 +384,27 @@ export class Quest {
     if (this.flow) await this.flow.arrived
     const camp = realm.camp(road.spring)
     await camp.arrive(witness)
+    game.goal = null
+    game.next = null
     await camp.supper(witness)
+    ctx.story.picture(null)
+    // The House asks at the table; whoever gets up in between finds it waiting there.
+    const { host } = camp
+    const near = (): boolean => host.position.distanceTo(game.player.position) < 4
+    for (;;) {
+      const sent = await this.unless(() =>
+        askAtTable(game.talk, host, {
+          candidacy: () => this.candidacy,
+          write: (words) => this.diary.change((j) => write(j, this.application, words)),
+          send: () => this.outside.send(this.application),
+          signal: ctx.signal,
+        }),
+      )
+      if (sent) break
+      await ctx.story.until(() => !near())
+      await ctx.story.until(near)
+    }
     await ctx.story.curtain(true, 2.2)
-    this.outside.onHome(this.application)
+    this.outside.onSent()
   }
 }

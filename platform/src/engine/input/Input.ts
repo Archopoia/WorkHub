@@ -9,9 +9,9 @@ import { readPads } from './pads'
 /**
  * use: hands (kept down for as long as they hold on); call: the herd (a tap leaves one animal
  * where one stands, holding whistles for all); whistle: all of them with one short press, for
- * people who cannot keep a key down; follow: walks along the road by itself.
+ * people who cannot keep a key down; map: shows or hides the map; follow: walks along the road by itself.
  */
-export type Verb = 'use' | 'call' | 'whistle' | 'jump' | 'run' | 'skiff' | 'lens' | 'follow' | 'back'
+export type Verb = 'use' | 'map' | 'call' | 'whistle' | 'jump' | 'run' | 'skiff' | 'lens' | 'follow' | 'back'
 
 const KEYBOARD: Readonly<Record<string, Verb>> = {
   KeyE: 'use',
@@ -19,11 +19,11 @@ const KEYBOARD: Readonly<Record<string, Verb>> = {
   Space: 'jump',
   ShiftLeft: 'run',
   ShiftRight: 'run',
-  KeyF: 'skiff',
   KeyC: 'lens',
   KeyQ: 'call',
-  KeyX: 'whistle',
   KeyR: 'follow',
+  KeyM: 'map',
+  KeyX: 'whistle',
   Escape: 'back',
 }
 
@@ -47,7 +47,7 @@ const PAD: ReadonlyArray<readonly [button: number, verb: Verb]> = [
   [0, 'jump'],
   [1, 'call'],
   [2, 'use'],
-  [3, 'skiff'],
+  [3, 'map'],
   [4, 'lens'],
   [5, 'run'],
   [6, 'lens'],
@@ -70,6 +70,12 @@ const MOUSE: ReadonlyArray<readonly [bit: number, verb: Verb]> = [
   [4, 'call'],
   [8, 'jump'],
   [16, 'skiff'],
+]
+/** The same while the mouse belongs to the world. */
+const CAPTURED: ReadonlyArray<readonly [bit: number, verb: Verb]> = [
+  [1, 'use'],
+  [2, 'lens'],
+  [4, 'call'],
 ]
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch'
@@ -125,7 +131,7 @@ const SLOP = { mouse: 5, touch: 12 }
  */
 const LONG = { mouse: 0.5, touch: 1, stick: 0.5 }
 /** Radians per pixel. */
-const DRAG = { mouse: 0.0042, touch: 0.0062 }
+const DRAG = { mouse: 0.0042, captured: 0.0023, touch: 0.0062 }
 /** Radians per second at full tilt, and seconds until keys turn the eyes at full speed. */
 const TURN = { x: 2.7, y: 1.9, ease: 0.35 }
 const DEAD = 0.16
@@ -155,8 +161,11 @@ export class Input {
   invertY = false
   /** One press instead of holding: running and the spyglass stay until the next press, and a jump glides by itself. */
   latch = false
+  /** A mouse belongs to the world as in any other game: moving it looks around, its left button is the hands, its right one the spyglass. */
+  capture = true
 
   private open = true
+  private locked = false
   private typed = false
   private readonly held = new Set<string>()
   private readonly virtual = new Set<Verb>()
@@ -189,6 +198,7 @@ export class Input {
     this.on(window, 'keyup', (e) => this.onKey(e as KeyboardEvent, false))
     this.on(window, 'blur', () => this.lose())
     this.on(window, 'gamepaddisconnected', () => this.onPadGone())
+    if (typeof document !== 'undefined') this.on(document, 'pointerlockchange', () => this.onLock())
     this.on(surface, 'pointerdown', (e) => this.onPointerDown(e as PointerEvent))
     this.on(window, 'pointermove', (e) => this.onPointerMove(e as PointerEvent))
     this.on(window, 'pointerup', (e) => this.onPointerUp(e as PointerEvent))
@@ -215,12 +225,36 @@ export class Input {
 
   set enabled(on: boolean) {
     this.open = on
-    if (!on) this.forget()
+    if (on) return
+    this.forget()
+    if (this.captured) document.exitPointerLock()
   }
 
   /** Gives the keyboard to the world: no button that has the focus swallows a key any more. */
   focus(): void {
     this.surface.focus({ preventScroll: true })
+    this.take()
+  }
+
+  /** The mouse belongs to the world right now. */
+  get captured(): boolean {
+    return this.locked
+  }
+
+  /** Asks for the mouse. A browser grants it only shortly after a click or a key, and may refuse; then the next click asks again. */
+  private take(): void {
+    if (!this.capture || !this.open || this.locked || this.device !== 'keyboard' || !this.surface.requestPointerLock) return
+    void Promise.resolve(this.surface.requestPointerLock()).catch(() => {})
+  }
+
+  /** The mouse has been given or taken back. The browser takes it with the Escape key, which then is not heard here. */
+  private onLock(): void {
+    const had = this.locked
+    this.locked = document.pointerLockElement === this.surface
+    if (had === this.locked) return
+    this.mouseHeld.clear()
+    this.drag = this.pull = null
+    if (had && this.open) this.fire('back')
   }
 
   /** Tells people who cannot see it what has the keyboard then, and has their keys passed on to it. */
@@ -444,7 +478,9 @@ export class Input {
     if (!this.open) return
     if (e.pointerType === 'mouse') {
       this.device = 'keyboard'
-      this.onMouse(e)
+      if (this.locked) this.onCaptured(e)
+      else if (this.capture && 'requestPointerLock' in this.surface) this.take()
+      else this.onMouse(e)
       return
     }
     this.device = 'touch'
@@ -458,6 +494,11 @@ export class Input {
   }
 
   private onPointerMove(e: PointerEvent): void {
+    if (e.pointerType === 'mouse' && this.locked) {
+      this.look(e.movementX * DRAG.captured, e.movementY * DRAG.captured)
+      this.onCaptured(e)
+      return
+    }
     if (e.pointerType === 'mouse') this.onMouse(e)
     const finger = this.fingerWith(e.pointerId)
     if (!finger) return
@@ -479,6 +520,10 @@ export class Input {
   }
 
   private onPointerUp(e: PointerEvent): void {
+    if (e.pointerType === 'mouse' && this.locked) {
+      this.onCaptured(e)
+      return
+    }
     if (e.pointerType === 'mouse') this.onMouse(e)
     const finger = this.fingerWith(e.pointerId)
     if (!finger) return
@@ -498,6 +543,20 @@ export class Input {
   /** The screen has been turned, or the window has another size: all that lies on it lies elsewhere now. */
   private onTurned(): void {
     for (const finger of [this.stick, this.drag, ...this.thumbs.values()]) if (finger) finger.strayed = true
+  }
+
+  private onCaptured(e: PointerEvent): void {
+    for (const [bit, verb] of CAPTURED) {
+      const down = (e.buttons & bit) !== 0
+      if (down === this.mouseHeld.has(verb)) continue
+      if (down) {
+        this.mouseHeld.add(verb)
+        this.fire(verb)
+      } else {
+        this.mouseHeld.delete(verb)
+        this.up(verb)
+      }
+    }
   }
 
   /** Browsers report a second button as a movement, so all of them are read from every event. */

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Player } from '@/engine/player/Player'
 import type { HandsOn } from '@/engine/player/stance'
+import type { Text } from '@/i18n/text'
 import type { Destination, Held, Load, Reachable, Touch } from './reach'
 
 /** What the hands report, for the record of the visit. */
@@ -18,8 +19,6 @@ const CREEP = 0.03
 const REST = 0.5
 /** They give up on what they do not get at within this time, seconds. */
 const STEP_UP = 3
-/** Seconds beside something usable, never having used its like, before a key is shown. */
-const HINT = 2.4
 /** How far around the eyes are caught by things that can be used, metres. */
 const NOTICE = 5
 
@@ -59,6 +58,19 @@ interface Grasp {
 
 const V = new THREE.Vector3()
 
+/** What the key does with things that say nothing of their own. */
+const DOES: Record<Touch, Text> = {
+  haul: { en: 'Take hold', fr: 'Saisir' },
+  take: { en: 'Pick up', fr: 'Prendre' },
+  give: { en: 'Put here', fr: 'Poser ici' },
+  tie: { en: 'Tie here', fr: 'Nouer ici' },
+  lead: { en: 'Lead', fr: 'Conduire' },
+  pat: { en: 'Stroke', fr: 'Caresser' },
+  sit: { en: 'Sit down', fr: 'S’asseoir' },
+}
+const DOWN: Text = { en: 'Put down', fr: 'Poser' }
+const STEER: Text = { en: 'Pull or push', fr: 'Tirer ou pousser' }
+
 function isLoad(hands: HandsOn | null): hands is Load {
   return hands !== null && typeof (hands as Partial<Load>).drop === 'function'
 }
@@ -72,9 +84,8 @@ export class Hands {
   focus: Reachable | Destination | null = null
   /** Hold with one press and let go with the next, instead of keeping the key down. */
   latch = false
-  /** Point at which a key should be shown to somebody who does not know it yet. */
+  /** Where the key is shown for what is in reach. */
   readonly hint = new THREE.Vector3()
-  hinting = false
   /** What the player has done with their hands so far, by kind. */
   private readonly done = new Map<Touch, number>()
   private readonly things = new Set<Reachable>()
@@ -92,7 +103,6 @@ export class Hands {
   private acted = Number.NEGATIVE_INFINITY
   private driven = false
   private idle = 0
-  private beside = 0
   private time = 0
   private readonly eye = new THREE.Vector3()
   private readonly cue: HandsOn = {
@@ -337,7 +347,17 @@ export class Hands {
     }
     this.look(view, active && !held)
     if (this.early > 0) this.attend(dt)
-    this.remind(dt)
+    const what = this.held?.thing ?? this.focus
+    if (what) what.at(this.hint)
+    else if (this.load) this.hint.copy(this.player.position).setY(this.player.position.y + 1.2)
+  }
+
+  /** What the keys do right now with what is in reach or in the hands; null when there is nothing. */
+  get prompt(): { key: 'use' | 'steer'; says: Text; hold: boolean } | null {
+    const { held, focus, load } = this
+    if (held) return held.until === 'over' ? null : { key: 'steer', says: STEER, hold: false }
+    if (focus) return { key: 'use', says: focus.says ?? DOES[focus.touch], hold: focus.touch === 'haul' && !this.latch }
+    return load ? { key: 'use', says: DOWN, hold: false } : null
   }
 
   /** Whether something heavy has not moved for a while: it has got where it goes, nothing moves it, or it cannot be got at. */
@@ -394,17 +414,9 @@ export class Hands {
     } else {
       for (const t of this.things) if (t.open()) weigh(t)
     }
-    if (best !== this.focus) this.beside = 0
     this.focus = best
     const seen = (best ?? near) as Reachable | Destination | null
     figure.gaze = seen ? seen.at(this.eye) : null
-  }
-
-  private remind(dt: number): void {
-    const { focus } = this
-    this.beside = focus && this.player.mover.speed < 0.6 ? this.beside + dt : 0
-    this.hinting = focus !== null && this.beside > HINT && !this.knows(focus.touch)
-    if (this.hinting && focus) focus.at(this.hint)
   }
 
   private learnt(touch: Touch): void {

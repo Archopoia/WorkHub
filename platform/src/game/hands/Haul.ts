@@ -1,3 +1,4 @@
+import type { Text } from '@/i18n/text'
 import * as THREE from 'three'
 import { wrap } from '@/engine/player/Mover'
 import { PLAYER, type HandsOn, type Stance, type Worker } from '@/engine/player/stance'
@@ -13,6 +14,8 @@ export type Effort = 'pull' | 'push' | 'hoist' | 'turn'
  */
 export interface GripSpec {
   id: string
+  /** What the key says beside it. */
+  says?: Text
   /** Where the feet stand and which way the body faces while the thing is at `value`; world space. */
   stance(value: number): Stance
   /** Where the hands close; they travel with the moving part. */
@@ -72,6 +75,10 @@ export class Haul implements Reachable, Held, HandsOn {
   private rested: number
   private readonly right = new THREE.Vector3()
   private readonly left = new THREE.Vector3()
+
+  get says(): Text | undefined {
+    return this.spec.says
+  }
 
   constructor(
     readonly spec: GripSpec,

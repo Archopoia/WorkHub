@@ -7,11 +7,11 @@ import { change, settings } from '@/game/settings'
 import { langStore, setLang, spaced, type Lang } from '@/i18n/text'
 import { station } from '@/stations'
 import type { Station } from '@/stations/contract'
-import { Beginning, BEGINNING } from '@/ui/play/Beginning'
 import { DOES, HandsTable, HOW } from '@/ui/play/HandsTable'
 import { Lost, LOST, WAYS_ON } from '@/ui/play/Lost'
 import { PAUSE, PausePage, whatStays, type PausePageProps } from '@/ui/play/Pause'
 import { ADJUST, LIKES, SettingsCards } from '@/ui/play/SettingsCards'
+import { OVER } from '@/ui/play/PlayHud'
 import { Waiting, WAITING } from '@/ui/play/Waiting'
 import { faults, textsIn } from './fixtures/wording'
 
@@ -50,7 +50,7 @@ afterEach(() => {
 
 describe('the words of the pages around the world', () => {
   it('are typed and chosen as promised, in English and in French', () => {
-    const all = textsIn({ PAUSE, DOES, HOW, LIKES, ADJUST, BEGINNING, WAITING, LOST, WAYS_ON })
+    const all = textsIn({ PAUSE, DOES, HOW, LIKES, ADJUST, WAITING, LOST, WAYS_ON, OVER })
     expect(all.length).toBeGreaterThan(90)
     expect(all.flatMap(({ at, text }) => faults(text).map((fault) => `${at}: ${fault}`))).toEqual([])
   })
@@ -131,7 +131,7 @@ describe('how the hands work', () => {
   it('lists every deed for the device in use, and only for that one', () => {
     const [keys, touch, pad] = [table('keyboard'), table('touch'), table('gamepad')]
     expect([keys, touch, pad].map((page) => count(page, 'scope="row"'))).toEqual([deeds, deeds, deeds])
-    expect([keys, touch, pad].map((page) => count(page, 'scope="col"'))).toEqual([3, 2, 2])
+    expect([keys, touch, pad].map((page) => count(page, 'scope="col"'))).toEqual([2, 2, 2])
     expect([keys, touch, pad].map((page) => page.includes('<kbd'))).toEqual([true, false, false])
   })
 
@@ -174,14 +174,6 @@ describe('the settings', () => {
 })
 
 describe('before and instead of the world', () => {
-  it('asks one question with two answers', () => {
-    const page = renderToStaticMarkup(createElement(Beginning, { onReady: nothing, onPlain: null }))
-    expect(count(page, '<h1')).toBe(1)
-    expect(count(page, '<button')).toBe(2)
-    expect(count(page, '<img')).toBe(2)
-    expect(renderToStaticMarkup(createElement(Beginning, { onReady: nothing, onPlain: nothing }))).toContain(BEGINNING.toPlain.en)
-  })
-
   it('shows how far the drawing has come, and never more than all of it', () => {
     const at = (progress: number): string => renderToStaticMarkup(createElement(Waiting, { progress }))
     expect(at(0.42)).toContain('role="progressbar"')

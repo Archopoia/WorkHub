@@ -13,7 +13,6 @@ import type { StageRunner } from '@/game/StageRunner'
 import { setLang } from '@/i18n/text'
 import { DOMAINS } from '@/science/taxonomy'
 import type { Band, Deal, Station } from '@/stations/contract'
-import { Beginning } from '@/ui/play/Beginning'
 import { useStill } from '@/ui/play/hooks'
 import { Lost } from '@/ui/play/Lost'
 import { PausePage } from '@/ui/play/Pause'
@@ -33,7 +32,7 @@ import { yard } from './yard'
  * somebody skilled, &family=1 for the second set of rules, &words=1 to read what people mean, &live=1
  * to play it yourself). station=yard is a test ground for everything hands can do.
  * &page=pause opens the page that lies over the world (add &open for the one of the open land);
- * page=beginning, page=waiting&progress=0.4, page=gone and page=none those that stand in its place.
+ * page=waiting&progress=0.4, page=gone and page=none those that stand in its place.
  */
 const q = new URLSearchParams(location.search)
 const num = (k: string, d: number): number => Number(q.get(k) ?? d)
@@ -70,7 +69,7 @@ fit()
 setHud({ mode: 'play' })
 
 const place = (id === 'yard' ? yard : await placeById(id)) as Station
-type Cover = 'pause' | 'beginning' | 'waiting' | 'gone' | 'none'
+type Cover = 'pause' | 'waiting' | 'gone' | 'none'
 
 /** What lies over the world: the little that is drawn while somebody plays, and the page that covers it. */
 function Over(): React.ReactElement {
@@ -82,9 +81,8 @@ function Over(): React.ReactElement {
   const plain = (): void => location.assign(`plain.html?station=${id}&seed=${seed}&band=${deal.band}`)
   return (
     <>
-      <PlayHud anchors={game.anchors} input={game.input} onPause={pause} />
+      <PlayHud game={game} chart={null} onPause={pause} />
       {cover === 'pause' && <PausePage station={q.has('open') ? null : place} family={deal.family} counted={!deal.free} onResume={open} onPlain={plain} onLeave={() => location.reload()} />}
-      {cover === 'beginning' && <Beginning onReady={open} onPlain={plain} />}
       {cover === 'waiting' && <Waiting progress={num('progress', 0.4)} />}
       {(cover === 'gone' || cover === 'none') && <Lost loss={cover} onRetry={open} onPlain={plain} />}
     </>

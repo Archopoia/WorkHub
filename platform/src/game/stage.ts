@@ -249,8 +249,13 @@ export interface SceneContext extends Feel {
 
   // Guidance ------------------------------------------------------------------------------
 
-  /** The next thing that matters. Plume sits down there when somebody seems lost; it never points at a solution. */
-  lead(where: Where | null): void
+  /**
+   * The next thing that matters: a mark hangs over it, and `says` tells in a few words what is to be done there.
+   * Everybody sees the same, and it never points at a solution. What was said last stays until something else is said.
+   */
+  lead(where: Where | null, says?: Text): void
+  /** Writes above somebody who they are and what they want, for whoever comes near. */
+  sign(who: Actor, name: Text, says: Text): () => void
   /** Has the camera step back while the player stands on a certain piece of ground. */
   vista(spec: Vista): () => void
   /** Local position of the player. */

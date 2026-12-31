@@ -87,7 +87,7 @@ const fit = (): void => game.resize(window.innerWidth, window.innerHeight)
 window.addEventListener('resize', fit)
 fit()
 setHud({ mode: 'play' })
-createRoot(document.getElementById('root') as HTMLElement).render(<PlayHud anchors={game.anchors} input={game.input} onPause={() => {}} />)
+createRoot(document.getElementById('root') as HTMLElement).render(<PlayHud game={game} chart={realm.chart} onPause={() => {}} />)
 
 const notes: string[] = []
 let status = 'open'
@@ -104,13 +104,9 @@ const quest = q.has('quest')
         now: () => now,
       },
       {
-        onGate: async ({ says }) => {
-          notes.push(`${game.clock.time.toFixed(1)} second gate: ${says.en}`)
-          return q.has('known')
-        },
-        onPaper: ({ station }) => Promise.reject(new Error(`${station} has no landscape yet`)),
-        onHome: (application) => {
-          home = application
+        send: async () => ({ en: 'It is sent.', fr: 'C’est envoyé.' }),
+        onSent: () => {
+          home = journey.candidacies.at(-1)?.id ?? null
           status = 'home'
         },
       },

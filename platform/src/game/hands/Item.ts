@@ -1,3 +1,4 @@
+import type { Text } from '@/i18n/text'
 import * as THREE from 'three'
 import type { Solid } from '@/engine/player/Mover'
 import type { Stance, Worker } from '@/engine/player/stance'
@@ -12,6 +13,8 @@ export type Carry = 'front' | 'shoulder' | 'hand' | 'roll'
 
 export interface ItemSpec {
   id: string
+  /** What the key says beside it. */
+  says?: Text
   /** What places and people recognise it by. */
   kind: string
   /** Its origin is the middle of its base; for something rolled, the middle of the wheel, axis along x. */
@@ -36,6 +39,8 @@ export interface ItemSpec {
 
 export interface SocketSpec {
   id: string
+  /** What the key says beside it. */
+  says?: Text
   /** Where the base of the item comes to rest, world space. May move. */
   at: THREE.Vector3 | (() => THREE.Vector3)
   /** Heading of the item in it, rotation.y. */
@@ -52,6 +57,10 @@ export class Socket implements Destination {
   readonly id: string
   readonly reach: number
   item: Item | null = null
+
+  get says(): Text | undefined {
+    return this.spec.says
+  }
 
   constructor(readonly spec: SocketSpec) {
     this.id = spec.id
@@ -106,6 +115,10 @@ export class Item implements Reachable, Load {
   private readonly last = new THREE.Vector3()
   private readonly right = new THREE.Vector3()
   private readonly left = new THREE.Vector3()
+
+  get says(): Text | undefined {
+    return this.spec.says
+  }
 
   constructor(
     readonly spec: ItemSpec,

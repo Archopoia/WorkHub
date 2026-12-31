@@ -1,0 +1,1 @@
+var e=`workhub.sought`,t={get(){try{return sessionStorage.getItem(e)}catch{return null}},set(t){try{sessionStorage.setItem(e,t)}catch{}}};export{t};

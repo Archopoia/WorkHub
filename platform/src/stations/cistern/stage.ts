@@ -13,7 +13,7 @@ import { Beats } from '@/game/Beats'
 import type { Haul } from '@/game/hands/Haul'
 import type { Fold } from '@/game/herd/Herd'
 import type { Stage, StageBuilder } from '@/game/stage'
-import { trBoth } from '@/i18n/text'
+import { trBoth, type Text } from '@/i18n/text'
 import { lerp, smoothstep } from '@/world/noise'
 import { PRACTICE_GOES } from '../common'
 import { Crew } from './crew'
@@ -27,6 +27,20 @@ import { TerraceWorks, TRICKLE, type Brain, type Ctx } from './TerraceWorks'
 
 /** Stone of a terrace, by what grows there. */
 const TRIMS: Record<Garden['id'], string> = { figs: PAINT.coral, reeds: PAINT.jade, herbs: PAINT.lavender, vines: PAINT.terracotta, palms: PAINT.gold, night: PAINT.mauve }
+
+/** What there is to do, as it stands in the goal. */
+const DO = {
+  climb: { en: 'Go up the steps to the keeper', fr: 'Montez les marches, quelqu’un vous attend' },
+  watch: { en: 'Watch and listen', fr: 'Regardez et écoutez' },
+  gate: { en: 'Open a gate, work the pump, see which pool moves', fr: 'Ouvrez une vanne, pompez, voyez quel bassin bouge' },
+  pump: { en: 'Find out which gate feeds which pool: open a gate, then pump', fr: 'Trouvez quelle vanne alimente quel bassin : ouvrez une vanne, puis pompez' },
+  rope: { en: 'Show what you found: lead a rope from the gate to its pool', fr: 'Montrez ce que vous avez trouvé : menez une corde de la vanne à son bassin' },
+  beam: { en: 'Close the gate with its beam', fr: 'Bloquez la vanne avec sa poutre' },
+  crew: { en: 'All pipes roped? Tell the crew to dig', fr: 'Toutes les cordes en place ? Dites à l’équipe de creuser' },
+  steer: { en: 'Bring each pool to the step where its turtles wait: set the gates, then pump', fr: 'Amenez chaque bassin à la marche où attendent ses tortues : réglez les vannes, puis pompez' },
+  up: { en: 'Take the stairs to the next terrace', fr: 'Prenez l’escalier vers la terrasse suivante' },
+  great: { en: 'Pull the great rope together', fr: 'Tirez ensemble la grande corde' },
+} satisfies Record<string, Text>
 
 /** Seconds during which the crew can still be called back. */
 const SECOND_THOUGHTS = 1.5
@@ -69,6 +83,7 @@ class HangingGarden implements Stage {
   private refused = 0
   /** A place that is next for reasons of the story; while there is work, what is next follows from the work. */
   private point: { x: number; z: number; y: number } | null = null
+  private pointSays: Text = DO.up
 
   constructor(private readonly ctx: Ctx) {
     const { form, tale } = ctx
@@ -172,8 +187,8 @@ class HangingGarden implements Stage {
     ctx.mood('calm')
     if (ctx.known) this.wake(0)
     // The animals lie down in the shade of the wall and wait for water.
-    for (const b of herd.beasts) herd.send(b, this.resting)
-    this.point = { x: 0, z, y: 1.2 + RISE }
+    herd.dwell(this.resting, ctx.signal)
+    this.next({ x: 0, z, y: 1.2 + RISE }, DO.climb)
     await story.until(() => ctx.near(0, z, 24))
     void story.say(keeper, this.words.hail, { gesture: 'wave', tone: 'shout' })
     await story.until(() => this.works[0]?.here() !== null)
@@ -336,7 +351,7 @@ class HangingGarden implements Stage {
     const { story, herd } = ctx
     const deck = (x: number, z: number, y = 0): THREE.Vector3 => ctx.at(x, CROWN.z + z, CROWN.top + y)
     this.k = this.lays.length
-    this.point = { x: CROWN.rope, z: CROWN.z + 1.5, y: CROWN.top + 1 }
+    this.next({ x: CROWN.rope, z: CROWN.z + 1.5, y: CROWN.top + 1 }, DO.great)
     await story.until(() => Math.abs(ctx.me()[1] - CROWN.z) < 8 && ctx.player.position.y > deck(0, 0, -0.5).y)
     ctx.mood('tension')
     void story.say(keeper, words.closing[0], { to: () => deck(0, 14, -2) })
@@ -408,25 +423,34 @@ class HangingGarden implements Stage {
     return 'nod'
   }
 
-  /** Where Plume goes when somebody seems lost: never to a solution, only to what one can do next. */
+  private next(point: { x: number; z: number; y: number }, says: Text): void {
+    this.point = point
+    this.pointSays = says
+  }
+
+  /** Where the mark hangs and what it says: never a solution, only what one can do next. */
   private lead(): void {
     const { ctx } = this
     const w = this.current
-    if (this.point || this.k >= this.works.length || !w.open) {
-      ctx.lead(this.point)
+    if (this.point) {
+      ctx.lead(this.point, this.pointSays)
+      return
+    }
+    if (this.k >= this.works.length || !w.open) {
+      ctx.lead(null, DO.watch)
       return
     }
     const { lay, log } = w
-    const on = (x: number, z: number, y: number): void => ctx.lead({ x, z: lay.z + z, y: lay.top + y })
+    const on = (x: number, z: number, y: number, says: Text): void => ctx.lead({ x, z: lay.z + z, y: lay.top + y }, says)
     const gate = lay.gates[1] as number
     // The keeper has seen to the first gate of the practice; the second is the player's.
     const roped = (row: readonly boolean[]): boolean => (this.k === 0 ? row[1] === true : row.some(Boolean))
-    if (!log || w.brain.state().phase === 'steer') on(lay.pumps[0] as number, YOKE.z, YOKE.high)
-    else if (this.k === 0 && log.tries.length < 3) on(gate, BAR.z, BAR.high)
-    else if (log.tries.length === 0) on(lay.pumps[0] as number, YOKE.z, YOKE.high)
-    else if (!log.plan.pipe.some(roped)) on(gate + COIL.beside, COIL.z, 0.8)
-    else if (this.k === 0 && !log.barred[1]) on(gate + BEAM.side, BEAM.z, BEAM.high + BEAM.hand)
-    else ctx.lead({ at: () => this.crew.foreman.position })
+    if (!log || w.brain.state().phase === 'steer') on(lay.pumps[0] as number, YOKE.z, YOKE.high, DO.steer)
+    else if (this.k === 0 && log.tries.length < 3) on(gate, BAR.z, BAR.high, DO.gate)
+    else if (log.tries.length === 0) on(lay.pumps[0] as number, YOKE.z, YOKE.high, DO.pump)
+    else if (!log.plan.pipe.some(roped)) on(gate + COIL.beside, COIL.z, 0.8, DO.rope)
+    else if (this.k === 0 && !log.barred[1]) on(gate + BEAM.side, BEAM.z, BEAM.high + BEAM.hand, DO.beam)
+    else ctx.lead({ at: () => this.crew.foreman.crown() }, DO.crew)
   }
 
   // The keeper ------------------------------------------------------------------------------
@@ -495,7 +519,7 @@ class HangingGarden implements Stage {
     keeper.gesture('sweep')
     this.doors[k]?.(0.9)
     await ctx.story.wait(0.6)
-    this.point = { x: foot[0], z: lay.z + WALL_Z - 1.4, y: lay.top + RISE + 1 }
+    this.next({ x: foot[0], z: lay.z + WALL_Z - 1.4, y: lay.top + RISE + 1 }, DO.up)
     const at: Spot = next ? [-next.up * 12.6, next.z + 9.7] : [CROWN.rope - TOGETHER - 1, CROWN.z + 4.6]
     await keeper.walkTo([this.flat(foot[0], lay.z + WALL_Z - 2.1), this.flat(...at)], 2.4)
     this.keeperAt = at
