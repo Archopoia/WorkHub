@@ -66,6 +66,8 @@ export class TerraceWorks {
   readonly jar: Item | null = null
   readonly homes: { readonly tree: Socket | null; readonly jar: Socket | null }
   readonly spots: { readonly tree: readonly Socket[]; readonly jar: readonly Socket[] }
+  /** Lifts every bar out of its cradle while somebody holds it, and lays it down again. */
+  private readonly carried: Array<(dt: number) => void> = []
   /** The player may work here. */
   open = false
   /** Told once everything a stroke set going has come to rest. */
@@ -360,11 +362,27 @@ export class TerraceWorks {
   private bar(x: number, j: number): Haul {
     const { lay, ctx } = this
     const color = gateColor(lay, j)
-    const h = handle(color)
-    const ropes = new Ropes(2, 0.026, 40, color)
+    const h = handle(color, 1.74, 1.25)
+    const ropes = new Ropes(2, 0.03, 40, color)
     this.yard.add(h.object, ropes.mesh)
     const wheel = V(x, WHEEL, PULLEY.z)
     const brow = V(x, BROW.y, BROW.z)
+    let value = 0
+    /** 0 lying across the kerbs, 1 in somebody's hands. */
+    let raised = 0
+    const place = (): void => {
+      // By itself it hops from cradle to cradle; whoever takes hold of it lifts it out.
+      const y = lerp(BAR.low + 0.12 * Math.sin(Math.PI * value) ** 2, BAR.high, smoothstep(0, 1, raised))
+      h.object.position.set(x, y, BAR.z + BAR.notch * value)
+      ropes.span(0, this.at.set(x, y + 0.08, BAR.z + BAR.notch * value), wheel, 0.03)
+      ropes.span(1, wheel, brow, 0.34 - 0.1 * value)
+    }
+    this.carried.push((dt) => {
+      const goal = this.bars[j]?.holder ? 1 : 0
+      if (raised === goal) return
+      raised = goal > raised ? Math.min(1, raised + dt * 6) : Math.max(0, raised - dt * 7)
+      place()
+    })
     return ctx.grip({
       id: ID.gate(lay.k, j),
       stance: (v) => ({ x, z: lay.z + BAR.z + BAR.notch * v + BAR.stand, yaw: 0 }),
@@ -380,11 +398,8 @@ export class TerraceWorks {
       weight: 0.35,
       enabled: () => this.open && !this.stroking,
       moved: (v) => {
-        // It is lifted over the rests and lies down in the next one.
-        const lift = 0.1 * Math.sin(Math.PI * v) ** 2
-        h.object.position.set(x, BAR.high + lift, BAR.z + BAR.notch * v)
-        ropes.span(0, this.at.set(x, BAR.high + lift + 0.08, BAR.z + BAR.notch * v), wheel, 0.03)
-        ropes.span(1, wheel, brow, 0.34 - 0.1 * v)
+        value = v
+        place()
         ;(this.frogs[j] as Sluice).setOpen(v / NOTCHES, 0)
       },
     })
@@ -635,6 +650,7 @@ export class TerraceWorks {
   private tick(dt: number): void {
     this.beats.tick(dt)
     this.flow.tick(dt)
+    for (const carry of this.carried) carry(dt)
     if (this.stroking && this.flow.rest && this.pools.every((p) => p.still)) this.rest()
   }
 

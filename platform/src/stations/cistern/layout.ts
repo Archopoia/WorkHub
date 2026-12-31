@@ -20,8 +20,10 @@ export const SAND = 4.9
 export const STAIRS = { x: 16, width: 3, gap: 3.2, run: 4.32 } as const
 /** The broad stairs from the road. */
 export const PORCH = { width: 5, gap: 5.2 } as const
-/** Bars of the gates: where they rest when shut, metres per notch, and how far behind them one stands. */
-export const BAR = { z: 6.2, notch: 1.35, high: 0.96, stand: 0.52 } as const
+/** Bars of the gates: where they rest when shut, metres per notch, how high they are carried, how high they lie, and how far behind them one stands. */
+export const BAR = { z: 6.2, notch: 1.35, high: 0.96, low: 0.53, stand: 0.52 } as const
+/** Two kerbs carry the bar of a gate and have a cradle for every notch: how far from the middle, how high, how far they reach beyond the last cradle. */
+export const KERB = { x: 0.68, high: 0.4, beyond: 0.34 } as const
 /** Yoke of the pump: where it hangs and how far it is pulled. */
 export const YOKE = { z: 6.35, pull: 1.45, high: 1.04, stand: 0.52 } as const
 /** Pulley posts right in front of the coping. */
@@ -90,6 +92,8 @@ export function poursInto(lay: Lay): readonly number[] {
 
 /** The deck on top with the great sluice: its middle, how far it reaches, and where frog and rope are, counted from that middle. */
 export const CROWN = { z: FIRST - DEPTH * 3 + WALL_Z - 8, top: RISE * 5, front: 8, back: 6, frog: -3.4, rope: 3.7 } as const
+/** The post beside the great frog that leads its rope up to the brow. */
+export const MASTHEAD = { z: -1.5, high: 3.7 } as const
 
 /** Way on foot between two points of a terrace, around its pools. */
 export function around(lay: Lay, from: Spot, to: Spot): Spot[] {

@@ -70,7 +70,8 @@ for (const station of Object.values(STATIONS)) {
 
   describe(station.id, () => {
     it('says who it is in both languages', () => {
-      for (const t of texts({ name: station.name, pitch: station.pitch, notice: station.notice, shows: station.shows, silent: station.silent, onlyIf: station.onlyIf, families: station.families, observables: station.observables.map(({ name, counts }) => ({ name, counts })) })) checkText(t)
+      for (const t of texts({ name: station.name, pitch: station.pitch, notice: station.notice, shows: station.shows, silent: station.silent, onlyIf: station.onlyIf, families: station.families, rule: station.rule, observables: station.observables.map(({ name, counts }) => ({ name, counts })) })) checkText(t)
+      expect(station.rule.length, 'the task in writing, one for every set of rules').toBe(station.families.length)
       expect(Object.keys(station.claims).every(isFacetId)).toBe(true)
       for (const o of station.observables) {
         expect(o.id.startsWith(`${station.id}.`), o.id).toBe(true)

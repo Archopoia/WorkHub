@@ -18,8 +18,8 @@ import { lerp, smoothstep } from '@/world/noise'
 import { PRACTICE_GOES } from '../common'
 import { Crew } from './crew'
 import { Greens } from './garden'
-import { around, BACK, BAR, BEDS, COIL, CROWN, FRONT, HALF, ID, layOf, PORCH, poursInto, PULLEY, RIM_Z, RISE, RUNNER, SAND, STAIRS, upstairs, WALL_Z, YOKE, type Lay, type Spot } from './layout'
-import { beds, cliffs, curtains, handle, scaled, wicket, witheredBeds } from './masonry'
+import { around, BACK, BAR, BEDS, COIL, CROWN, FRONT, HALF, ID, layOf, MASTHEAD, PORCH, poursInto, PULLEY, RIM_Z, RISE, RUNNER, SAND, STAIRS, upstairs, WALL_Z, YOKE, type Lay, type Spot } from './layout'
+import { beds, cliffs, curtains, handle, scaled, throat, wicket, witheredBeds } from './masonry'
 import { actOn, arrive, comparePlans, reached, type Action, type Form, type State, type Terrace } from './rules'
 import { gardensOf, lessonPools } from './scene'
 import { bigOnlyFrench, gateName, KEEPERS, poolName, SAY, type Garden } from './story'
@@ -88,6 +88,7 @@ class HangingGarden implements Stage {
       gaps: [[STAIRS.x * top.up, STAIRS.gap]], taps: top.gates, pours: poursInto(top), trim: PAINT.gold,
     })
     ctx.put(crown, 0, CROWN.z, 0, CROWN.top)
+    ctx.put(throat(), 0, CROWN.z, 0, CROWN.top)
     this.decks = [...decks, crown]
     ctx.put(cliffs(seed), 0, 0)
     const first = this.lays[0] as Lay
@@ -349,14 +350,15 @@ class HangingGarden implements Stage {
     keeper.busy = null
     ctx.contact(deck(0, CROWN.frog + 1, 1), { weight: 1, stuff: 'water', lands: true })
     ctx.mood('wonder')
-    // Once, the whole garden from above, with the desert behind it.
-    story.picture({ from: [-13, CROWN.top + 15, CROWN.z - 7], to: [1, 3, 14], fov: 56, ease: 3 })
+    // The water breaks out between the two of them; then, once, the whole garden from above, with the desert behind it.
+    story.picture({ from: [8.5, CROWN.top + 3, CROWN.z + 6.5], to: [0.4, CROWN.top + 2.9, CROWN.z + CROWN.frog], fov: 60, ease: 0.9 })
+    this.beats.after(2.6, () => story.picture({ from: [-7, CROWN.top + 24, CROWN.z - 11], to: [1, 5, -1], fov: 60, ease: 4.2 }))
     this.beats.over(7, (u) => this.flood(u), 0.4)
     this.beats.over(4, (u) => this.green(this.lays.length, u), 1)
     for (const b of herd.beasts) herd.send(b, this.drinking)
     ctx.bloom(0, 0, 90, 1)
     keeper.gesture('cheer')
-    await story.wait(9)
+    await story.wait(11)
     story.picture(null)
     keeper.gesture('bow')
     ctx.pigment(0, CROWN.z + 5, CROWN.top + 1)
@@ -506,7 +508,7 @@ class HangingGarden implements Stage {
   private rope(): { grip: Haul; helping: readonly THREE.Object3D[] } {
     const { ctx } = this
     const bar = handle(PAINT.gold, 2.7, 1.7)
-    const line = new Ropes(1, 0.05, 60, PAINT.crimson)
+    const line = new Ropes(2, 0.05, 60, PAINT.crimson)
     const hand = (x: number): THREE.Object3D => {
       const o = new THREE.Object3D()
       o.position.set(x, 0, 0)
@@ -516,8 +518,9 @@ class HangingGarden implements Stage {
     const yard = new THREE.Group()
     yard.add(bar.object, line.mesh)
     ctx.add(yard, 0, CROWN.z, CROWN.top)
-    // The rope runs into the brow of the frog.
-    const brow = new THREE.Vector3(1.9, 5.7, CROWN.frog + 1.2)
+    // The rope runs over the wheel of its post up to the reel beside the frog's eye, where the weight hangs.
+    const wheel = new THREE.Vector3(CROWN.rope, MASTHEAD.high + 0.3, MASTHEAD.z)
+    const reel = new THREE.Vector3(4.44, 6.06, CROWN.frog + 1)
     const end = new THREE.Vector3()
     const grip = ctx.grip({
       id: ID.great,
@@ -535,7 +538,8 @@ class HangingGarden implements Stage {
       enabled: () => this.k >= this.works.length,
       moved: (v) => {
         bar.object.position.set(CROWN.rope, 1.02, haulFrom(v) - 0.56)
-        line.span(0, end.copy(bar.object.position).setY(1.1), brow, 0.16 * (1 - v))
+        line.span(0, end.copy(bar.object.position).setY(1.1), wheel, 0.06 * (1 - v))
+        line.span(1, wheel, reel, 0.12 * (1 - v))
         this.frog.setOpen(v, smoothstep(0.35, 1, v) * 0.5)
       },
     })

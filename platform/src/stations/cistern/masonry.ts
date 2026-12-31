@@ -9,7 +9,7 @@ import { POOL } from '@/engine/kit/terraces/pool'
 import { shaded } from '@/engine/kit/works/parts'
 import { ink } from '@/engine/render/InkMaterial'
 import { createRng } from '@/core/rng'
-import { BAR, COIL, CROWN, HALF, JAR, PULLEY, RIM_Z, TREE, YOKE, type Lay } from './layout'
+import { BAR, COIL, CROWN, HALF, JAR, KERB, MASTHEAD, PULLEY, RIM_Z, TREE, type Lay } from './layout'
 
 /** The gates of a terrace from left to right. None of them looks like water, and each is darker or lighter than the others. */
 export const GATE_COLORS = [PAINT.crimson, PAINT.gold, PAINT.navy] as const
@@ -26,30 +26,15 @@ function gully(m: Mason, x: number, z: number, width: number): void {
   for (let i = 0; i < bars; i++) m.set(new THREE.BoxGeometry(0.07, 0.05, 0.5), PAINT.gold, FINISH.plain, { at: [x + (i - (bars - 1) / 2) * 0.32, 0.15, z], flat: true })
 }
 
-/** Everything that stands still on a terrace: pulley posts, rests for the bars, grates under the frogs, places on the copings. */
+/** Everything that stands still on a terrace: pulley posts, kerbs for the bars, grates under the frogs, places on the copings. */
 export function fittings(lay: Lay, { pours, marks }: { pours: readonly number[]; marks: boolean }): Prop {
   const m = new Mason()
-  const worn = blend(PAINT.sand, PAINT.clay, 0.3)
-  /** A slab hollowed by forty years of feet, where one stands to pull. */
-  const slab = (x: number, z: number, seed: number): void => m.set(lump([0.56, 0.05, 0.42], seed, { sides: 14, rows: 5, bumps: 0.07 }), worn, FINISH.plain, { at: [x, 0.005, z], flat: true })
   lay.gates.forEach((x, j) => {
-    const color = gateColor(lay, j)
-    pulleyPost(m, x, color)
-    // Three rests in a row: the bar lies on the one that tells how far its gate stands open.
-    for (const n of [0, 1, 2]) {
-      const z = BAR.z + BAR.notch * n
-      for (const s of [-1, 1]) {
-        m.set(limb([[x + 0.52 * s, -0.05, z], [x + 0.5 * s, 0.5, z], [x + 0.47 * s, BAR.high - 0.1, z]], [0.06, 0.042, 0.036], { sides: 7, steps: 6 }), PAINT.wood)
-        m.set(new THREE.TorusGeometry(0.075, 0.03, 6, 10, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2), color, FINISH.plain, { at: [x + 0.47 * s, BAR.high - 0.01, z] })
-      }
-      slab(x, z + BAR.stand, j * 3 + n)
-    }
+    pulleyPost(m, x, PULLEY.z, PULLEY.high, gateColor(lay, j))
+    kerbs(m, x, gateColor(lay, j))
     gully(m, x, COIL.z + 0.15, 1.5)
   })
-  lay.pumps.forEach((x, i) => {
-    pulleyPost(m, x, PAINT.turquoise)
-    slab(x, YOKE.z + YOKE.stand, 20 + i)
-  })
+  for (const x of lay.pumps) pulleyPost(m, x, PULLEY.z, PULLEY.high, PAINT.turquoise)
   for (const x of pours) gully(m, x, -9.45, 2)
   if (marks) {
     for (const x of lay.pools) {
@@ -62,18 +47,48 @@ export function fittings(lay: Lay, { pours, marks }: { pours: readonly number[];
   return { object: m.raise('fittings'), solids: m.solids }
 }
 
+/** Two low kerbs with three cradles in the colour of the gate. The bar lies across them, and where it lies tells how far its gate stands open. */
+function kerbs(m: Mason, x: number, color: string): void {
+  const [from, to] = [BAR.z - KERB.beyond, BAR.z + BAR.notch * 2 + KERB.beyond]
+  const [z, half] = [(from + to) / 2, (to - from) / 2]
+  for (const s of [-1, 1]) {
+    m.set(loaf(0.14, half, 0.1, [[0, -0.05], [0, KERB.high - 0.05], [0.03, KERB.high]]), PAINT.sand, FINISH.plain, { at: [x + KERB.x * s, 0, z] })
+    m.crate(x + KERB.x * s, z, [0.14, half], KERB.high, { walkable: true })
+    for (const n of [0, 1, 2]) {
+      const block = new THREE.Shape([[-0.17, 0], [-0.13, 0.19], [-0.07, 0.19], [-0.055, 0.115], [0, 0.09], [0.055, 0.115], [0.07, 0.19], [0.13, 0.19], [0.17, 0]].map(([a, b]) => new THREE.Vector2(a, b)))
+      const cradle = new THREE.ExtrudeGeometry(block, { depth: 0.2, bevelEnabled: false }).translate(0, 0, -0.1).rotateY(Math.PI / 2)
+      m.set(cradle, color, FINISH.plain, { at: [x + KERB.x * s, KERB.high - 0.01, BAR.z + BAR.notch * n] })
+    }
+  }
+}
+
 /** A post with a wheel on top that leads a rope over the pools, striped so that one finds its gate. */
-function pulleyPost(m: Mason, x: number, color: string): void {
-  const { z, high } = PULLEY
+function pulleyPost(m: Mason, x: number, z: number, high: number, color: string, thick = 1): void {
   const parts = 6
   for (let i = 0; i < parts; i++) {
-    const [r0, r1] = [0.1 - i * 0.006, 0.1 - (i + 1) * 0.006]
+    const [r0, r1] = [(0.115 - i * 0.006) * thick, (0.115 - (i + 1) * 0.006) * thick]
     m.set(new THREE.CylinderGeometry(r1, r0, high / parts, 10).translate(0, (high / parts) * (i + 0.5), 0), i % 2 ? PAINT.bone : color, FINISH.plain, { at: [x, 0, z] })
   }
-  m.set(revolve([[0.24, 0], [0.24, 0.06], [0.14, 0.16]], { sides: 14 }), PAINT.sand, FINISH.plain, { at: [x, 0, z] })
-  m.set(new THREE.TorusGeometry(0.15, 0.05, 8, 18).rotateY(Math.PI / 2), PAINT.gold, FINISH.plain, { at: [x, high + 0.1, z] })
-  m.set(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8).rotateZ(Math.PI / 2), PAINT.bark, FINISH.plain, { at: [x, high + 0.1, z] })
-  m.post(x, z, 0.13, high)
+  m.set(revolve([[0.24, 0], [0.24, 0.06], [0.15, 0.16]].map(([r, y]): [number, number] => [(r as number) * thick, y as number]), { sides: 14 }), PAINT.sand, FINISH.plain, { at: [x, 0, z] })
+  m.set(new THREE.TorusGeometry(0.15 * thick, 0.05 * thick, 8, 18).rotateY(Math.PI / 2), PAINT.gold, FINISH.plain, { at: [x, high + 0.1 * thick, z] })
+  m.set(new THREE.CylinderGeometry(0.035 * thick, 0.035 * thick, 0.3 * thick, 8).rotateZ(Math.PI / 2), PAINT.bark, FINISH.plain, { at: [x, high + 0.1 * thick, z] })
+  m.post(x, z, 0.14 * thick, high)
+}
+
+/** What stands on the crown around the great frog: the post that leads its rope up to the brow, and the dark throat in the rock behind its gate. */
+export function throat(): Prop {
+  const m = new Mason()
+  pulleyPost(m, CROWN.rope, MASTHEAD.z, MASTHEAD.high, PAINT.crimson, 1.7)
+  const [half, high, long] = [2.75, 4.5, 3.6]
+  const z = CROWN.frog - 0.9 - long / 2
+  m.set(new THREE.BoxGeometry(half * 2, high, 0.1), PAINT.night, { hatch: 0.1, line: 0 }, { at: [0, high / 2, z - long / 2 + 0.6], flat: true })
+  for (const s of [-1, 1]) {
+    m.set(new THREE.BoxGeometry(0.7, high + 0.7, long), PAINT.clay, FINISH.blocks, { at: [(half + 0.3) * s, (high + 0.7) / 2, z] })
+    m.crate((half + 0.3) * s, z, [0.35, long / 2], high)
+  }
+  m.set(new THREE.BoxGeometry(half * 2 + 1.3, 0.7, long), PAINT.clay, FINISH.blocks, { at: [0, high + 0.35, z] })
+  m.crate(0, z - 0.6, [half, long / 2 - 0.4], high)
+  return { object: m.raise('throat'), solids: m.solids }
 }
 
 /** Stakes for ropes, all in one drawing. */
@@ -138,10 +153,11 @@ export function cliffs(seed: number): Prop {
       stand(s * (HALF + 1.2 + radius * 1.12), z, radius, height, i === 0 ? 'boulder' : 'mesa', i + (s > 0 ? 0 : 1))
     }
   }
+  // Behind the crown the rock keeps clear of the great frog, however it is shaped.
   const back = CROWN.z - CROWN.back
-  stand(-15, back - 5.5, 9.5, 23, 'mesa', 1)
-  stand(14, back - 6, 9, 20, 'mesa', 0)
-  stand(-1, back - 8.5, 10, 27.5, 'mesa', 2)
+  stand(-15.5, back - 6.5, 9, 23, 'mesa', 1)
+  stand(14.5, back - 7, 8.5, 20, 'mesa', 0)
+  stand(-1, back - 14, 11.5, 27.5, 'mesa', 2)
   stand(-27, back + 5, 8, 17, 'mesa', 3)
   stand(27, back + 4, 7.6, 15.5, 'mesa', 2)
   return { object, solids }
