@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createRng, type Rng } from '@/core/rng'
-import { cardsFor, momentsFor, visitsOf } from '@/hiring/cards'
+import { cardsFor, EXPLORATORY, heard, momentsFor, visitsOf } from '@/hiring/cards'
 import { Card, type Job, type Need } from '@/hiring/model'
 import { trIn, type Text } from '@/i18n/text'
 import type { VisitRecord } from '@/journey/model'
@@ -27,7 +27,7 @@ vi.mock(import('@/stations'), async (original) => {
       { ...observable(`${id}.steps`, { vigilance: 1 }), use: 'logged', counts: { en: 'Walks a step.', fr: 'Fait un pas.' } },
     ],
   })
-  const places = { watch: small('watch', { en: 'The Narrow Pass', fr: 'Le Défilé' }), aqueduct: small('aqueduct', { en: 'The Upper Aqueduct', fr: 'L’Aqueduc du haut' }), storm: small('storm', { en: 'The Night of Leaks', fr: 'La Nuit des fuites' }) }
+  const places = { watch: small('watch', { en: 'The Narrow Pass', fr: 'Le Défilé' }), aqueduct: small('aqueduct', { en: 'The Upper Aqueduct', fr: 'L’Aqueduc d’en haut' }), storm: small('storm', { en: 'The Ten Hats', fr: 'Les Dix Chapeaux' }) }
   const STATIONS = { ...real.STATIONS, ...places }
   return { ...real, STATIONS, station: (id: StationId) => STATIONS[id] }
 
@@ -56,16 +56,37 @@ const birds = (hits: number, of: number): Fact => fact('watch.birds', 'vigilance
 
 describe('cards for a House', () => {
   it('tells every sentence the place counted about the skill, and nothing about another skill', () => {
-    const [cause, systems] = cardsFor(pumpRoom, [cistern])
-    for (const card of [cause, systems]) {
-      expect(card?.status).toBe('measured')
-      expect(card?.seen.map((s) => s.station)).toEqual(['cistern'])
-      expect(card?.seen[0]?.lines.map((l) => l.text)).toEqual(cistern.reading.facts.filter((f) => f.facet === card?.facet).map((f) => f.text))
-    }
+    const asked = job(['vigilance', 'precision'], [{ station: 'watch', band: 2, about: ['vigilance', 'precision'] }])
+    const there = visit('watch', [birds(2, 9), fact('watch.other', 'precision'), fact('watch.more', 'vigilance'), fact('watch.word', 'judgement')])
+    const of = (id: FacetId): Text[] => there.reading.facts.filter((f) => f.facet === id).map((f) => f.text)
+    expect(cardsFor(asked, [there]).map((c) => c.seen.map((s) => s.lines.map((l) => l.text)))).toEqual([[of('vigilance')], [of('precision')]])
     // The same visit, for a job that only asked about one of the two.
-    const only = { ...pumpRoom, needs: pumpRoom.needs.slice(0, 1) }
-    const words = JSON.stringify(cardsFor(only, [cistern]))
-    for (const f of cistern.reading.facts) expect(words.includes(f.text.en)).toBe(f.facet === 'cause')
+    expect(cardsFor({ ...asked, needs: asked.needs.slice(0, 1) }, [there]).flatMap((c) => c.seen.flatMap((s) => s.lines.map((l) => l.text)))).toEqual(of('vigilance'))
+  })
+
+  it('hears a skill also under the name it cannot be told apart from yet', () => {
+    const told = cistern.reading.facts.filter((f) => f.facet === 'cause' || f.facet === 'systems')
+    expect(new Set(told.map((f) => f.facet))).toEqual(new Set(['cause', 'systems']))
+    const asked = job(['cause'], [{ station: 'cistern', band: 2, about: ['cause'] }])
+    expect(cardsFor(asked, [cistern])[0]?.seen[0]?.lines.map((l) => l.text)).toEqual(told.map((f) => f.text))
+    // A scene stands under the name the House asked for.
+    expect(new Set(momentsFor(asked, [cistern]).map((m) => m.facet))).toEqual(new Set(['cause']))
+    // A House that asks for both reads each sentence once, on the card where it belongs.
+    for (const card of cardsFor(pumpRoom, [cistern])) expect(card.seen[0]?.lines.map((l) => l.text)).toEqual(told.filter((f) => f.facet === card.facet).map((f) => f.text))
+    expect(new Set(momentsFor(pumpRoom, [cistern]).map((m) => m.facet))).toEqual(new Set(['cause', 'systems']))
+  })
+
+  it('lets nothing out that a place only writes down', () => {
+    const asked = job(['vigilance'], [{ station: 'watch', band: 2, about: ['vigilance'] }])
+    const there = visit('watch', [fact('watch.steps', 'vigilance', { moment: both('You took a step.') }), birds(2, 9)])
+    expect(heard(asked, [there])[0]?.facts.map((f) => f.id)).toEqual(['watch.birds'])
+    expect(JSON.stringify([cardsFor(asked, [there]), momentsFor(asked, [there])])).not.toMatch(/steps|step\./)
+  })
+
+  it('has one sentence that stands with every card, and promises nothing', () => {
+    checkText(EXPLORATORY)
+    expect(EXPLORATORY.en).toMatch(/^Exploratory\. .*Not validated against work\./)
+    expect(EXPLORATORY.fr).toMatch(/^Exploratoire\. .*Non validé par rapport au travail\./)
   })
 
   it('shows how far luck reaches, as worked out by hand for 14 of 18', () => {
@@ -91,7 +112,7 @@ describe('cards for a House', () => {
     // 7 + 4, 11 + 13, 7 + 13 and the shares of the sums are nowhere.
     const numbers = JSON.stringify({ ...card, rung: null, seen: card?.seen.map((s) => s.lines.map((l) => l.text)) }).match(/\d+/g) ?? []
     expect(new Set(numbers)).toEqual(new Set(['7', '11', '4', '13']))
-    expect(card?.silent.en).toBe('The Narrow Pass: Nothing about The Narrow Pass. The Night of Leaks: Nothing about The Night of Leaks. Another place or another day can differ. Ask about it in the interview.')
+    expect(card?.silent.en).toBe('The Narrow Pass: Nothing about The Narrow Pass. The Ten Hats: Nothing about The Ten Hats. Another place or another day can differ. Ask about it in the interview.')
     expect(card?.otherwise?.fr).toContain('Le Défilé : Montre un oiseau avant qu’il ne parte.')
   })
 
@@ -120,7 +141,7 @@ describe('cards for a House', () => {
     const asked = job(['vigilance'], [{ station: 'watch', band: 2, about: ['vigilance'] }, { station: 'storm', band: 2, about: ['vigilance'] }])
     const [card] = cardsFor(asked, [visit('storm', [{ ...birds(4, 13), id: 'storm.birds' }])])
     expect(card?.status).toBe('measured')
-    expect(card?.silent.en).toBe('Nothing about The Night of Leaks. The Narrow Pass: nothing can be counted. This says nothing about the person. Another place or another day can differ. Ask about it in the interview.')
+    expect(card?.silent.en).toBe('Nothing about The Ten Hats. The Narrow Pass: nothing can be counted. This says nothing about the person. Seen in one place only. Another place or another day can differ. Ask about it in the interview.')
   })
 
   it('says so when no place of the quest looks at a skill', () => {
@@ -234,7 +255,7 @@ function facetOf(rng: Rng): FacetId {
 function checkText({ en, fr }: Text): void {
   expect(fr).not.toMatch(/[\p{L}\d)][;!?:](\s|$)/u)
   for (const s of [en, fr]) expect(s).not.toMatch(/'|—|!|undefined|\{/)
-  expect(`${en} ${fr}`).not.toMatch(/honest|integrity|personality|potential|talent|weak|poor|fail|cheat|suspicious|rank|score|honnêt|intégrité|personnalité|faible|échec|trich|suspect|classement/i)
+  expect(`${en} ${fr}`.replace('not to rank or reject', '')).not.toMatch(/honest|integrity|personality|potential|talent|weak|poor|fail|cheat|suspicious|rank|score|honnêt|intégrité|personnalité|faible|échec|trich|suspect|classement/i)
   // Nothing breaks when it is shown.
   expect(trIn('fr', { en, fr })).not.toMatch(/ [;:!?»]/)
 }

@@ -1,6 +1,6 @@
 import type { Candidacy, VisitRecord } from '@/journey/model'
 import type { Fact, StationId } from '@/science/evidence'
-import { built, cardsFor, heard, linesOf, momentsFor, visitsOf, type Heard } from './cards'
+import { built, cardsFor, heard, linesOf, momentsFor, needFor, tellable, visitsOf, type Heard } from './cards'
 import { Dossier, type Job, type Proof } from './model'
 
 /**
@@ -43,12 +43,13 @@ export function composeDossier(candidacy: Candidacy, visits: readonly VisitRecor
  */
 export async function recount(dossier: Dossier): Promise<Array<{ station: StationId; agrees: boolean }>> {
   const places = new Set(dossier.cards.flatMap((c) => c.seen.map((s) => s.station)))
+  const asked = dossier.cards.map((c) => c.facet)
   return [...places].flatMap((station) => {
     const edition = built(station)?.edition
     const again = dossier.proof.filter((p) => p.station === station && p.edition === edition).map(factsOf)
     if (again.length === 0) return []
-    const lines = dossier.cards.flatMap((c) => c.seen.filter((s) => s.station === station).map((s) => s.edition === edition && again.some((facts) => same(linesOf(facts, c.facet), s.lines))))
-    const moments = dossier.moments.filter((m) => m.station === station).map((m) => again.some((facts) => facts.some((f) => f.facet === m.facet && f.tone === m.tone && same(f.moment, m.text))))
+    const lines = dossier.cards.flatMap((c) => c.seen.filter((s) => s.station === station).map((s) => s.edition === edition && again.some((facts) => same(linesOf(facts, c.facet, asked), s.lines))))
+    const moments = dossier.moments.filter((m) => m.station === station).map((m) => again.some((facts) => facts.some((f) => needFor(f.facet, asked) === m.facet && f.tone === m.tone && same(f.moment, m.text))))
     return [{ station, agrees: [...lines, ...moments].every(Boolean) }]
   })
 }
@@ -76,11 +77,11 @@ function proofOf({ visit, facts }: Heard): Proof[] {
   return proof ? [proof] : []
 }
 
-/** What the place says about a record. A record it cannot follow says nothing. */
+/** What the place tells a House about a record. A record it cannot follow says nothing. */
 function factsOf({ station, deal, actions }: Proof): Fact[] {
   const rules = built(station)?.rules
   try {
-    return rules ? rules.read(rules.deal(deal), actions.map(([t, a]) => ({ t, a }))).facts : []
+    return rules ? tellable(station, rules.read(rules.deal(deal), actions.map(([t, a]) => ({ t, a }))).facts) : []
   } catch {
     return []
   }
