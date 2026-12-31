@@ -4,7 +4,7 @@ import { PAINT } from '@/engine/kit/paint'
 import type { Ground } from '@/engine/player/Mover'
 import { ink } from '@/engine/render/InkMaterial'
 import { paint } from '@/engine/render/palette'
-import { clamp, noise2, smoothstep } from '@/world/noise'
+import { clamp, lerp, noise2, smoothstep } from '@/world/noise'
 import { Sculpt } from './Sculpt'
 import { swing, Troupe } from './Troupe'
 
@@ -16,39 +16,48 @@ const RIBBON = 16
 const SHOULDER = 0.1
 const WRIST = 0.8
 
-/** A kite bird: sickle wings and two long ribbons for a tail. */
+/** A kite bird: sickle wings and two long ribbons for a tail. Wings and ribbons are solid, so that none of them breaks up when seen from its edge. */
 function kiteBird(): THREE.BufferGeometry {
   const s = new Sculpt()
+  const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z)
   const { bone, coral, plum, gold, cream } = PAINT
-  s.tube([new THREE.Vector3(0, 0, -0.5), new THREE.Vector3(0, 0.03, 0), new THREE.Vector3(0, 0.06, 0.42), new THREE.Vector3(0, 0.05, 0.66)], (t) => 0.15 * Math.pow(Math.sin(Math.PI * (0.12 + t * 0.74)), 0.8), { color: bone, part: BODY, sides: 7, steps: 7, cap: true })
-  s.tube([new THREE.Vector3(0, 0.05, 0.6), new THREE.Vector3(0, 0.0, 0.8), new THREE.Vector3(0, -0.07, 0.96)], (t) => 0.055 * (1 - t), { color: gold, part: BODY + 1, sides: 5, steps: 3, point: true })
-  s.leaf({ at: [0, 0.12, 0.5], yaw: Math.PI, length: 0.42, width: 0.035, rise: 0.45, bend: 0.3, steps: 3, roll: Math.PI / 2, color: plum, part: BODY + 2, flat: true })
-  // Outline of a wing: span, leading edge, trailing edge.
-  const wing = [[0.04, 0.24, -0.26], [0.42, 0.34, -0.2], [WRIST, 0.38, -0.08], [1.2, 0.2, -0.1], [1.62, -0.16, -0.22], [1.86, -0.5, -0.5]] as const
+  s.tube([V(0, 0, -0.56), V(0, 0.03, 0), V(0, 0.06, 0.42), V(0, 0.05, 0.68)], (t) => 0.19 * Math.pow(Math.sin(Math.PI * (0.12 + t * 0.74)), 0.8), { color: bone, part: BODY, sides: 8, steps: 7, cap: true })
+  s.tube([V(0, 0.05, 0.62), V(0, 0, 0.84), V(0, -0.08, 1.02)], (t) => 0.075 * (1 - t), { color: gold, part: BODY + 1, sides: 5, steps: 3, point: true })
+  s.leaf({ at: [0, 0.15, 0.5], yaw: Math.PI, length: 0.46, width: 0.05, rise: 0.45, bend: 0.3, steps: 3, roll: Math.PI / 2, color: plum, part: BODY + 2, flat: true })
+  // Outline of a wing: span, leading edge, trailing edge, thickness.
+  const wing = [[0.04, 0.3, -0.34, 0.1], [0.42, 0.4, -0.28, 0.085], [WRIST, 0.44, -0.16, 0.07], [1.2, 0.27, -0.19, 0.05], [1.6, -0.08, -0.31, 0.03], [1.92, -0.56, -0.58, 0.01]] as const
   for (const side of [-1, 1]) {
-    for (const face of [1, -1]) {
-      const strip = (from: number, to: number, color: string, part: number): void => {
-        const g = new THREE.BufferGeometry()
-        const position: number[] = []
-        const index: number[] = []
-        for (let k = from; k <= to; k++) {
-          const [x, front, back] = wing[k] as (typeof wing)[number]
-          position.push(side * x, 0.05, front, side * x, 0.03, back)
-          if (k === from) continue
-          const o = (k - from) * 2
-          if (side * face > 0) index.push(o - 2, o, o - 1, o - 1, o, o + 1)
-          else index.push(o - 2, o - 1, o, o - 1, o + 1, o)
+    // Flat above; below two faces meet in a ridge.
+    const face = (from: number, to: number, a: 'front' | 'ridge' | 'back', b: 'front' | 'ridge' | 'back', color: string, part: number): void => {
+      const position: number[] = []
+      const normal: number[] = []
+      const index: number[] = []
+      const flip = side * (a === 'front' && b === 'back' ? 1 : -1) < 0
+      for (let k = from; k <= to; k++) {
+        const [x, front, back, thick] = wing[k] as (typeof wing)[number]
+        for (const at of [a, b]) {
+          if (at === 'ridge') position.push(side * x, 0.05 - thick, lerp(front, back, 0.35))
+          else position.push(side * x, at === 'front' ? 0.05 : 0.03, at === 'front' ? front : back)
+          normal.push(0, b === 'back' && a === 'front' ? 1 : -1, a === 'ridge' ? -0.2 : b === 'ridge' ? 0.4 : 0)
         }
-        g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-        g.setAttribute('normal', new THREE.Float32BufferAttribute(position.map((_, i) => (i % 3 === 1 ? face : 0)), 3))
-        g.setIndex(index)
-        s.add(g, color, part)
+        if (k === from) continue
+        const o = (k - from) * 2
+        if (flip) index.push(o - 2, o - 1, o, o - 1, o + 1, o)
+        else index.push(o - 2, o, o - 1, o - 1, o, o + 1)
       }
-      const id = WING + (side > 0 ? 0 : 4) + (face > 0 ? 0 : 2)
-      strip(0, 3, face > 0 ? coral : cream, id)
-      strip(3, 5, plum, id + 1)
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+      g.setIndex(index)
+      s.add(g, color, part)
     }
-    s.leaf({ at: [side * 0.05, 0.02, -0.42], yaw: Math.PI - side * 0.08, length: 2.1, width: 0.075, rise: 0, bend: 0, steps: 9, outline: (t) => (t < 0.78 ? 0.42 : 1.5 * Math.sin(Math.PI * Math.min(1, (t - 0.72) / 0.28))), color: side > 0 ? coral : plum, part: RIBBON + (side > 0 ? 0 : 2), flat: true })
+    const id = WING + (side > 0 ? 0 : 4)
+    for (const [from, to, above, below, part] of [[0, 3, coral, cream, id], [3, 5, plum, plum, id + 2]] as const) {
+      face(from, to, 'front', 'back', above, part)
+      face(from, to, 'front', 'ridge', below, part + 1)
+      face(from, to, 'ridge', 'back', below, part + 1)
+    }
+    s.leaf({ at: [side * 0.07, 0.02, -0.46], yaw: Math.PI - side * 0.08, length: 2.1, width: 0.12, rise: 0, bend: 0, steps: 9, keel: 0.5, outline: (t) => (t < 0.76 ? 0.5 : 1.4 * Math.sin(Math.PI * Math.min(1, (t - 0.66) / 0.34))), color: side > 0 ? coral : plum, part: RIBBON + (side > 0 ? 0 : 2) })
   }
   return s.build()
 }
@@ -73,7 +82,6 @@ export class Flock {
   private readonly seed: number
   /** Way of the leading bird: x, y, z, heading, bank. */
   private readonly trail = new Float32Array(MARKS * 5)
-  private marks = 0
   private sinceMark = 0
   private time = 0
   private heading: number
@@ -101,10 +109,10 @@ export class Flock {
     this.heading = rng.range(0, Math.PI * 2)
     this.birds = Array.from({ length: count }, (_, i) => {
       const row = Math.ceil(i / 2)
-      return { delay: row * 0.34 + rng.range(-0.06, 0.1), aside: (i % 2 ? 1 : -1) * row * rng.range(2.4, 3.6), lift: rng.range(-1.6, 1.6), size: rng.range(0.95, 1.25), phase: rng.range(0, 6), beat: 0 }
+      return { delay: row * 0.45 + rng.range(-0.08, 0.12), aside: (i % 2 ? 1 : -1) * row * rng.range(3.3, 4.8), lift: rng.range(-2, 2), size: rng.range(1.35, 1.75), phase: rng.range(0, 6), beat: 0 }
     })
     const tints = [paint('#ffffff'), paint(PAINT.cream), paint('#ffffff')]
-    this.troupe = new Troupe(kiteBird(), count, ink({ vertexColors: true, glow: 0.35, hatch: 0.2, line: 0.8 }), tints)
+    this.troupe = new Troupe(kiteBird(), count, ink({ vertexColors: true, glow: 0.7, hatch: 0.1, line: 0.7 }), tints)
     this.object = this.troupe.mesh
     this.object.name = 'flock'
   }
@@ -123,7 +131,9 @@ export class Flock {
     this.troupe.dispose()
   }
 
-  private readonly wander = (offset: number): number => noise2(this.time * 0.07 + offset, offset * 1.7, this.seed)
+  private wander(offset: number): number {
+    return noise2(this.time * 0.07 + offset, offset * 1.7, this.seed)
+  }
 
   private arrive(x: number, z: number): void {
     this.head.set(x - Math.sin(this.heading) * 150, 0, z + Math.cos(this.heading) * 150)
@@ -131,9 +141,8 @@ export class Flock {
     // Lay out a trail behind the leader, so that everybody has a place from the start.
     for (let k = 0; k < MARKS; k++) {
       const back = (MARKS - 1 - k) * MARK * 11
-      this.trail.set([this.head.x - Math.sin(this.heading) * back, this.head.y, this.head.z + Math.cos(this.heading) * back, this.heading, 0], k * 5)
+      this.mark(k, this.head.x - Math.sin(this.heading) * back, this.head.z + Math.cos(this.heading) * back)
     }
-    this.marks = MARKS
   }
 
   private lead(dt: number, x: number, z: number): void {
@@ -155,27 +164,41 @@ export class Flock {
     if (this.sinceMark >= MARK) {
       this.sinceMark %= MARK
       this.trail.copyWithin(0, 5)
-      this.trail.set([head.x, head.y, head.z, this.heading, this.bank], (this.marks - 1) * 5)
+      this.mark(MARKS - 1, head.x, head.z)
     }
+  }
+
+  /** Writes down where the leader was. */
+  private mark(k: number, x: number, z: number): void {
+    const { trail } = this
+    const o = k * 5
+    trail[o] = x
+    trail[o + 1] = this.head.y
+    trail[o + 2] = z
+    trail[o + 3] = this.heading
+    trail[o + 4] = this.bank
+  }
+
+  /** One value of the trail between mark k and the next. */
+  private recall(k: number, share: number, value: number): number {
+    return lerp(this.trail[k * 5 + value] as number, this.trail[(k + 1) * 5 + value] as number, share)
   }
 
   private fly(i: number, dt: number): void {
     const bird = this.birds[i] as (typeof this.birds)[number]
     const age = clamp((bird.delay + this.sinceMark) / MARK, 0, MARKS - 2)
-    const k = this.marks - 1 - Math.floor(age) - 1
-    const f = 1 - (age - Math.floor(age))
-    const { trail } = this
-    const mix = (c: number): number => (trail[k * 5 + c] as number) * (1 - f) + (trail[(k + 1) * 5 + c] as number) * f
-    const heading = i === 0 ? this.heading : mix(3)
-    const bank = i === 0 ? this.bank : mix(4)
+    const k = MARKS - 2 - Math.floor(age)
+    const share = 1 - (age - Math.floor(age))
+    const heading = i === 0 ? this.heading : this.recall(k, share, 3)
+    const bank = i === 0 ? this.bank : this.recall(k, share, 4)
     const sway = noise2(this.time * 0.22 + i * 3.1, i, this.seed + 5)
     const aside = bird.aside * (1 + 0.25 * sway)
-    this.at.set(mix(0) + Math.cos(heading) * aside, mix(1) + bird.lift + 1.4 * sway, mix(2) + Math.sin(heading) * aside)
     if (i === 0) this.at.copy(this.head)
+    else this.at.set(this.recall(k, share, 0) + Math.cos(heading) * aside, this.recall(k, share, 1) + bird.lift + 1.4 * sway, this.recall(k, share, 2) + Math.sin(heading) * aside)
     // They beat their wings a while, one after the other, then all glide.
     const effort = smoothstep(-0.12, 0.22, noise2(this.time * 0.16 - bird.delay * 0.5, 7.7, this.seed + 6) + 0.2 * Math.max(0, -Math.cos(heading)))
     bird.beat += (effort - bird.beat) * Math.min(1, dt * 2.5)
-    bird.phase += dt * (4 + 5.5 * bird.beat)
+    bird.phase += dt * (3 + 4.2 * bird.beat)
     this.inner = 0.12 + bird.beat * 0.62 * Math.sin(bird.phase) + 0.04 * sway
     this.outer = -0.16 + bird.beat * 0.75 * Math.sin(bird.phase - 1.1)
     this.tail = this.time * 4.2 + i

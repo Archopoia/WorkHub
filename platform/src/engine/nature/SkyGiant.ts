@@ -45,8 +45,8 @@ function giant(): THREE.BufferGeometry {
             }
             if (r === 0) continue
             const o = (r - 1) * 2
-            if (side * face > 0) index.push(o, o + 2, o + 1, o + 1, o + 2, o + 3)
-            else index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2)
+            if (side * face > 0) index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2)
+            else index.push(o, o + 2, o + 1, o + 1, o + 2, o + 3)
           }
           const g = new THREE.BufferGeometry()
           g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
@@ -81,7 +81,7 @@ export interface SkyGiantOptions {
  */
 export class SkyGiant {
   readonly object: THREE.Object3D
-  private readonly troupe = new Troupe(giant(), 1, ink({ vertexColors: true, glow: 0.3, hatch: 0.5, line: 0.75 }))
+  private readonly troupe = new Troupe(giant(), 1, ink({ vertexColors: true, glow: 0.62, hatch: 0, line: 0.8 }))
   private readonly rng: Rng
   private readonly height: number
   private readonly pause: number
@@ -94,7 +94,7 @@ export class SkyGiant {
   private readonly turn = new THREE.Quaternion()
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ')
   private readonly at = new THREE.Vector3()
-  private readonly size = new THREE.Vector3(1, 1, 1)
+  private readonly size = new THREE.Vector3(1.4, 1.4, 1.4)
 
   constructor({ seed, height = 330, pause = 240 }: SkyGiantOptions) {
     this.rng = createRng(`sky giant ${seed}`)

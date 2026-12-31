@@ -3,13 +3,16 @@ import { createRng, type Rng } from '@/core/rng'
 import { PAINT } from '@/engine/kit/paint'
 import type { Prop } from '@/engine/kit/prop'
 import { turned } from '@/engine/kit/shapes'
-import { pane, surround, type Opening } from './arches'
+import { arcade, pane, surround, type Opening } from './arches'
 import { collar, dropDoor, dropLamp, dropWindow, eyeWindow, finial } from './fittings'
-import { blend, block, canopy, flight, limb, loaf, polar, revolve, TAU, type Point } from './forms'
+import { blend, block, canopy, limb, loaf, polar, revolve, TAU, type Point } from './forms'
+import { jar } from './jars'
 import { FINISH, Mason } from './Mason'
 
+/** What covers the main room of a dwelling. */
 export type DwellingRoof = 'terrace' | 'dome' | 'vault'
 
+/** Size, roof and comforts of a dwelling. */
 export interface DwellingOptions {
   /** Size of the main room. */
   width?: number
@@ -26,6 +29,7 @@ export interface DwellingOptions {
   seed?: number
 }
 
+/** A dwelling with the place in front of its door. */
 export interface Dwelling extends Prop {
   /** In front of the door. */
   door: THREE.Vector3
@@ -41,9 +45,7 @@ export function dwelling(options: DwellingOptions = {}): Dwelling {
   const m = new Mason()
   const look: Look = { body, trim, earth: blend(body, PAINT.terracotta, 0.5), pale: blend(body, PAINT.bone, 0.65), rng }
   const side = rng.chance(0.5) ? 1 : -1
-  let front: number
-  if (roof === 'vault') front = vault(m, look, width, depth, height, [0, 0, 0], true)
-  else front = room(m, look, { width, depth, height, at: [0, 0, 0], roof, stair: roof === 'terrace' ? (volumes > 1 ? -side : side) : 0, door: true })
+  const street = roof === 'vault' ? vault(m, look, width, depth, height, [0, 0, 0], true) : room(m, look, { width, depth, height, at: [0, 0, 0], roof, stair: roof === 'terrace' ? (volumes > 1 ? -side : side) : 0, door: true })
 
   if (volumes >= 2) {
     const w = width * rng.range(0.52, 0.64)
@@ -67,9 +69,17 @@ export function dwelling(options: DwellingOptions = {}): Dwelling {
     const y = roof === 'terrace' ? height : height * 0.75
     windScoop(m, look, [side * width * (roof === 'terrace' ? -0.24 : 0.34), y - 0.3, -depth * 0.3], 2.9 + height * 0.25, rng.range(-0.5, 0.5))
   }
-  if (awning) shade(m, look, awning, front, height, side)
-  jar(m, look, [-side * (width * 0.5 - 0.6), 0, front + 0.65])
-  return { object: m.raise('dwelling'), solids: m.solids, door: new THREE.Vector3(0, 0, front + 1.5) }
+  if (awning) shade(m, look, awning, street, height, side)
+  const spot: Point = [-side * (width * 0.5 - 1.2), 0, street.front + 0.72]
+  jar(m, spot, 1.4, { shape: 1, color: look.earth, glaze: look.trim })
+  m.post(spot[0], spot[2], 0.5, 1.4)
+  return { object: m.raise('dwelling'), solids: m.solids, door: new THREE.Vector3(0, 0, street.front + 1.5) }
+}
+
+/** Where the front of a room stands: at the ground, and its wall at any height. */
+interface Street {
+  front: number
+  wallAt(height: number): number
 }
 
 interface Look {
@@ -92,14 +102,15 @@ interface Room {
   door: boolean
 }
 
-/** One soft-cornered room; returns where its front wall stands. */
-function room(m: Mason, look: Look, { width, depth, height, at, roof, stair, door }: Room): number {
+/** One soft-cornered room. */
+function room(m: Mason, look: Look, { width, depth, height, at, roof, stair, door }: Room): Street {
   const { body, trim, earth, pale, rng } = look
   const [x, y, z] = at
   const hx = width / 2
   const hz = depth / 2
   const corner = Math.min(hx, hz) * 0.42
-  const foot = y > 0 ? 0 : 0.62
+  // The plinth of the main room lies on top where two meet.
+  const foot = y > 0 ? 0 : door ? 0.62 : 0.56
   if (foot) m.set(loaf(hx + 0.14, hz + 0.14, corner + 0.14, [[-0.1, -2], [0, 0], [0.04, foot - 0.08], [0.12, foot]]), earth, FINISH.bricks, { at })
   const parapet = roof === 'terrace' ? 0.62 : 0.12
   m.set(
@@ -123,22 +134,21 @@ function room(m: Mason, look: Look, { width, depth, height, at, roof, stair, doo
     FINISH.earth,
     { at },
   )
-  m.set(loaf(hx - 0.5, hz - 0.5, corner - 0.4, [[0, height - 0.2], [0, height + 0.01]]), earth, FINISH.paving, { at })
+  m.set(loaf(hx - 0.5, hz - 0.5, corner - 0.4, [[0, height - 0.2], [0, height + 0.01]]), earth, FINISH.bricks, { at })
   m.mass(x, z, hx - 0.08, hz - 0.08, corner, y + height, { walkable: roof === 'terrace', bottom: y - (y > 0 ? 0.1 : 3) })
   const front = z + hz
-  const wallAt = (h: number): number => 0.1 * Math.min(1, h / (height * 0.55)) + 0.1 * Math.max(0, (h - height * 0.55) / (height * 0.45))
+  /** How far the wall leans back at a height. */
+  const batter = (h: number): number => 0.1 * Math.min(1, h / (height * 0.55)) + 0.1 * Math.max(0, (h - height * 0.55) / (height * 0.45))
 
   if (roof === 'terrace') {
-    const gap = stair ? 1.5 : 0
     const rim = y + height + parapet
     const t = 0.13
     m.crate(x, front - 0.4, [hx - corner * 0.5, t], rim, { walkable: true, bottom: y + height - 0.5 })
     m.crate(x, z - hz + 0.4, [hx - corner * 0.5, t], rim, { walkable: true, bottom: y + height - 0.5 })
     for (const s of [1, -1]) {
-      const cut = s === stair ? gap : 0
-      m.crate(x + s * (hx - 0.4), z + cut / 2, [t, hz - corner * 0.5 - cut / 2], rim, { walkable: true, bottom: y + height - 0.5 })
+      m.crate(x + s * (hx - 0.4), z, [t, hz - corner * 0.5], rim, { walkable: true, bottom: y + height - 0.5 })
     }
-    if (stair) outsideStair(m, look, x + stair * (hx - 0.1), z, stair, hz, height)
+    if (stair) outsideStair(m, look, { wall: x + stair * hx, side: stair, back: z - hz + corner - 0.3, depth, height })
     dewDish(m, look, [x - (stair || 1) * hx * 0.38, y + height, z - hz * 0.3])
     for (const s of [-1, 1]) spout(m, pale, [x + s * hx * 0.5, y + height + 0.06, front - 0.32], 0)
   } else {
@@ -151,48 +161,79 @@ function room(m: Mason, look: Look, { width, depth, height, at, roof, stair, doo
     })
     m.set(revolve(rows, { sides: 28, gores: 7, bands: [6], angle: 1 }), trim, FINISH.plain, { at: [x, y + height + 0.2, z] })
     finial(m, [x, y + height + 0.18 + h, z], 0.5, PAINT.gold, 1)
+    m.post(x, z, r * 0.93, y + height + h * 0.6, { bottom: y + height - 0.1 })
+    m.post(x, z, r * 0.62, y + height + h, { bottom: y + height + h * 0.6 })
   }
 
   if (door) {
-    dropDoor(m, [x, y, front - wallAt(1) - 0.1], 0, { trim: pale, leaf: trim, depth: 0.42, width: 1.2, height: 2.45 })
+    dropDoor(m, [x, y, front - batter(1) - 0.1], 0, { trim: pale, leaf: trim, depth: 0.42, width: 1.2, height: 2.45 })
     const w = width * 0.32
-    dropWindow(m, [x + w, y + height * 0.36, front - wallAt(1.6) - 0.03], 0, { trim: pale, lit: rng.chance(0.4), width: 0.62, height: 1.2 })
-    eyeWindow(m, [x - w, y + height * 0.62, front - wallAt(2.2) - 0.03], 0, { radius: 0.34, trim, lit: rng.chance(0.4) })
+    dropWindow(m, [x + w, y + height * 0.36, front - batter(1.6) - 0.03], 0, { trim: pale, lit: rng.chance(0.4), width: 0.62, height: 1.2 })
+    eyeWindow(m, [x - w, y + height * 0.62, front - batter(2.2) - 0.03], 0, { radius: 0.34, trim, lit: rng.chance(0.4) })
   } else {
-    dropWindow(m, [x, y + height * 0.34, front - wallAt(1.4) - 0.03], 0, { trim: pale, lit: rng.chance(0.5), width: 0.62, height: 1.15 })
+    dropWindow(m, [x, y + height * 0.34, front - batter(1.4) - 0.03], 0, { trim: pale, lit: rng.chance(0.5), width: 0.62, height: 1.15 })
   }
   for (const s of [1, -1]) {
     if (s === stair) continue
-    eyeWindow(m, [x + s * (hx - wallAt(2) - 0.03), y + height * 0.6, z + rng.range(-0.2, 0.2) * depth], (s * Math.PI) / 2, { radius: 0.32, trim: pale, lit: rng.chance(0.3) })
+    eyeWindow(m, [x + s * (hx - batter(2) - 0.03), y + height * 0.6, z + rng.range(-0.2, 0.2) * depth], (s * Math.PI) / 2, { radius: 0.32, trim: pale, lit: rng.chance(0.3) })
   }
-  dropWindow(m, [x + width * 0.14, y + height * 0.38, z - hz + wallAt(1.5) + 0.03], Math.PI, { trim: pale, lit: rng.chance(0.3), width: 0.6, height: 1.1 })
-  return front
+  dropWindow(m, [x + width * 0.14, y + height * 0.38, z - hz + batter(1.5) + 0.03], Math.PI, { trim: pale, lit: rng.chance(0.3), width: 0.6, height: 1.1 })
+  return { front, wallAt: (h) => front - batter(h) }
 }
 
-/** A straight flight along the side wall, up to the roof. */
-function outsideStair(m: Mason, look: Look, x: number, z: number, side: number, half: number, height: number): void {
-  const count = Math.round(height / 0.24)
-  const rise = height / count
-  const run = Math.min(0.34, (half * 2 + 1.4) / count)
-  const wide = 1.05
-  const cx = x + side * (wide / 2 - 0.05)
-  const end = z - half + 0.7
-  m.set(flight({ width: wide, steps: count, rise, run }), look.pale, FINISH.treads, { at: [cx, 0, end] })
-  for (let k = 0; k < count; k++) m.crate(cx, end + (count - k - 0.5) * run, [wide / 2, run / 2 + 0.03], (k + 1) * rise, { walkable: true })
-  m.set(block(wide, height + 1, 0.85), look.pale, FINISH.treads, { at: [cx, -1, end - 0.42] })
-  m.crate(cx, end - 0.4, [wide / 2 + 0.3, 0.42], height, { walkable: true })
+interface StairSpot {
+  /** Foot of the side wall. */
+  wall: number
+  side: number
+  /** Where the straight part of the wall begins at the back. */
+  back: number
+  /** Depth of the house. */
+  depth: number
+  height: number
 }
 
-/** A vaulted room whose drop-shaped arch faces the street; returns where its front stands. */
-function vault(m: Mason, look: Look, width: number, depth: number, height: number, at: Point, door: boolean): number {
+/** A stair along the side wall on three arches, each smaller than the last; at its head people step over the parapet. */
+function outsideStair(m: Mason, { earth, pale, trim }: Look, { wall, side, back, depth, height }: StairSpot): void {
+  const top = height + 0.36
+  const count = Math.round(top / 0.22)
+  const rise = top / count
+  const run = Math.min(0.34, Math.max(0.27, (depth - 0.6) / count))
+  const wide = 1.2
+  const cx = wall + side * (wide / 2 - 0.24)
+  const landing = 0.95
+  const long = landing + run * count
+  /** Height of the steps at a distance from the back. */
+  const line = (d: number): number => top - Math.max(0, ((d - landing) / run) * rise)
+  const middle = back + long / 2
+  const openings: Opening[] = [[0.98, 1.24, 1.45, 0.72], [2.42, 0.94, 0.86, 0.52], [3.5, 0.64, 0.42, 0.34]].map(([d = 0, width = 0, spring = 0, crown = 0]) => ({ at: d - long / 2, width, spring, rise: crown }))
+  m.set(arcade({ length: long - 0.1, height: (u) => Math.max(0.02, line(u + long / 2) - 0.12), thickness: wide, openings, course: (along, off) => [cx - off, middle + along], step: 0.8, detail: 8 }), pale, FINISH.earth)
+  // The landing is the last step.
+  for (let k = 0; k < count; k++) {
+    const deep = k === count - 1 ? run + landing : run
+    const z = back + landing + (count - k) * run - deep / 2
+    m.set(block(wide + 0.1, rise + 0.08, deep), pale, FINISH.plain, { at: [cx, k * rise - 0.08, z] })
+    m.crate(cx, z, [wide / 2 + 0.05, deep / 2 + 0.03], (k + 1) * rise, { walkable: true })
+  }
+  // Inside, a block takes the last step down to the roof.
+  const inner = wall - side * 0.85
+  m.set(block(0.7, 0.34, landing), pale, FINISH.plain, { at: [inner, height, back + landing / 2] })
+  m.crate(inner, back + landing / 2, [0.35, landing / 2], height + 0.34, { walkable: true, bottom: height - 0.5 })
+  // A jar to each arch.
+  jar(m, [cx + side * 0.1, 0, back + 0.96], 1.32, { shape: 1, color: earth, glaze: trim })
+  jar(m, [cx + side * 0.16, 0, back + 2.42], 0.9, { shape: 1, color: pale, glaze: earth })
+  jar(m, [cx + side * 0.24, 0, back + 3.5], 0.6, { shape: 0, color: earth, glaze: trim })
+}
+
+/** A vaulted room whose drop-shaped arch faces the street. */
+function vault(m: Mason, look: Look, width: number, depth: number, height: number, at: Point, door: boolean): Street {
   const { trim, body, earth, pale, rng } = look
   const [x, y, z] = at
   const shell = 0.42
   const crown = height * 1.42
   const o: Opening = { at: 0, width: width - shell * 2, spring: crown * 0.34, rise: crown * 0.66 - shell }
   const back = z - depth / 2
-  m.set(surround({ ...o, sill: undefined }, { border: shell, depth: depth - 0.5, off: 0, detail: 18 }), body, FINISH.earth, { at: [x, y, back] })
-  m.set(surround(o, { border: shell + 0.2, depth: 0.62, off: 0, detail: 18 }), pale, FINISH.plain, { at: [x, y, back + depth - 0.6] })
+  m.set(surround({ ...o, sill: undefined }, { border: shell, depth: depth - 0.6, off: 0, detail: 18, free: true }), body, FINISH.earth, { at: [x, y, back] })
+  m.set(surround(o, { border: shell + 0.2, depth: 0.62, off: 0, detail: 18, free: true }), pale, FINISH.plain, { at: [x, y, back + depth - 0.6] })
   const recess = 0.95
   const face = back + depth - recess
   m.set(pane(o, { detail: 18 }), body, FINISH.earth, { at: [x, y, face] })
@@ -210,8 +251,8 @@ function vault(m: Mason, look: Look, width: number, depth: number, height: numbe
   }
   eyeWindow(m, [x, y + crown * 0.5, back + 0.05], Math.PI, { radius: 0.4, trim: pale, lit: rng.chance(0.4) })
   // A keel of patinated metal along the ridge.
-  m.set(limb([[0, crown + 0.02, 0.1], [0, crown + 0.02, depth * 0.5], [0, crown + 0.02, depth - 0.1], [0, crown + 0.55, depth + 0.45]], [0.2, 0.2, 0.2, 0.06], { sides: 10, steps: 14 }), trim, FINISH.plain, { at: [x, y, back] })
-  return z + depth / 2
+  m.set(limb([[0, crown + 0.02, -0.1], [0, crown + 0.02, depth * 0.5], [0, crown + 0.02, depth - 0.1], [0, crown + 0.55, depth + 0.45]], [0.2, 0.2, 0.2, 0.06], { sides: 10, steps: 14 }), trim, FINISH.plain, { at: [x, y, back] })
+  return { front: z + depth / 2, wallAt: () => face }
 }
 
 /** A horn that catches the wind and leads it into the house. */
@@ -222,34 +263,27 @@ function windScoop(m: Mason, look: Look, at: Point, height: number, yaw: number)
   const side: Point = [Math.cos(yaw), 0, -Math.sin(yaw)]
   m.set(limb([p(0, 0), p(0, height * 0.4), p(0.02, height * 0.72), p(0.3, height * 0.93), p(0.95, height)], [r * 1.15, r * 0.9, r * 0.92, r * 1.25, r * 1.75], { sides: 18, steps: 18, side, joints: 3, open: true }), look.body, FINISH.earth)
   const mouth = p(0.99, height + 0.01)
-  m.set(turned([[r * 1.62, -0.12], [r * 1.98, -0.04], [r * 1.98, 0.12], [r * 1.6, 0.12], [r * 1.5, -0.02]], 20), look.trim, FINISH.plain, { at: mouth, yaw, pitch: Math.PI / 2 - 0.12 })
-  m.set(new THREE.CircleGeometry(r * 1.55, 20).rotateX(-Math.PI / 2), PAINT.night, FINISH.plain, { at: p(0.8, height - 0.01), yaw, pitch: Math.PI / 2 - 0.12, flat: true })
+  m.set(turned([[r * 1.5, -0.12], [r * 1.98, -0.04], [r * 1.98, 0.12], [r * 1.6, 0.12], [r * 1.5, -0.12]], 20), look.trim, FINISH.plain, { at: mouth, yaw, pitch: Math.PI / 2 - 0.12 })
+  m.set(new THREE.CircleGeometry(r * 1.62, 20).rotateX(-Math.PI / 2), PAINT.night, FINISH.plain, { at: p(0.92, height - 0.01), yaw, pitch: Math.PI / 2 - 0.12 })
 }
 
 /** A cloth over the door on two poles. */
-function shade(m: Mason, look: Look, color: string, front: number, height: number, side: number): void {
+function shade(m: Mason, look: Look, color: string, { front, wallAt }: Street, height: number, side: number): void {
   const reach = 2.5
   const w = 1.75
-  const high = Math.min(height - 0.25, 3.15)
-  const low = 2.35
+  const high = Math.min(height - 0.1, 3.3)
+  const low = Math.min(2.7, high - 0.35)
   const lean = side * 0.25
-  const a: Point = [-w, high, front - 0.12]
-  const b: Point = [w, high, front - 0.12]
+  const a: Point = [-w, high, wallAt(high) - 0.05]
+  const b: Point = [w, high, wallAt(high) - 0.05]
   const c: Point = [w * 1.12 + lean, low, front + reach]
   const d: Point = [-w * 1.12 + lean, low + 0.15, front + reach]
-  m.set(canopy([a, b, c, d], { sag: 0.32, stripes: 6, tints: [color, blend(color, PAINT.bone, 0.75)], hem: 0.3 }), '#ffffff', FINISH.cloth)
+  m.set(canopy([a, b, c, d], { sag: 0.24, stripes: 6, tints: [color, blend(color, PAINT.bone, 0.75)], hem: 0.3 }), '#ffffff', FINISH.cloth)
   for (const [px, py, pz] of [c, d]) {
     m.set(limb([[px + 0.06, -0.6, pz + 0.12], [px, py * 0.5, pz + 0.03], [px, py + 0.22, pz]], [0.085, 0.075, 0.06], { sides: 8, steps: 6 }), PAINT.wood)
     m.post(px, pz, 0.12, py)
   }
   dropLamp(m, [w * 0.5 + lean * 0.5, high - 0.42, front + reach * 0.45], 0.26, look.trim, true)
-}
-
-/** A tall water jar with a lid. */
-function jar(m: Mason, look: Look, at: Point): void {
-  m.set(turned([[0.2, -0.3], [0.24, 0], [0.42, 0.3], [0.46, 0.62], [0.36, 0.92], [0.2, 1.06], [0.25, 1.16]], 16, 1), look.earth, FINISH.plain, { at })
-  m.set(turned([[0.27, 1.14], [0.27, 1.2], [0.1, 1.28], [0.07, 1.4], [0, 1.44]], 14), look.trim, FINISH.plain, { at })
-  m.post(at[0], at[2], 0.44, at[1] + 1.4)
 }
 
 /** A shallow dish that gathers dew at night. */

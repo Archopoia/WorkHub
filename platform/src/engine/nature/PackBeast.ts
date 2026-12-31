@@ -34,6 +34,21 @@ const LEGS = [
   { side: -1, end: 1, beat: 0.75 },
 ] as const
 const DUTY = 0.66
+/** How much each joint of the neck gives when it nods. */
+const GIVE = [0.9, 0.7, 0.5] as const
+const RIGHT = new THREE.Vector3(1, 0, 0)
+
+interface Leg {
+  thigh: THREE.Bone
+  shank: THREE.Bone
+  foot: THREE.Bone
+  /** Where the foot is in this moment, relative to the animal: `floor` is the ground there, `swing` 0..1 how far it is in the air. */
+  x: number
+  z: number
+  floor: number
+  lift: number
+  swing: number
+}
 
 const NECK = [V(0, 2.74, 1.2), V(0, 2.86, 1.86), V(0, 2.42, 2.42), V(0, 1.86, 2.68)] as const
 const TAIL = [V(0, 2.86, -1.34), V(0, 2.42, -1.74), V(0, 1.86, -1.86)] as const
@@ -134,7 +149,7 @@ export class PackBeast {
   private readonly mesh: THREE.SkinnedMesh
   private readonly load: THREE.Mesh
   private readonly crate: number
-  private readonly bone: Record<'body' | 'head' | 'tail' | 'tailEnd' | 'bagL' | 'bagR', THREE.Bone> & { neck: THREE.Bone[]; legs: Array<{ thigh: THREE.Bone; shank: THREE.Bone; foot: THREE.Bone }> }
+  private readonly bone: Record<'body' | 'head' | 'tail' | 'tailEnd' | 'bagL' | 'bagR', THREE.Bone> & { neck: THREE.Bone[]; legs: Leg[] }
   private time: number
   private phase = 0
   private going = 0
@@ -182,16 +197,18 @@ export class PackBeast {
     this.mesh = rig.build(material)
     this.mesh.castShadow = this.mesh.receiveShadow = true
     const b = (i: number): THREE.Bone => rig.bones[i] as THREE.Bone
-    this.bone = { body: b(body), head: b(head), tail: b(t1), tailEnd: b(t2), bagL: b(bagL), bagR: b(bagR), neck: [b(n1), b(n2), b(n3)], legs: legs.map((l) => ({ thigh: b(l.thigh), shank: b(l.shank), foot: b(l.foot) })) }
+    this.bone = { body: b(body), head: b(head), tail: b(t1), tailEnd: b(t2), bagL: b(bagL), bagR: b(bagR), neck: [b(n1), b(n2), b(n3)], legs: legs.map((l) => ({ thigh: b(l.thigh), shank: b(l.shank), foot: b(l.foot), x: 0, z: 0, floor: 0, lift: 0, swing: 0 })) }
 
     const crates = modelCrates(seed)
     this.crate = crates.corners
     this.load = new THREE.Mesh(crates.geometry, material)
+    this.load.name = 'crates'
     this.load.castShadow = this.load.receiveShadow = true
     this.load.position.y = -SPINE
     this.bone.body.add(this.load)
     this.setLoad(0)
     this.object.name = 'pack beast'
+    this.mesh.name = 'beast'
     this.object.add(this.mesh)
     this.update(0)
   }
@@ -224,29 +241,34 @@ export class PackBeast {
     const cos = Math.cos(this.object.rotation.y)
     const sin = Math.sin(this.object.rotation.y)
     const base = this.object.position
-    const feet = LEGS.map(({ side, end, beat: offset }) => {
+    let mean = 0
+    let slope = 0
+    let bank = 0
+    for (let i = 0; i < 4; i++) {
+      const leg = legs[i] as Leg
+      const { side, end, beat: offset } = LEGS[i] as (typeof LEGS)[number]
       const c = (this.phase + offset) % 1
       const down = c < DUTY
       const s = down ? c / DUTY : (c - DUTY) / (1 - DUTY)
       const along = down ? 0.5 - s : smoothstep(0, 1, s) - 0.5
-      const x = side * (1.42 - 0.12 * go)
-      const z = end * 1.42 + 0.12 + along * step * DUTY * go
-      const lift = down ? 0 : Math.sin(s * Math.PI) * (0.3 + 0.1 * speed) * go
-      const wx = base.x + x * cos + z * sin
-      const wz = base.z - x * sin + z * cos
-      const floor = this.ground ? clamp(this.ground(wx, wz) - base.y, -1.6, 1.6) : 0
-      return { x, z, floor, lift, swing: down ? 0 : Math.sin(s * Math.PI) }
-    })
-    const mean = (pick: (i: number) => boolean): number => feet.reduce((sum, f, i) => sum + (pick(i) ? f.floor : 0), 0) / feet.filter((_, i) => pick(i)).length
-    const rise = Math.atan2(mean((i) => i > 1) - mean((i) => i < 2), 2.84)
-    const tilt = Math.atan2(mean((i) => i % 2 === 0) - mean((i) => i % 2 === 1), 2.7)
+      leg.x = side * (1.42 - 0.12 * go)
+      leg.z = end * 1.42 + 0.12 + along * step * DUTY * go
+      leg.swing = down ? 0 : Math.sin(s * Math.PI)
+      leg.lift = leg.swing * (0.3 + 0.1 * speed) * go
+      leg.floor = this.ground ? clamp(this.ground(base.x + leg.x * cos + leg.z * sin, base.z - leg.x * sin + leg.z * cos) - base.y, -1.6, 1.6) : 0
+      mean += leg.floor / 4
+      slope += (end * leg.floor) / 2
+      bank += (side * leg.floor) / 2
+    }
+    const rise = Math.atan2(slope, 2.84)
+    const tilt = Math.atan2(bank, 2.7)
 
     // The hammock: it sinks and rolls a little with every step.
-    body.position.set(0.05 * Math.sin(beat) * go, SPINE + mean(() => true) + 0.06 * Math.cos(beat * 2 + 0.6) * go + 0.018 * Math.sin(t * 1.4) * (1 - go), 0)
+    body.position.set(0.05 * Math.sin(beat) * go, SPINE + mean + 0.06 * Math.cos(beat * 2 + 0.6) * go + 0.018 * Math.sin(t * 1.4) * (1 - go), 0)
     body.rotation.set(-rise * 0.8 + 0.02 * Math.sin(beat * 2) * go, 0.03 * Math.sin(beat) * go, tilt * 0.7 + 0.045 * Math.sin(beat + 0.4) * go)
     body.updateMatrix()
-
-    legs.forEach((leg, i) => this.stand(leg, i, feet[i] as (typeof feet)[number]))
+    this.back.copy(body.quaternion).invert()
+    for (let i = 0; i < 4; i++) this.stand(legs[i] as Leg, LEGS[i] as (typeof LEGS)[number])
 
     // The neck swings against the steps; at rest it looks about, and now and then sniffs the sand.
     const wander = noise2(t * 0.13, 2.7, this.seed + 3)
@@ -267,9 +289,7 @@ export class PackBeast {
     const ease = 1 - Math.exp(-2.4 * dt)
     this.look += (aim - this.look) * ease
     this.nod += (dip - this.nod) * ease
-    neck.forEach((bone, i) => {
-      bone.rotation.set(this.nod * [0.9, 0.7, 0.5][i]! + 0.05 * Math.sin(beat * 2 - i * 0.7) * go, this.look * 0.3, 0.03 * Math.sin(beat - i * 0.6) * go, 'YXZ')
-    })
+    for (let i = 0; i < 3; i++) (neck[i] as THREE.Bone).rotation.set(this.nod * (GIVE[i] as number) + 0.05 * Math.sin(beat * 2 - i * 0.7) * go, this.look * 0.3, 0.03 * Math.sin(beat - i * 0.6) * go, 'YXZ')
     head.rotation.set(-this.nod * 1.4 + 0.05 * Math.sin(beat * 2 - 2) * go, this.look * 0.28, 0.1 * noise2(t * 0.2, 4.4, this.seed + 5), 'YXZ')
 
     tail.rotation.set(0.12 * Math.sin(t * 0.8), 0, 0.2 * Math.sin(t * 1.3 + this.seed) + 0.12 * Math.sin(beat) * go)
@@ -286,12 +306,10 @@ export class PackBeast {
   }
 
   /** Bends one leg so that its foot stands where it should and its knee points up and out. */
-  private stand(leg: { thigh: THREE.Bone; shank: THREE.Bone; foot: THREE.Bone }, i: number, step: { x: number; z: number; floor: number; lift: number; swing: number }): void {
-    const { side, end } = LEGS[i] as (typeof LEGS)[number]
-    const { hip, foot, knee, reach, pole, axis, basis, q, q2, back } = this
-    const body = this.bone.body
-    hip.copy(leg.thigh.position).applyMatrix4(body.matrix)
-    foot.set(step.x, step.floor + step.lift + ANKLE, step.z)
+  private stand(leg: Leg, { side, end }: (typeof LEGS)[number]): void {
+    const { hip, foot, knee, reach, pole, axis, q, q2, back } = this
+    hip.copy(leg.thigh.position).applyMatrix4(this.bone.body.matrix)
+    foot.set(leg.x, leg.floor + leg.lift + ANKLE, leg.z)
     reach.subVectors(foot, hip)
     const d = clamp(reach.length(), SHANK - THIGH + 0.04, SHANK + THIGH - 0.04)
     reach.normalize()
@@ -301,19 +319,18 @@ export class PackBeast {
     foot.copy(hip).addScaledVector(reach, d)
     axis.crossVectors(reach, pole).normalize()
     // Thigh: +y runs from hip to knee. Shank: -y runs from knee to ankle.
-    const frame = (up: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion => {
-      const forward = pole.crossVectors(axis, up).normalize()
-      return out.setFromRotationMatrix(basis.makeBasis(axis, up, forward))
-    }
-    const toKnee = reach.subVectors(knee, hip).normalize()
-    frame(toKnee, q)
-    back.copy(body.quaternion).invert()
+    this.frame(reach.subVectors(knee, hip).normalize(), q)
     leg.thigh.quaternion.copy(back).multiply(q)
-    const toHeel = reach.subVectors(knee, foot).normalize()
-    frame(toHeel, q2)
+    this.frame(reach.subVectors(knee, foot).normalize(), q2)
     leg.shank.quaternion.copy(q.invert()).multiply(q2)
     // The foot stays flat, and droops while it swings.
-    leg.foot.quaternion.copy(q2.invert()).multiply(q.setFromAxisAngle(axis.set(1, 0, 0), step.swing * 0.5))
+    leg.foot.quaternion.copy(q2.invert()).multiply(q.setFromAxisAngle(RIGHT, leg.swing * 0.5))
+  }
+
+  /** Rotation of a bone that points along `up` and bends around the axis of its leg. */
+  private frame(up: THREE.Vector3, out: THREE.Quaternion): void {
+    const forward = this.pole.crossVectors(this.axis, up).normalize()
+    out.setFromRotationMatrix(this.basis.makeBasis(this.axis, up, forward))
   }
 }
 

@@ -1,8 +1,8 @@
 import { PAINT } from '@/engine/kit/paint'
 import { turned } from '@/engine/kit/shapes'
 import { collar, dropLamp, eyeWindow } from './fittings'
-import { blend, limb, polar, revolve, ring, smoothProfile, TAU, type Point } from './forms'
-import { FINISH, type Mason } from './Mason'
+import { blend, limb, polar, revolve, smoothProfile, TAU, type Point } from './forms'
+import { FINISH, underside, type Mason } from './Mason'
 import { green, shrub, tree, vine } from './planting'
 
 /**
@@ -12,8 +12,10 @@ import { green, shrub, tree, vine } from './planting'
  */
 export type BuildingStyle = 'shell' | 'spire' | 'garden' | 'dock' | 'cluster'
 
+/** All five building languages, for choosing one by number. */
 export const BUILDING_STYLES: readonly BuildingStyle[] = ['shell', 'spire', 'garden', 'dock', 'cluster']
 
+/** The colours a building language works with. */
 export interface StyleColors {
   main: string
   second: string
@@ -54,7 +56,7 @@ export function needle(m: Mason, at: Point, height: number, radius: number, { ma
   return at[1] + height + radius * 0.45
 }
 
-export interface LilyOptions {
+interface LilyOptions {
   seed?: number
   /** Height of the tree in the bowl, 0 for shrubs only. */
   tree?: number
@@ -87,7 +89,7 @@ export function lily(m: Mason, at: Point, height: number, radius: number, { main
     { at },
   )
   m.set(collar(stem * 1.05, stem * 0.3, stem * 0.9, 16), second, FINISH.plain, { at: [x, y + height * 0.68, z] })
-  m.set(revolve([[radius * 0.9, height + 0.16], [radius * 0.6, height + 0.3], [0, height + 0.36]], { sides: 24 }), PAINT.leaf, FINISH.plain, { at, flat: true })
+  m.set(revolve([[radius * 0.9, height + 0.16], [radius * 0.6, height + 0.3], [0, height + 0.36]], { sides: 24 }), PAINT.leaf, FINISH.plain, { at })
   const count = Math.max(3, Math.round(radius))
   for (let k = 0; k < count; k++) {
     const a = (k / count) * TAU + seed
@@ -101,10 +103,12 @@ export function lily(m: Mason, at: Point, height: number, radius: number, { main
     const p = polar(radius * 0.99, a)
     vine(m, [x + p[0], y + height + 0.22, z + p[2]], height * (0.18 + 0.12 * Math.abs(Math.sin(k * 1.9 + seed))), green(k + 1), k + seed)
   }
-  m.post(x, z, stem * 1.35, y + height * 0.8)
+  m.post(x, z, stem * 1.5, y + height * 0.8)
+  m.post(x, z, radius * 0.55, y + height * 0.96, { bottom: underside(y + height * 0.86) })
+  m.post(x, z, radius * 0.97, y + height + 0.3, { bottom: underside(y + height * 0.95) })
 }
 
-export interface PodOptions {
+interface PodOptions {
   body: string
   cap: string
   trim: string
@@ -115,13 +119,14 @@ export interface PodOptions {
   seed?: number
 }
 
-/** A room of raised earth with a glazed cap, as swallows would build it. */
+/** A room of raised earth with a glazed cap, as swallows would build it; above the ground it hangs on like a nest. */
 export function pod(m: Mason, at: Point, radius: number, height: number, options: PodOptions): void {
   const { body, cap, trim, window, lit = false, chimney = false, seed = 1 } = options
   const [x, y, z] = at
   const wobble = (a: number): number => 1 + 0.035 * Math.sin(a * 2 + seed) + 0.03 * Math.sin(a * 3 - seed * 2)
-  const profile = [[0.98, -0.5], [1.05, 0], [1.03, 0.3], [0.93, 0.56], [0.74, 0.78], [0.5, 0.92]] as const
-  m.set(revolve(profile.map(([r, t]) => [r * radius, t < 0 ? -1.6 : t * height]), { sides: 22, shape: wobble, angle: 0.9 }), body, FINISH.earth, { at })
+  const foot = y > 0 ? ([[0.12, -0.95], [0.6, -0.72], [0.94, -0.3]] as const).map(([r, t]) => [r * radius, t * radius] as const) : [[0.98 * radius, -1.6] as const]
+  const wall = [[1.05, 0], [1.03, 0.3], [0.93, 0.56], [0.74, 0.78], [0.5, 0.92]] as const
+  m.set(revolve([...foot, ...wall.map(([r, t]) => [r * radius, t * height] as const)], { sides: 22, shape: wobble, angle: 0.9 }), body, FINISH.earth, { at })
   m.set(revolve([[0.58, 0.87], [0.56, 0.93], [0.4, 0.99], [0.16, 1.04], [0, 1.05]].map(([r, t]) => [(r as number) * radius, (t as number) * height] as const), { sides: 18, gores: 6, shape: wobble, angle: 0.8 }), cap, FINISH.plain, { at })
   if (window !== undefined) {
     const [wx, , wz] = polar(radius * 0.955 * wobble(window), window)
@@ -130,11 +135,6 @@ export function pod(m: Mason, at: Point, radius: number, height: number, options
   if (chimney) {
     const h = height * 0.42
     m.set(limb([[x, y + height * 0.9, z], [x, y + height + h * 0.6, z], [x + 0.05, y + height + h, z]], [radius * 0.2, radius * 0.13, radius * 0.16], { sides: 10, steps: 6 }), trim)
-    m.set(turned([[radius * 0.12, 0], [radius * 0.3, 0.1], [radius * 0.12, 0.42], [0, 0.6]], 12), cap, FINISH.plain, { at: [x + 0.05, y + height + h + 0.12, z] })
+    m.set(turned([[0, -0.02], [radius * 0.3, 0.1], [radius * 0.12, 0.42], [0, 0.6]], 12), cap, FINISH.plain, { at: [x + 0.05, y + height + h + 0.12, z] })
   }
-}
-
-/** A round fender of rope or metal hung on a wall. */
-export function hoop(m: Mason, at: Point, yaw: number, radius: number, thick: number, color: string): void {
-  m.set(ring({ inner: radius - thick, outer: radius, bottom: -thick * 0.5, top: thick * 0.5, sides: 22 }), color, FINISH.plain, { at, yaw, pitch: Math.PI / 2 })
 }

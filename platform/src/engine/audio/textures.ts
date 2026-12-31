@@ -1,5 +1,5 @@
 import type { Rng } from '@/core/rng'
-import { balance, BRIGHT, bubble, bump, DARK, ease, Filter, finish, grains, hertz, lay, MELLOW, pink, resonate, seamless, strike, swell, take, tape, wander, white, type Take } from './dsp'
+import { balance, BRIGHT, bubble, bump, DARK, ease, Filter, grains, hertz, lay, MELLOW, pink, resonate, scale, seamless, strike, swell, take, tape, wander, white, type Take } from './dsp'
 import { body, MATTER } from './matter'
 
 /**
@@ -26,8 +26,8 @@ export function air({ bright }: { bright: boolean }, rng: Rng): Take {
   return loop(out, rate)
 }
 
-/** Sand on the move: countless dry grains, denser and thinner by turns. */
-export function drift(_: object, rng: Rng): Take {
+/** Sand on the move: countless dry grains, denser and thinner by turns. The wind lifts fine ones, a hull throws up heavy ones. */
+export function drift({ heavy }: { heavy: boolean }, rng: Rng): Take {
   const out = tape(BRIGHT, 8)
   const slow = wander(rng, 400, 2.4)
   let level = 0.5
@@ -35,14 +35,14 @@ export function drift(_: object, rng: Rng): Take {
   grains(out, BRIGHT, rng, () => {
     if (k++ % 8 === 0) level = 0.55 + 0.45 * slow()
     return 3600 * level
-  }, 3600, { low: 2100, high: 8200, short: 0.00014, long: 0.0008, gain: 1, spread: 3 })
+  }, 3600, heavy ? { low: 700, high: 6000, short: 0.0002, long: 0.0012, gain: 1, spread: 3 } : { low: 2100, high: 8200, short: 0.00014, long: 0.0008, gain: 1, spread: 3 })
   const hiss = white(rng)
-  const band = new Filter('band', BRIGHT, 4300, 0.7)
+  const band = heavy ? new Filter('band', BRIGHT, 1100, 0.4) : new Filter('band', BRIGHT, 4300, 0.7)
   for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + band.run(hiss()) * 0.05
   return loop(out, BRIGHT)
 }
 
-export type Flow = 'stream' | 'fall' | 'pool'
+type Flow = 'stream' | 'fall' | 'pool'
 
 /** Running water, built bubble by bubble. */
 export function flow({ kind }: { kind: Flow }, rng: Rng): Take {
@@ -122,13 +122,12 @@ export function embers(_: object, rng: Rng): Take {
     strike(out, MELLOW, at, body(MATTER.wood, rng.range(300, 420), rng, 0.08, 0.5), 0.0007, rng.range(0.5, 1))
   }
   const hiss = pink(rng)
-  const low = new Filter('low', MELLOW, 150)
+  const draught = new Filter('band', MELLOW, 230, 0.5)
   const breath = wander(rng, MELLOW, 3.2)
-  for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + low.run(hiss()) * (0.42 + 0.3 * breath())
+  for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + draught.run(hiss()) * (0.3 + 0.22 * breath())
   new Filter('high', MELLOW, 24).over(out)
   // Crackle is all peaks: scaling by body would drown the hearth, so it keeps its own level.
-  const folded = seamless(out, MELLOW, 1)
-  return take(MELLOW, finish(folded, MELLOW, 0.9, 0.0001, 0.0001))
+  return take(MELLOW, scale(seamless(out, MELLOW, 1), 0.9))
 }
 
 /** Dry leaves and reeds touching. */
@@ -222,7 +221,7 @@ export function insects({ night }: { night: boolean }, rng: Rng): Take {
       const t = i / rate
       thread[i] = Math.sin(TURN * hertz(100) * t) * (0.5 + 0.5 * Math.sin(TURN * 31 * t)) ** 2 * here(t)
     }
-    sing(0.68, thread, 0.12)
+    sing(0.68, thread, 0.05)
   } else {
     // Three of them rub their wings by turns, in long breaths that swell and stop.
     for (const [hz, pan, beat, gain] of [[4150, 0.2, 74, 1], [4900, 0.82, 96, 0.6], [3550, 0.5, 58, 0.45]] as const) {

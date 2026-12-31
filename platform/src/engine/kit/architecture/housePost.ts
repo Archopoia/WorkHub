@@ -10,6 +10,7 @@ import { Mason } from './Mason'
 import { STYLE_COLORS, type BuildingStyle, type StyleColors } from './motifs'
 import { yard } from './yard'
 
+/** Building language and colours of a House. */
 export interface HousePostOptions {
   style?: BuildingStyle
   main?: string
@@ -20,12 +21,13 @@ export interface HousePostOptions {
   water?: boolean
 }
 
+/** A House with the places for its spring, its banners and its people. */
 export interface HousePost extends Prop {
   /** Middle of the basin's floor, where the spring rises. */
   spring: THREE.Vector3
   /** Marked places on the forecourt where a banner is planted. */
   banner: THREE.Vector3[]
-  /** On the threshold of the door. */
+  /** In front of the door, with room for somebody to stand. */
   door: THREE.Vector3
   /** Good places for people around the basin. */
   stand: THREE.Vector3[]

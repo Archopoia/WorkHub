@@ -1,5 +1,5 @@
 import type { Rng } from '@/core/rng'
-import { BRIGHT, bump, contour, DARK, ease, Filter, finish, grains, hertz, lay, MELLOW, mix, pink, readWave, strike, swell, take, tape, warm, wave, type Mode, type Take } from './dsp'
+import { BRIGHT, bump, contour, DARK, ease, Filter, finish, grains, hertz, lay, MELLOW, mix, pink, readWave, strike, swell, take, tape, wander, warm, wave, type Mode, type Take } from './dsp'
 import { body, doubled, MATTER } from './matter'
 import { breeze } from './steps'
 
@@ -7,6 +7,32 @@ import { breeze } from './steps'
  * Signals people send across a landscape. Tuned ones use only A, B, D and E, the four notes
  * that every region's scale contains, so a signal never quarrels with the music.
  */
+
+/** Two fingers in the mouth, as one calls a herd: a quick leap up, a breath, then a long note that is let fall. */
+export function whistleCall(_: object, rng: Rng): Take {
+  const rate = BRIGHT
+  const out = tape(rate, 1.15)
+  const pitch = contour([[0, 84], [0.12, 95], [0.23, 95], [0.27, 89], [0.38, 98], [0.62, 98], [1, 86]])
+  const breath = contour([[0, 0], [0.035, 0.75], [0.2, 0.9], [0.255, 0.06], [0.33, 0.9], [0.6, 1], [0.9, 0.34], [1.04, 0]])
+  const hiss = pink(rng)
+  const lips = new Filter('band', rate, 2000, 4)
+  const spit = new Filter('band', rate, 4600, 0.7)
+  const unsteady = wander(rng, rate, 11)
+  const off = rng.range(-0.25, 0.25)
+  const pace = rng.range(0.94, 1.06)
+  let phase = 0
+  for (let i = 0; i < out.length; i++) {
+    const t = (i / rate) * pace
+    const p = breath(t)
+    const hz = hertz(pitch(t) + off + 0.14 * unsteady())
+    if (i % 32 === 0) lips.tune(hz, 4)
+    phase += hz / rate
+    const x = phase * Math.PI * 2
+    const n = hiss()
+    out[i] = p * (0.7 * Math.sin(x) + 0.055 * p * Math.sin(2 * x) + 0.02 * Math.sin(3 * x) + 0.9 * lips.run(n) + 0.3 * spit.run(n))
+  }
+  return take(rate, finish(out, rate, 1, 0.004, 0.05))
+}
 
 /** A horn's pressure decides its colour: soft is round, loud is brassy. Both share one phase. */
 function brass(hz: number): { soft: Float32Array; loud: Float32Array } {
@@ -103,18 +129,22 @@ export function bowl({ step }: { step: number }, rng: Rng): Take {
   const ring = 7 * (220 / hz) ** 0.4
   const out = tape(rate, Math.min(7, ring + 0.5))
   const modes: Mode[] = [
+    { hz: hz / 2, ring: ring * 0.5, gain: 0.22 },
     { hz, ring, gain: 1 },
-    { hz: hz * 2.71, ring: ring * 0.55, gain: 0.55 },
-    { hz: hz * 5.15, ring: ring * 0.3, gain: 0.3 },
-    { hz: hz * 8.2, ring: ring * 0.16, gain: 0.16 },
-    { hz: hz * 11.8, ring: ring * 0.09, gain: 0.1 },
+    { hz: hz * 2.71, ring: ring * 0.7, gain: 0.78 },
+    { hz: hz * 5.15, ring: ring * 0.4, gain: 0.46 },
+    { hz: hz * 8.2, ring: ring * 0.2, gain: 0.24 },
+    { hz: hz * 11.8, ring: ring * 0.11, gain: 0.14 },
   ]
   strike(out, rate, 0.004, doubled(modes, rng, 0.5, 1.6), 0.0006, 0.8)
   strike(out, rate, 0.004, body(MATTER.wood, 190, rng, 0.05, 0.5), 0.0012, 0.2)
   return take(rate, finish(out, rate, 1, 0.002, 1.6))
 }
 
-/** Six alarms that share nothing: material, register, rhythm and direction all differ. */
+/**
+ * Six alarms that share nothing: material, register, rhythm and direction all differ, so that
+ * a hum in one's head is enough to tell them apart. Only their loudness is the same.
+ */
 const ALARMS: ReadonlyArray<(rng: Rng) => Take> = [
   // Wooden clapper: knock-knock-knock, knock-knock-knock.
   (rng) => {
@@ -125,7 +155,7 @@ const ALARMS: ReadonlyArray<(rng: Rng) => Take> = [
       strike(out, BRIGHT, at, body(MATTER.wood, 205, rng, 0.03, 0.7), 0.0011, 0.5)
       lay(out, BRIGHT, at - 0.002, breeze(rng, 0.03, 1900, 0.8, (t) => swell(t - 0.002, 0.0005, 0.004), 6000), 0.4)
     }
-    return take(BRIGHT, finish(out, BRIGHT, 1, 0.002, 0.3))
+    return take(BRIGHT, finish(warm(finish(out, BRIGHT, 1, 0.002, 0.3), 2.2), BRIGHT))
   },
   // Pressure whistle: two breathy pipes that climb.
   (rng) => {
@@ -160,14 +190,14 @@ const ALARMS: ReadonlyArray<(rng: Rng) => Take> = [
     }
     return take(BRIGHT, finish(out, BRIGHT, 1, 0.002, 0.5))
   },
-  // Bass reed: a rough pair of notes that sinks.
+  // Bass reed: two short blasts and a long one that has sunk.
   (rng) => {
     const rate = MELLOW
-    const out = tape(rate, 1.95)
-    const notes = [{ at: 0.01, pitch: 50, length: 0.62 }, { at: 0.86, pitch: 45, length: 0.78 }]
+    const out = tape(rate, 1.85)
+    const notes = [{ at: 0.01, pitch: 50, length: 0.13 }, { at: 0.31, pitch: 50, length: 0.13 }, { at: 0.61, pitch: 45, length: 0.98 }]
     for (const n of notes) {
       const hz = hertz(n.pitch)
-      const reed = wave((h) => h ** -0.85 * (1 + 1.6 * bump(h * hz, 620, 200)) * Math.exp((-h * hz) / 1500), Math.floor(4200 / hz), null)
+      const reed = wave((h) => h ** -0.7 * (1 + 2.6 * bump(h * hz, 640, 210) + 1.4 * bump(h * hz, 1250, 300)) * Math.exp((-h * hz) / 1700), Math.floor(4200 / hz), null)
       for (const cents of [-22, 19]) {
         let phase = rng.next()
         for (let i = 0; i < (n.length + 0.2) * rate; i++) {
@@ -175,7 +205,7 @@ const ALARMS: ReadonlyArray<(rng: Rng) => Take> = [
           phase += (hz * 2 ** ((cents / 100 - 0.5 * Math.exp(-t / 0.05)) / 12)) / rate
           phase -= Math.floor(phase)
           const k = Math.round(n.at * rate) + i
-          if (k < out.length) out[k] = (out[k] as number) + readWave(reed, phase) * ease(0, 0.045, t) * (1 - ease(n.length - 0.08, n.length + 0.18, t)) * (0.82 + 0.18 * Math.sin(t * 6.283 * 24))
+          if (k < out.length) out[k] = (out[k] as number) + readWave(reed, phase) * ease(0, 0.035, t) * (1 - ease(n.length - 0.05, n.length + 0.12, t)) * (0.82 + 0.18 * Math.sin(t * 6.283 * 24))
         }
       }
     }
@@ -196,21 +226,22 @@ const ALARMS: ReadonlyArray<(rng: Rng) => Take> = [
         t += rng.range(0.9, 1.1) / pace(t)
       }
     }
-    return take(BRIGHT, finish(out, BRIGHT, 1, 0.002, 0.15))
+    return take(BRIGHT, finish(warm(finish(out, BRIGHT, 1, 0.002, 0.15), 2.6), BRIGHT))
   },
-  // Glass drops running down a stair, twice.
+  // Glass: five slow drops down a wide stair.
   (rng) => {
     const out = tape(BRIGHT, 2.2)
-    for (let k = 0; k < 10; k++) {
-      const hz = hertz([95, 93, 88, 86, 83][k % 5] as number)
-      const at = 0.01 + k * 0.088 + (k > 4 ? 0.3 : 0)
-      strike(out, BRIGHT, at, doubled([{ hz, ring: 0.8, gain: 1 }, { hz: hz * 2.32, ring: 0.3, gain: 0.32 }, { hz: hz * 4.25, ring: 0.12, gain: 0.14 }], rng, 1, 3), 0.0007, 0.6)
+    for (const [k, pitch] of [100, 95, 93, 88, 86].entries()) {
+      const hz = hertz(pitch)
+      const at = 0.01 + k * 0.22
+      strike(out, BRIGHT, at, doubled([{ hz, ring: 1.3, gain: 1 }, { hz: hz * 2.32, ring: 0.4, gain: 0.32 }, { hz: hz * 4.25, ring: 0.14, gain: 0.14 }], rng, 1, 3), 0.0007, 0.6)
       grains(out, BRIGHT, rng, (t) => 700 * bump(t, at + 0.004, 0.003), 700, { low: 3000, high: 8000, short: 0.0005, long: 0.002, gain: 0.08, spread: 1.5 })
     }
     return take(BRIGHT, finish(out, BRIGHT, 1, 0.002, 0.6))
   },
 ]
 
+/** One of six signals that nobody can mistake for another. */
 export function alarmCall({ kind }: { kind: number }, rng: Rng): Take {
   return (ALARMS[((Math.round(kind) % ALARMS.length) + ALARMS.length) % ALARMS.length] as (rng: Rng) => Take)(rng)
 }
@@ -224,10 +255,12 @@ function tongue(out: Float32Array, rng: Rng, at: number, pitch: number, force: n
     { hz: hz * 2.02, ring: 0.3, gain: 0.1 },
     { hz: hz * 5.43, ring: 0.11, gain: 0.24 },
   ], felt, force)
-  strike(out, BRIGHT, at, body(MATTER.wood, 236, rng, 0.05, 0.5), 0.0016, 0.34 * force)
+  strike(out, BRIGHT, at, body(MATTER.wood, 236, rng, 0.05, 0.5), 0.0011, 0.34 * force)
+  // The nail that lets go of it.
+  lay(out, BRIGHT, at - 0.002, breeze(rng, 0.03, 2300, 0.7, (t) => swell(t - 0.002, 0.0006, 0.0035), 6000), 0.5 * force)
 }
 
-export type Touch = 'focus' | 'confirm' | 'back'
+type Touch = 'focus' | 'confirm' | 'back'
 
 /** The interface answers like a small wooden instrument: a fingertip, a rising fifth, a falling one. */
 export function touch({ kind }: { kind: Touch }, rng: Rng): Take {
@@ -239,8 +272,8 @@ export function touch({ kind }: { kind: Touch }, rng: Rng): Take {
     tongue(out, rng, 0.006, 69, 0.72, 0.0018)
     tongue(out, rng, 0.088, 76, 1, 0.0016)
   } else {
-    tongue(out, rng, 0.006, 64, 0.85, 0.0034)
-    tongue(out, rng, 0.082, 57, 1, 0.0042)
+    tongue(out, rng, 0.006, 64, 0.85, 0.0022)
+    tongue(out, rng, 0.082, 57, 1, 0.0024)
   }
   return take(BRIGHT, finish(out, BRIGHT, 1, 0.002, 0.08))
 }

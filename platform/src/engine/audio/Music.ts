@@ -5,14 +5,14 @@ import { order, type Order } from './recipes'
 import { bloom, compose, groundOf, type Act, type Bloom, type Note, type Phrase } from './score'
 
 /** Loudness of the whole orchestra. */
-const ORCHESTRA = 0.66
+const ORCHESTRA = 0.58
 const STILLNESS = 0.085
 /** Phrases are written this long before they sound, so every note is baked in time. */
 const FORESIGHT = 5
 /** Notes further away than this are not baked yet, so that the shelf never overflows. */
-const HORIZON = 12
-/** Notes are handed to the audio clock this long before they sound. */
-const AHEAD = 0.35
+const HORIZON = 8
+/** Notes are handed to the audio clock this long before they sound; so long may the game hang without a hole in the music. */
+const AHEAD = 0.6
 /** Silence after a change of act, before the new music begins. */
 const BREATH: Record<Act, number> = { calm: 2.5, travel: 1.2, work: 0, tension: 0.8, wonder: 0.3, rest: 2 }
 /** Peace after a spring has come back. */
@@ -102,7 +102,7 @@ export class Music {
     const c = this.desk.context
     const group: Group = { dry: c.createGain(), wet: c.createGain() }
     group.dry.connect(this.desk.bus.music)
-    group.wet.connect(this.desk.hall)
+    group.wet.connect(this.desk.echo.music)
     this.group = group
     phrase.notes.forEach((note, i) => {
       const { instrument, pitch, length, force } = note
@@ -121,8 +121,8 @@ export class Music {
       const late = now - w.start
       if (buffer) {
         const { gain, pan: side, room } = w.note
-        // Something slow may slip in late; something struck may not.
-        if (late < (w.note.length > 1.5 ? 1.2 : 0.09)) this.desk.play(buffer, { bus: 'music', gain: gain * ORCHESTRA, at: w.start, pan: side, room, through: w.group })
+        // Something slow may slip in late; something struck may not. What stands in the middle needs no panner.
+        if (late < (w.note.length > 1.5 ? 1.2 : 0.09)) this.desk.play(buffer, { bus: 'music', gain: gain * ORCHESTRA, at: w.start, pan: side || undefined, room, through: w.group })
       } else if (late < 1.2) {
         if (w.start < now + HORIZON) this.foundry.want(w.what, w.start)
         this.waiting[kept++] = w

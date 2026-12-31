@@ -25,6 +25,8 @@ export interface Doings {
 /** Things that sound for as long as they run: the skiff, the glider, a jar being filled, a fire. */
 export class Devices {
   private pace = 0
+  /** 0..1, how much the pace is changing. */
+  private thrill = 0
   private filled = 0
   private before = 0
   private readonly sand: Endless
@@ -42,7 +44,7 @@ export class Devices {
 
   constructor(desk: Desk, foundry: Foundry, rng: Rng) {
     const { bus } = desk
-    this.sand = new Endless(desk, foundry, order('drift', {}, 'skiff'), rng.fork('sand'))
+    this.sand = new Endless(desk, foundry, order('drift', { heavy: true }), rng.fork('sand'))
     this.hull = new Endless(desk, foundry, order('air', { bright: false }), rng.fork('hull'))
     this.cloth = new Endless(desk, foundry, order('canvas', {}), rng.fork('cloth'))
     this.pouring = new Endless(desk, foundry, order('pouring', {}), rng.fork('jar'), { length: 4, overlap: 1, stray: 0.03 })
@@ -60,27 +62,31 @@ export class Devices {
     const dt = limit(now - this.before, 0, 0.2)
     this.before = now
     const riding = ride !== null
-    this.pace += (limit((ride ?? 0) / FASTEST, 0, 1) - this.pace) * (1 - Math.exp(-dt / 0.18))
+    const change = limit((ride ?? 0) / FASTEST, 0, 1) - this.pace
+    this.pace += change * (1 - Math.exp(-dt / 0.18))
+    const stir = limit(Math.abs(change) * 14, 0, 1)
+    this.thrill += (stir - this.thrill) * (1 - Math.exp(-dt / (stir > this.thrill ? 0.2 : 2)))
     const v = this.pace
     const bump = 0.5 + 0.5 * noise2(now * 7.3, 0.5, SEED)
     const drift = 0.5 + 0.5 * noise2(now * 1.1, 8.5, SEED)
-    this.spray.set(now, 0.24 * v ** 1.25 * (0.55 + 0.6 * drift), 1150 + 1900 * v, 0.6)
-    this.rumble.set(now, 0.42 * ease(0.02, 0.75, v) * (0.35 + 0.9 * bump), 120 + 150 * v + 90 * bump, 2)
-    const hum = riding ? 0.075 * (0.4 + 0.6 * ease(0, 0.6, v)) : 0
+    this.spray.set(now, 0.26 * v * (0.55 + 0.6 * drift), 700 + 1700 * v, 0.5)
+    this.rumble.set(now, 0.21 * ease(0.02, 0.75, v) * (0.35 + 0.9 * bump), 130 + 200 * v + 110 * bump, 1)
+    // The keel sings while the pace changes; on a long steady ride it only hums to itself.
+    const hum = riding ? 0.055 * (0.4 + 0.6 * ease(0, 0.6, v)) * mix(0.1 + 0.25 * drift, 1, this.thrill) : 0
     this.keel.layer.set(now, hum, 420 + 900 * v, -2)
-    // The keel climbs from D to A as the skiff gathers speed, and wavers a little on rough sand.
+    // It climbs from D to A as the skiff gathers speed, and wavers a little on rough sand.
     const hz = KEEL * 2 ** ((7 * ease(0.05, 0.9, v) + 0.16 * (drift - 0.5) * v) / 12)
     this.keel.voices.forEach((k, i) => k.turn(hz * ([1, 1.0045, 2.003][i] as number), now))
     this.sand.tick(now, this.spray.loudness > 0.002)
     this.hull.tick(now, this.rumble.loudness > 0.002)
 
-    const cloth = gliding ? 0.5 + 0.25 * drift : riding ? 0.24 * v : 0
+    const cloth = gliding ? 0.32 + 0.16 * drift : riding ? 0.16 * v : 0
     this.sail.set(now, cloth, 1500 + 1500 * drift, -2)
     this.cloth.tick(now, cloth > 0.002)
 
     // A jar sounds higher the fuller it gets.
     this.filled = jar ? Math.min(1, this.filled + dt / 9) : 0
-    this.pouring.tick(now, this.jar.follow(now, jar, 0.34, mix(480, 1500, this.filled ** 1.4), 3.2))
+    this.pouring.tick(now, this.jar.follow(now, jar, 0.17, mix(380, 1700, this.filled ** 1.5), 4.5))
     this.embers.tick(now, this.hearth.follow(now, fire, 0.36, 6500, -3))
   }
 }
@@ -102,7 +108,7 @@ class Spot {
     out.connect(desk.bus.effects)
     const wet = c.createGain()
     wet.gain.value = 0.5
-    layer.out.connect(wet).connect(desk.room)
+    layer.out.connect(wet).connect(desk.echo.effects)
   }
 
   /** Sets level and side for the listener; tells whether there is anything to hear. */

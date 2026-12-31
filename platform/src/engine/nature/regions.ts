@@ -3,7 +3,7 @@ import { noise2 } from '@/world/noise'
 import { blend } from './Sculpt'
 
 /** What a compass region grows and what its rock looks like. Region k lies around the direction k * 45 degrees. */
-export interface RegionNature {
+interface RegionNature {
   /** Relative frequency of the tall trees. */
   trees: { palm: number; umbrella: number; bottle: number }
   /** Relative frequency of the plants at the edge of the green. */
@@ -128,15 +128,10 @@ export const REGION_NATURE: readonly RegionNature[] = [
   },
 ]
 
-/** Where on the compass a point lies: 0 north, 1 north-east ... up to 8; borders wander a little. */
-export function compass(x: number, z: number): number {
-  const a = (Math.atan2(x, -z) / (Math.PI * 2)) * 8 + noise2(x / 110, z / 110, 4711) * 0.4
-  return a - Math.floor(a / 8) * 8
-}
-
-/** Index of the region a point belongs to; `dither` in 0..1 mixes neighbours along the border. */
+/** Index of the region a point belongs to. Borders wander a little; `dither` in 0..1 mixes the neighbours along them. */
 export function regionAt(x: number, z: number, dither = 0.5): number {
-  return Math.floor(compass(x, z) + 0.5 + (dither - 0.5) * 0.7 + 8) % 8
+  const turn = (Math.atan2(x, -z) / (Math.PI * 2)) * 8 + noise2(x / 110, z / 110, 4711) * 0.4
+  return Math.floor(turn + 0.5 + (dither - 0.5) * 0.7 + 16) % 8
 }
 
 /** Direction of the middle of a region, a unit vector in x and z. */

@@ -40,7 +40,7 @@ export class Flood {
       layer.out.connect(desk.bus.effects)
       layer.out.connect(wet)
     }
-    wet.connect(desk.room)
+    wet.connect(desk.echo.effects)
   }
 
   start(now: number, time: Bloom): void {
@@ -59,8 +59,8 @@ export class Flood {
     const after = ease(breaks - 0.15, breaks + 0.5, t)
     const settled = ease(peaks, home, t)
     const gone = 1 - ease(seconds - 1, seconds + 7, t)
-    this.tremor.set(now, (0.85 * rising ** 1.5 * (1 - 0.75 * after) + 0.3 * after * (1 - settled)) * gone, 55 + 95 * rising, 2)
-    this.gush.set(now, 0.5 * after * mix(1, 0.32, ease(breaks + 0.6, begins + 2.5, t)) * (1 - 0.9 * settled) * gone, 500 + 4200 * after, -2)
+    this.tremor.set(now, (0.6 * rising ** 1.5 * (1 - 0.75 * after) + 0.13 * after * (1 - settled)) * gone, 60 + 110 * rising, 2)
+    this.gush.set(now, 0.42 * after * mix(1, 0.24, ease(breaks + 0.6, begins + 2.5, t)) * (1 - 0.9 * settled) * gone, 500 + 4200 * after, -2)
     this.stream.set(now, (0.16 * ease(breaks * 0.55, breaks, t) + 0.12 * after + 0.1 * settled) * gone, 260 + 1500 * rising ** 2 + 6500 * after, -2)
     this.deep.tick(now, this.tremor.loudness > 0.002)
     this.flow.tick(now, this.stream.loudness > 0.002)

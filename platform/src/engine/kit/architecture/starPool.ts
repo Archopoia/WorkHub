@@ -8,6 +8,7 @@ import { armColor, bearing, COMPASS_COLORS, onArm } from './compass'
 import { blend, boat, limb, polar, revolve, Skin, TAU, type Point } from './forms'
 import { dyed, FINISH, finishMaterial, Mason, settled } from './Mason'
 
+/** Size and colours of the star pool. */
 export interface StarPoolOptions {
   radius?: number
   /** Colours of the eight arms, clockwise from north. */
@@ -15,6 +16,7 @@ export interface StarPoolOptions {
   body?: string
 }
 
+/** A pool that draws eight values as water. */
 export interface StarPool extends Prop {
   /** Length of the water in the eight arms, 0..1, clockwise from north. The water takes its time. */
   setValues(values: readonly number[]): void
@@ -70,12 +72,12 @@ export function starPool(options: StarPoolOptions = {}): StarPool {
   m.set(revolve([[radius + 0.72, -1.2], [radius + 0.66, TOP - 0.04], [radius + 0.6, TOP + 0.015], [radius + 0.26, TOP + 0.015], [radius + 0.26, TOP - 0.03]], { sides: 64 }), blend(body, PAINT.terracotta, 0.4), FINISH.inlay, { flat: true })
   m.post(0, 0, radius + 0.68, TOP, { walkable: true })
 
-  // Threads from arm to arm mark the quarters, as on a chart.
-  for (const share of [0.25, 0.5, 0.75, 1]) {
+  // Threads from arm to arm mark the half and the whole, as on a chart. More of them would be a tangle at eye level.
+  for (const share of [0.5, 1]) {
     const r = start + (reach - start) * share
     for (let k = 0; k < 8; k++) {
       const gap = half(r) + 0.1
-      const thick = share === 1 ? 0.055 : 0.035
+      const thick = share === 1 ? 0.06 : 0.045
       const [a, b] = [onArm(k, r, gap, 0), onArm(k + 1, r, -gap, 0)]
       const dx = b[0] - a[0]
       const dz = b[2] - a[2]
@@ -91,7 +93,7 @@ export function starPool(options: StarPoolOptions = {}): StarPool {
   for (let k = 0; k < 8; k++) {
     const at = onArm(k, radius + 0.34, 0, TOP - 0.03)
     m.set(dropSlab(0.62, 0.95, 0.24, 8), armColor(colors, k), FINISH.plain, { at, yaw: bearing(k), pitch: 0.12 })
-    m.post(at[0], at[2], 0.26, TOP + 0.9)
+    m.crate(at[0], at[2], [0.3, 0.17], TOP + 0.9, { yaw: bearing(k) })
   }
 
   // Water: one sheet whose arms grow and shrink.
@@ -142,8 +144,8 @@ export function starPool(options: StarPoolOptions = {}): StarPool {
     mesh.frustumCulled = false
   }
 
-  const now = new Array<number>(8).fill(0)
-  const goal = new Array<number>(8).fill(0)
+  const now = Array.from({ length: 8 }, () => 0)
+  const goal = Array.from({ length: 8 }, () => 0)
   const matrix = new THREE.Matrix4()
   const turn = new THREE.Quaternion()
   const euler = new THREE.Euler()

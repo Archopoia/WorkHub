@@ -38,6 +38,7 @@ const effects: Exhibit[] = [
   { name: 'stone', group: 'Hands', seconds: 1, calls: [[0, 'stone']] },
   { name: 'wood', group: 'Hands', seconds: 1, calls: [[0, 'wood']] },
   { name: 'metal', group: 'Hands', seconds: 1.4, calls: [[0, 'metal']] },
+  { name: 'sand', group: 'Hands', seconds: 2.4, calls: [[0, 'sand']] },
   { name: 'splash small', group: 'Hands', seconds: 1.5, calls: [[0, 'waterSplash', 0]] },
   { name: 'splash big', group: 'Hands', seconds: 2.4, calls: [[0, 'waterSplash', 1]] },
   { name: 'pour', group: 'Hands', seconds: 9, calls: [[0, 'pour', true], [7, 'pour', false]] },
@@ -53,6 +54,7 @@ const effects: Exhibit[] = [
 
   { name: 'shutter', group: 'Signals', seconds: 0.9, calls: [[0, 'shutter']] },
   { name: 'flash', group: 'Signals', seconds: 1.7, calls: [[0, 'flash']] },
+  { name: 'whistle', group: 'Signals', seconds: 2.4, calls: [[0, 'whistle']] },
   { name: 'horn', group: 'Signals', seconds: 7, calls: [[0, 'horn']] },
   { name: 'gong', group: 'Signals', seconds: 11, calls: [[0, 'gong']] },
   ...Array.from({ length: 8 }, (_, i): Exhibit => ({ name: `bell ${i}`, group: 'Signals', seconds: 6, calls: [[0, 'bell', i]] })),
@@ -63,8 +65,8 @@ const effects: Exhibit[] = [
   { name: 'back', group: 'Interface', seconds: 1.3, calls: [[0, 'back']] },
   { name: 'page', group: 'Interface', seconds: 0.9, calls: [[0, 'page']] },
 
-  ...MOODS.map((mood, i): Exhibit => ({ name: `Mara, ${mood}`, group: 'Voices', seconds: 5, calls: [[0, 'say', 'mara', 13, mood, i]] })),
-  ...['odo', 'ines', 'bako', 'keeper'].map((id, i): Exhibit => ({ name: `${id}, calm`, group: 'Voices', seconds: 6, calls: [[0, 'say', id, 15, 'calm', i]] })),
+  ...MOODS.map((mood, i): Exhibit => ({ name: `Mara, ${mood}`, group: 'Voices', seconds: 5, calls: [[0, 'say', 'mara', 13, mood, i, undefined, 0.7]] })),
+  ...(['odo', 'ines', 'bako', 'keeper'] as const).map((id, i): Exhibit => ({ name: `${id}, calm`, group: 'Voices', seconds: 6, calls: [[0, 'say', id, 15, 'calm', i, undefined, [0.05, 1, 0.3, undefined][i]]] })),
 ]
 
 const cisternWaters: Water[] = [
@@ -224,7 +226,7 @@ for (const s of [16, 26, 36]) button(spring, `awakening, ${s} s`, () => sound.aw
 const volumes = section('Volumes')
 for (const name of ['master', 'music', 'ambience', 'effects', 'voices'] as const) slider(volumes, name, 1, (v) => sound.setVolumes({ [name]: v }))
 
-for (const group of [...new Set(effects.map((e) => e.group))]) {
+for (const group of new Set(effects.map((e) => e.group))) {
   const r = row(section(group))
   for (const e of effects.filter((x) => x.group === group)) button(r, e.name, () => play(e))
 }

@@ -68,7 +68,9 @@ export function gardenHouse(m: Mason, colors: StyleColors, seed: number, water: 
   water.set(pool(1.22, 5, 30), PAINT.turquoise, FINISH.water, { at: [pond[0], 0.32, pond[2]], flat: true })
   for (let k = 0; k < 6; k++) {
     const p = polar(wall + 1.7 + 0.5 * Math.sin(k * 2), 1.2 + k * 0.62)
-    shrub(m, [p[0], 0, Z + p[2]], 0.62 + 0.25 * Math.abs(Math.sin(k * 1.3)), k % 4 === 2 ? accent : green(k + 2), k)
+    const size = 0.62 + 0.25 * Math.abs(Math.sin(k * 1.3))
+    shrub(m, [p[0], 0, Z + p[2]], size, k % 4 === 2 ? accent : green(k + 2), k)
+    m.post(p[0], Z + p[2], size * 0.8, size)
   }
   return [0, YARD.level, Z + wall + 1]
 }

@@ -5,6 +5,7 @@ import type { Solid } from '@/engine/player/Mover'
 import { ink } from '@/engine/render/InkMaterial'
 import { paint } from '@/engine/render/palette'
 import type { World } from '@/engine/World'
+import { walls, type Footing, type Place } from './footing'
 import { formations, type Formation, type FormationName } from './formations'
 import { instanced, tintedInk } from './instancing'
 import { landmarkShape, regionLandmark } from './landmarks'
@@ -151,7 +152,7 @@ export class Rocks {
     const { world } = this
     for (let k = 0; k < 8; k++) {
       const { x, z, reach } = regionLandmark(k)
-      const { geometry, strata, solids } = landmarkShape(k)
+      const { geometry, strata, solids, footing } = landmarkShape(k)
       const yaw = Math.atan2(-x, -z)
       // It stands on the lowest ground any of its feet touches; the dunes swallow the others.
       let y = Number.POSITIVE_INFINITY
@@ -167,6 +168,7 @@ export class Rocks {
       mesh.castShadow = mesh.receiveShadow = true
       this.object.add(mesh)
       this.block(solids, x, y, z, yaw, 1, 1)
+      if (footing) this.enclose(footing, { x, y, z, yaw, wide: 1, tall: 1 })
       this.spots.push({ x, z, radius: reach })
     }
   }
@@ -293,8 +295,16 @@ export class Rocks {
     const tint = colors[rng.chance(0.68) ? 0 : 1].clone().multiplyScalar(rng.range(0.95, 1.06))
     if (!shape.geometry.boundingBox) shape.geometry.computeBoundingBox()
     const top = (shape.geometry.boundingBox as THREE.Box3).max.y * tall
-    this.blocks.push({ kind, x, y, z, yaw, wide, tall, bound: Math.hypot(reach, top / 2), middle: top / 2, tint, state: 1 })
-    if (Math.hypot(x, z) < WALKED) this.block(shape.solids, x, y, z, yaw, wide, tall)
+    const block: Block = { kind, x, y, z, yaw, wide, tall, bound: Math.hypot(reach, top / 2), middle: top / 2, tint, state: 1 }
+    this.blocks.push(block)
+    if (Math.hypot(x, z) >= WALKED) return
+    this.block(shape.solids, x, y, z, yaw, wide, tall)
+    if (shape.footing) this.enclose(shape.footing, block)
+  }
+
+  /** Blocks the way along the line where a rock comes out of the ground. */
+  private enclose(footing: Footing, place: Place): void {
+    for (const wall of walls(footing, place, this.world)) this.undo.push(this.world.block(wall))
   }
 
   private block(solids: readonly LocalSolid[], x: number, y: number, z: number, yaw: number, wide: number, tall: number): void {

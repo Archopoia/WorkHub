@@ -23,11 +23,11 @@ export class Troupe {
   private readonly position: THREE.BufferAttribute
   private readonly normal: THREE.BufferAttribute
   private readonly shown: Uint8Array
+  private changed = false
   private readonly p = new THREE.Vector3()
   private readonly n = new THREE.Vector3()
-  private readonly turn = new THREE.Matrix3()
 
-  /** `tints` are multiplied into the colours of the template, one per animal, repeated. */
+  /** `tints` colour whatever the template leaves white, one per animal, repeated. */
   constructor(template: THREE.BufferGeometry, count: number, material: THREE.Material, tints: readonly THREE.Color[] = []) {
     const g = template.index ? template : template.clone().setIndex(Array.from({ length: template.getAttribute('position').count }, (_, i) => i))
     const array = (name: string): Float32Array => (g.getAttribute(name) as THREE.BufferAttribute).array as Float32Array
@@ -37,13 +37,13 @@ export class Troupe {
     const part = new Float32Array(corners * count)
     const index: number[] = []
     const triangles = (g.index as THREE.BufferAttribute).array
+    const own = new THREE.Color()
     for (let i = 0; i < count; i++) {
-      const tint = tints.length > 0 ? tints[i % tints.length] : undefined
+      const tint = tints[i % Math.max(1, tints.length)]
       for (let c = 0; c < corners; c++) {
-        const o = (i * corners + c) * 3
-        color[o] = (array('color')[c * 3] as number) * (tint?.r ?? 1)
-        color[o + 1] = (array('color')[c * 3 + 1] as number) * (tint?.g ?? 1)
-        color[o + 2] = (array('color')[c * 3 + 2] as number) * (tint?.b ?? 1)
+        own.fromArray(array('color'), c * 3)
+        if (tint && Math.min(own.r, own.g, own.b) > 0.98) own.copy(tint)
+        own.toArray(color, (i * corners + c) * 3)
         part[i * corners + c] = (this.rest.part[c] as number) + i * PARTS
       }
       for (const t of triangles) index.push(t + i * corners)
@@ -63,40 +63,61 @@ export class Troupe {
     template.dispose()
   }
 
-  /** Draws animal i at a place, every corner bent first. */
+  /** Draws animal i at a place (moved, turned, scaled evenly), every corner bent first. */
   pose(i: number, place: THREE.Matrix4, bend: Bend): void {
-    const { p, n, rest } = this
-    this.turn.setFromMatrix4(place)
+    const { p, n } = this
+    const { position, normal, part, corners } = this.rest
     const to = this.position.array as Float32Array
     const out = this.normal.array as Float32Array
-    for (let c = 0; c < rest.corners; c++) {
-      const from = c * 3
-      p.set(rest.position[from] as number, rest.position[from + 1] as number, rest.position[from + 2] as number)
-      n.set(rest.normal[from] as number, rest.normal[from + 1] as number, rest.normal[from + 2] as number)
-      bend(p, n, rest.part[c] as number)
-      p.applyMatrix4(place)
-      n.applyMatrix3(this.turn).normalize()
-      const o = (i * rest.corners + c) * 3
-      to[o] = p.x
-      to[o + 1] = p.y
-      to[o + 2] = p.z
-      out[o] = n.x
-      out[o + 1] = n.y
-      out[o + 2] = n.z
+    const m = place.elements
+    // Taken out one by one: unpacking the list would leave garbage behind in every frame.
+    const xx = m[0]
+    const yx = m[1]
+    const zx = m[2]
+    const xy = m[4]
+    const yy = m[5]
+    const zy = m[6]
+    const xz = m[8]
+    const yz = m[9]
+    const zz = m[10]
+    const x = m[12]
+    const y = m[13]
+    const z = m[14]
+    let from = 0
+    let o = i * corners * 3
+    for (let c = 0; c < corners; c++, from += 3, o += 3) {
+      p.x = position[from] as number
+      p.y = position[from + 1] as number
+      p.z = position[from + 2] as number
+      n.x = normal[from] as number
+      n.y = normal[from + 1] as number
+      n.z = normal[from + 2] as number
+      bend(p, n, part[c] as number)
+      to[o] = xx * p.x + xy * p.y + xz * p.z + x
+      to[o + 1] = yx * p.x + yy * p.y + yz * p.z + y
+      to[o + 2] = zx * p.x + zy * p.y + zz * p.z + z
+      // The length does not matter: the shader makes unit vectors of them.
+      out[o] = xx * n.x + xy * n.y + xz * n.z
+      out[o + 1] = yx * n.x + yy * n.y + yz * n.z
+      out[o + 2] = zx * n.x + zy * n.y + zz * n.z
     }
     this.shown[i] = 1
+    this.changed = true
   }
 
   /** Takes animal i out of the picture. */
   hide(i: number): void {
     if (this.shown[i] === 0) return
     this.shown[i] = 0
+    this.changed = true
     const { corners } = this.rest
     ;(this.position.array as Float32Array).fill(0, i * corners * 3, (i + 1) * corners * 3)
   }
 
   /** Hands the new poses to the renderer; call once after posing. */
   commit(): void {
+    if (!this.changed) return
+    this.changed = false
     this.mesh.visible = this.shown.includes(1)
     this.position.needsUpdate = true
     this.normal.needsUpdate = true

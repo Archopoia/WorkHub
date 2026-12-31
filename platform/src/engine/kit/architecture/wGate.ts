@@ -5,6 +5,7 @@ import { dropSlab, moulding } from './arches'
 import { blend, block, loaf, Skin, type Point } from './forms'
 import { FINISH, Mason } from './Mason'
 
+/** Size and colours of the W gate. */
 export interface WGateOptions {
   /** Height of the whole gate; everything grows with it. */
   height?: number
@@ -12,6 +13,7 @@ export interface WGateOptions {
   trim?: string
 }
 
+/** The W gate with the way through it. */
 export interface WGate extends Prop {
   /** Middle of the passage a visitor takes. */
   through: THREE.Vector3
@@ -66,15 +68,15 @@ export function wGate(options: WGateOptions = {}): WGate {
   // The slab, one corner lost.
   const outer: Flat[] = [[13.7, -2], [13.35, 12.6], [12.2, 13.3], [11.9, 14.9], [9.7, 15.6], [9.2, HEIGHT], [-13.2, HEIGHT], [-13.7, -2]]
   m.set(slab([...letter, ...outer], z, letter.length - 1), body, FINISH.monolith, { scale: k })
-  m.set(slab([...tooth.slice().reverse()], z, 0), body, FINISH.monolith, { scale: k })
+  m.set(slab(tooth, z, tooth.length - 1), body, FINISH.monolith, { scale: k })
   const light = new Skin()
-  for (const edge of [letter, tooth]) light.loft([edge.map(([x, y]) => [x, y, z] as Point), edge.map(([x, y]) => [x, y, -z] as Point)].reverse())
+  for (const edge of [letter, tooth]) light.loft([edge.map(([x, y]) => [x, y, 0.05 - z] as Point), edge.map(([x, y]) => [x, y, z - 0.05] as Point)])
   m.set(light.build(0.4), PAINT.lemon, FINISH.lamp, { scale: k, flat: true })
 
   // Gold follows the letter on both faces, stepped frames hold it.
   for (const off of [z - 0.05, -z - 0.23]) {
-    for (const edge of [letter, tooth]) m.set(moulding(edge, { border: 0.26, depth: 0.28, off, free: true }), trim, FINISH.plain, { scale: k })
-    m.set(moulding([[-11.2, -2], [-11.2, 13.25], [11.2, 13.25], [11.2, -2]], { border: 0.42, depth: 0.28, off, free: true }), trim, FINISH.plain, { scale: k })
+    for (const edge of [letter, tooth]) m.set(moulding(edge, { border: 0.3, depth: 0.28, off, free: true }), trim, FINISH.plain, { scale: k, flat: true })
+    m.set(moulding([[-11.2, -2], [-11.2, 13.25], [11.2, 13.25], [11.2, -2]], { border: 0.42, depth: 0.28, off, free: true }), trim, FINISH.plain, { scale: k, flat: true })
   }
   for (const off of [z - 0.05, -z - 0.5]) m.set(moulding([[-11.62, -2], [-11.62, 13.67], [9.4, 13.67], [9.75, 13.67], [11.62, 13.4], [11.62, -2]], { border: 0.95, depth: 0.55, off, free: true }), mauve, FINISH.plain, { scale: k })
   // Two prows turn a walker aside, left or right.
@@ -103,7 +105,7 @@ export function wGate(options: WGateOptions = {}): WGate {
   const crate = (x0: number, x1: number, bottom: number, top: number): void => m.crate(((x0 + x1) / 2) * k, 0, [((x1 - x0) / 2) * k, z * k], top * k, { bottom: bottom * k })
   crate(-13.7, -4.95, -3, HEIGHT)
   crate(5.1, 13.7, -3, 13)
-  crate(-5.5, -3.4, 2.9, 12.6)
+  crate(-5.5, -3.4, 3.2, 12.6)
   crate(2.4, 5.2, 6.6, 12.6)
   crate(-13.2, 11.8, 12.4, HEIGHT)
   m.crate(-0.05 * k, 0, [1.36 * k, 1.36 * k], 4 * k, { yaw: Math.PI / 4 })
@@ -125,7 +127,10 @@ function echoes(m: Mason, k: number, body: string): void {
       const z = i % 2 ? -0.55 : 0.45
       const leaning = s === 1 && i === 3
       x += wide / 2
-      m.set(dropSlab(wide, tall + 1.5, deep, 16), color, FINISH.plain, { at: [s * x * k, -1.5 * k, z * k], roll: leaning ? -0.13 : 0, scale: k })
+      const spot = { at: [s * x * k, -1.5 * k, z * k], roll: leaning ? -0.13 : 0, scale: k } as const
+      m.set(dropSlab(wide, tall + 1.5, deep, 16), color, FINISH.plain, spot)
+      // A blind door in each, on both sides: nobody remembers where they led.
+      m.set(dropSlab(wide * 0.66, tall * 0.8 + 1.5, deep + 0.26, 14), blend(color, PAINT.bone, 0.32), FINISH.plain, spot)
       m.crate((s * x + (leaning ? 0.4 : 0)) * k, z * k, [wide * 0.48 * k, (deep / 2) * k], tall * 0.8 * k)
       x += wide / 2 - 0.55
     })
@@ -137,19 +142,18 @@ function floor(m: Mason, k: number): void {
   const half = DEEP / 2 + 2.6
   m.set(loaf(14.6, half, 1.2, [[-0.3, -2], [0, 0.02], [0, 0.12]]), blend(PAINT.cream, PAINT.rose, 0.35), FINISH.paving, { scale: k, flat: true })
   m.crate(0, 0, [14.4 * k, half * k], 0.12 * k, { walkable: true })
-  const rays = 11
+  // Few and broad: a fan of thin ones would close up to a black tangle when seen from afar.
+  const rays = [[-0.5, 0.034, 9], [-0.33, 0.026, 15], [-0.17, 0.036, 21], [0, 0.03, 27], [0.17, 0.036, 22], [0.33, 0.026, 14], [0.5, 0.034, 10]] as const
   const source = 17
-  const colors = [blend(PAINT.sand, PAINT.lemon, 0.75), blend(PAINT.cream, PAINT.lemon, 0.4), blend(PAINT.sand, PAINT.gold, 0.4)]
-  for (let i = 0; i < rays; i++) {
-    const a = (i / (rays - 1) - 0.5) * 1.16
-    const wide = 0.013 + 0.009 * ((i * 7) % 3)
+  const colors = [blend(PAINT.sand, PAINT.lemon, 0.75), blend(PAINT.cream, PAINT.lemon, 0.4)]
+  for (const [i, [a, wide, reach]] of rays.entries()) {
     const near = (source + half + 0.25) / Math.cos(a)
-    const far = source + 17 + 13 * Math.abs(Math.sin(i * 2.1 + 0.6))
+    const far = source + half + reach
     const plan = (y: number): Point[] => ([[a - wide, near], [a - wide, far], [a + wide, far], [a + wide, near]] as const).map(([angle, r]) => [Math.sin(angle) * r, y, Math.cos(angle) * r - source] as Point)
     const skin = new Skin()
     skin.loft([plan(-0.5), plan(0.05)], { closed: true })
     skin.fan(plan(0.05))
-    m.set(skin.build(0.3), colors[i % 3] as string, FINISH.inlay, { scale: k, flat: true })
+    m.set(skin.build(0.3), colors[i % 2] as string, FINISH.inlay, { scale: k, flat: true })
   }
 }
 

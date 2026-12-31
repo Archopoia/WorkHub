@@ -6,11 +6,12 @@ interface Job {
   readonly name: string
   /** Smaller goes first. */
   due: number
-  readonly done: Array<() => void>
+  /** Called once the sound can be played. */
+  readonly listeners: Array<() => void>
 }
 
-/** Sounds that can be baked again are let go once the shelf holds this many samples. */
-const SHELF = 20_000_000
+/** Sounds that need not be kept are let go, the longest unused first, once they fill this many samples (36 MB). */
+const SHELF = 9_000_000
 /** Orders handed to the worker at once: one in the oven, one at the door. */
 const OVEN = 2
 
@@ -26,7 +27,8 @@ export class Foundry {
   private readonly baking: Job[] = []
   private readonly idlers: Array<() => void> = []
   private worker: Worker | null = null
-  private samples = 0
+  /** Samples on the shelf that may be let go again. */
+  private loose = 0
   private closed = false
 
   constructor() {
@@ -52,23 +54,27 @@ export class Foundry {
     return buffer
   }
 
-  /** Orders a sound. `keep` holds it for good; `then` runs when it is ready. */
-  want(o: Order, due: number, { keep = false, then }: { keep?: boolean; then?: () => void } = {}): void {
+  /** Orders a sound. `keep` holds it for good; `whenReady` runs once it can be played. */
+  want(o: Order, due: number, { keep = false, whenReady }: { keep?: boolean; whenReady?: () => void } = {}): void {
     if (this.closed) return
     const name = nameOf(o)
-    if (keep) this.kept.add(name)
-    if (this.shelf.has(name)) {
-      then?.()
+    const found = this.shelf.get(name)
+    if (keep && !this.kept.has(name)) {
+      this.kept.add(name)
+      if (found) this.loose -= sizeOf(found)
+    }
+    if (found) {
+      whenReady?.()
       return
     }
     let job = this.jobs.get(name)
     if (!job) {
-      job = { order: o, name, due, done: [] }
+      job = { order: o, name, due, listeners: [] }
       this.jobs.set(name, job)
       this.waiting.push(job)
     }
     job.due = Math.min(job.due, due)
-    if (then) job.done.push(then)
+    if (whenReady) job.listeners.push(whenReady)
     this.stoke()
   }
 
@@ -106,11 +112,14 @@ export class Foundry {
     if (!job || this.closed) return
     this.jobs.delete(job.name)
     this.shelf.set(job.name, take)
-    this.samples += sizeOf(take)
+    if (!this.kept.has(job.name)) this.loose += sizeOf(take)
     this.tidy(job.name)
-    for (const then of job.done) then()
-    this.stoke()
-    if (this.jobs.size === 0) this.release()
+    try {
+      for (const listener of job.listeners) listener()
+    } finally {
+      this.stoke()
+      if (this.jobs.size === 0) this.release()
+    }
   }
 
   /** No worker after all (blocked, or too old a browser): bake here, one sound at a time. */
@@ -123,10 +132,10 @@ export class Foundry {
 
   private tidy(newest: string): void {
     for (const [name, sound] of this.shelf) {
-      if (this.samples <= SHELF) return
+      if (this.loose <= SHELF) return
       if (name === newest || this.kept.has(name)) continue
       this.shelf.delete(name)
-      this.samples -= sizeOf(sound)
+      this.loose -= sizeOf(sound)
     }
   }
 

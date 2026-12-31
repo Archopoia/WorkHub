@@ -1,6 +1,7 @@
 /**
- * The ragged edge of the lawn, exactly as the ground shader draws it (see the "life" block
- * in render/Terrain.ts), so that plants stand on the green patches and not beside them.
+ * What the ground shader paints on the living land (see the "life" block in render/Terrain.ts),
+ * repeated here so that plants stand on the green patches, flowers in the flower carpets and
+ * grass where the drawn tufts are. Change a formula there and it has to change here.
  */
 
 function hash12(x: number, y: number): number {
@@ -48,3 +49,21 @@ export function turf(x: number, z: number): number {
 
 /** Value of grass plus turf at which the ground turns green. */
 export const LAWN = 0.35
+
+/** How thickly grass grows, 0..1; above THICKET the shader draws tufts and clumps stand near the viewer. */
+export function thicket(x: number, z: number): number {
+  return valueNoise(x / 8 + 3, z / 8 + 3)
+}
+
+/** Value of thicket() at which grass closes into clumps. */
+export const THICKET = 0.6
+
+/** Bloom at which a flower carpet reaches a point; above 1 none ever does. */
+export function carpet(x: number, z: number): number {
+  return (0.495 - (fbm(x / 9 + 40, z / 9 + 40) - 0.5) * 0.95) / 0.62
+}
+
+/** Whether the carpet there is the rosy one rather than the yellow. */
+export function rosy(x: number, z: number): boolean {
+  return valueNoise(x / 46 + 9, z / 46 + 9) >= 0.5
+}

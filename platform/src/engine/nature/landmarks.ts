@@ -4,6 +4,7 @@ import { PAINT } from '@/engine/kit/paint'
 import type { LocalSolid } from '@/engine/kit/prop'
 import { creased, rockGeometry } from '@/engine/kit/rocks'
 import { clamp, lerp, noise2 } from '@/world/noise'
+import { footing, type Footing } from './footing'
 import { join, loft, painted, pillar, stone } from './formations'
 import { REGION_NATURE } from './regions'
 import { Sculpt, blend } from './Sculpt'
@@ -45,10 +46,12 @@ export function regionLandmark(k: number): Landmark {
 }
 
 /** Shape of a landmark facing the hub with its +z side. */
-export interface LandmarkShape {
+interface LandmarkShape {
   geometry: THREE.BufferGeometry
   strata: number
   solids: LocalSolid[]
+  /** Outline of its foot; blocks the way besides `solids`. */
+  footing?: Footing
 }
 
 interface Hues {
@@ -79,11 +82,12 @@ function moonCradle({ main, second, pale }: Hues): LandmarkShape {
     if (whole) {
       s.tube([arc(120, 102.4), arc(130, 104.6), arc(141.6, 114)], (t) => 4.9 * (1 - t * 0.9), { color: pale, part: 3, sides: 12, steps: 6, point: true })
     }
-    solids.push({ x: side * 40, z: 2, radius: 22, top: 60 }, { x: side * 62, z: 0, radius: 18, bottom: 6, top: 90 })
+    // The horn leans outwards: where the ground lies higher it stands further out.
+    solids.push({ x: side * 40, z: 2, radius: 22, top: 60 }, { x: side * 53, z: 0, radius: 19, bottom: 3, top: 90 }, { x: side * 67, z: 0, radius: 15, bottom: 6, top: 90 })
   }
   // The lost tip lies where it fell.
   s.tube([V(-96, 1, 38), V(-78, 5, 46), V(-58, 3, 60), V(-46, -3, 70)], (t) => 7.4 * Math.pow(1 - t, 0.8) + 0.6, { color: pale, part: 4, sides: 10, steps: 8, cap: true })
-  solids.push({ x: -80, z: 46, radius: 8, top: 10 }, { x: -62, z: 57, radius: 6, top: 7 })
+  solids.push({ x: -94, z: 40, radius: 6.5, top: 7 }, { x: -84, z: 44, radius: 7.5, top: 10 }, { x: -72, z: 50, radius: 7, top: 10 }, { x: -60, z: 58, radius: 5, top: 7 })
   for (const [x, z, r, tint] of [[60, 22, 9, second], [-66, 18, 11, main], [84, -14, 7, main], [48, 30, 5, main]] as const) {
     s.add(stone(x + 400, r, r * 0.7, r * 0.9, 12, 8), tint, 10 + (x % 7), new THREE.Matrix4().makeTranslation(x, r * 0.35, z))
     solids.push({ x, z, radius: r * 0.95, top: r })
@@ -116,7 +120,7 @@ function cairn({ main, second, pale }: Hues): LandmarkShape {
   return {
     geometry: s.build(),
     strata: 4.2,
-    solids: [{ x: 0, z: 0, radius: 35, top: 118 }, { x: 46, z: 12, radius: 8.6, top: 9 }, { x: -44, z: 20, radius: 11.4, top: 12 }, { x: -30, z: 40, radius: 5.8, top: 6 }, { x: 22, z: 44, radius: 6.8, top: 7 }],
+    solids: [{ x: 3.5, z: 0, radius: 34, top: 118 }, { x: -3.5, z: 0, radius: 34, top: 118 }, { x: 46, z: 12, radius: 8.6, top: 9 }, { x: -44, z: 20, radius: 11.4, top: 12 }, { x: -30, z: 40, radius: 5.8, top: 6 }, { x: 22, z: 44, radius: 6.8, top: 7 }],
   }
 }
 
@@ -141,7 +145,8 @@ function roundWindow({ main, second, pale }: Hues): LandmarkShape {
     return V(-4 + Math.cos(a) * 27.4, 50 + Math.sin(a) * 27.4, 14.6)
   })
   s.tube(frame, () => 3.1, { color: pale, part: 2, sides: 8, steps: 48 })
-  const solids: LocalSolid[] = [{ x: 0, z: -4, half: [100, 17], top: 24 }]
+  // Its foot is straight: only the ends of the skyline bend back, and they carry the foot with them.
+  const solids: LocalSolid[] = [{ x: -2, z: -27.5, half: [105, 21.5], top: 24 }]
   for (const [x, z, r, h] of [[-84, 16, 19, 46], [70, 14, 17, 38], [-40, 24, 12, 17], [34, 24, 14, 15]] as const) {
     s.add(rockGeometry({ seed: 300 + x, radius: r, height: h, style: 'mesa', segments: 20 }), second, 10 + (r % 9), new THREE.Matrix4().makeRotationY(x).setPosition(x, -2, z))
     solids.push({ x, z, radius: r * 1.1, top: h })
@@ -165,6 +170,7 @@ function oldSwimmer({ second }: Hues): LandmarkShape {
     const next = spine.getPointAt(Math.min(1, t + 0.02))
     const out = V(-(next.y - c.y), next.x - c.x, 0).normalize()
     s.tube([c, c.clone().addScaledVector(out, r * 2.6)], (u) => r * 0.42 * (1 - u * 0.75), { color: bone, part: 102, sides: 5, steps: 1, point: true })
+    if (c.y < r + 4) solids.push({ x: c.x, z: c.z, radius: r, top: c.y + r })
   }
   const ribsOn = 8
   for (let i = 0; i < ribsOn; i++) {
@@ -187,7 +193,7 @@ function oldSwimmer({ second }: Hues): LandmarkShape {
   jaw([V(-60, 9, 0), V(-76, 4, 3), V(-94, -2, 7), V(-108, -7, 10)], (t) => 6 * (1 - t * 0.7), 41, shade)
   const eye = new THREE.Matrix4().compose(V(-70, 20.5, 8.6), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 - 0.1, 0, 0.12)), V(1, 1, 1))
   s.lathe([[5.6, -1], [6, 1.2], [4.4, 1.6], [3.9, 0.2], [0.0001, 0]], { colors: [shade, shade, shade, PAINT.plum], part: 42, sides: 20, matrix: eye })
-  solids.push({ x: -72, z: 2, radius: 12, top: 32 }, { x: -92, z: 5, radius: 8, top: 14 })
+  solids.push({ x: -72, z: 2, radius: 10, top: 32 }, { x: -86, z: 3.5, radius: 10, top: 20 }, { x: -101, z: 6, radius: 8, top: 14 }, { x: -113, z: 8, radius: 5, top: 7 })
   for (const [x, z, r] of [[20, 34, 7], [-30, 40, 5], [66, 24, 6]] as const) {
     s.add(stone(x + 90, r, r * 0.6, r, 12, 8), second, 60 + r, new THREE.Matrix4().makeTranslation(x, r * 0.25, z))
     solids.push({ x, z, radius: r, top: r * 0.8 })
@@ -269,8 +275,8 @@ function breaker({ main, second, pale }: Hues): LandmarkShape {
   for (let i = 0; i < 6; i++) {
     const u = (i + 0.5) / 6
     const size = lerp(1, 0.3, Math.pow(u, 1.5))
-    const c = V(-27 * size - 46 * u * u, 0, lerp(50, -150, u)).applyMatrix4(turn)
-    solids.push({ x: c.x, z: c.z, half: [55 * size, 17], yaw: lean, top: 80 * size })
+    const c = V(-29 * size - 46 * u * u, 0, lerp(50, -150, u)).applyMatrix4(turn)
+    solids.push({ x: c.x, z: c.z, half: [57 * size, 17.5], yaw: lean, top: 80 * size })
   }
   const wave = s.build().applyMatrix4(turn)
   // Drops that never landed.
@@ -300,7 +306,7 @@ function giantStairs({ main, second, pale }: Hues): LandmarkShape {
     const low = i === 0 ? -34 : y - 1.5
     const block = loft([ring(low, i === 0 ? 5 : 1), ring(y + rise * 0.62, 0), ring(y + rise * 0.64, 1.6), ring(y + rise, 1.2)], 0.5)
     s.add(painted(block, () => main), i % 2 ? main : second, i + 1)
-    solids.push({ x: (left + right) / 2, z: 0, half: [w / 2, depth / 2], bottom: y - 20, top: y + rise, walkable: true })
+    solids.push({ x: (left + right) / 2, z: 0, half: [w / 2 + (i === 0 ? 4 : 1), depth / 2 + (i === 0 ? 6 : 2)], bottom: y - 20, top: y + rise, walkable: true })
   }
   const top = steps * rise
   // The gate: two posts, a lintel that has slipped, and sky behind it.
@@ -341,16 +347,14 @@ function auger({ main, second, pale }: Hues): LandmarkShape {
   }
   const g = loft(rings, 0.55)
   // Each of the three blades keeps its own colour all the way up.
-  const p = g.getAttribute('position') as THREE.BufferAttribute
   const spire = painted(g, (y, _up, x, z) => {
     const t = clamp((y + 20) / (height + 20), 0, 1)
     if (t > 0.93) return pale
     const a = Math.atan2(z, x - 9 * Math.sin(t * 2.6) * t) - t * TAU * 1.9
     return Math.cos(a * 3) > 0.1 ? main : second
   }, 1)
-  if (p.count === 0) return { geometry: spire, strata: 5, solids: [] }
   const s = new Sculpt()
-  const solids: LocalSolid[] = [{ x: 0, z: 0, radius: 34, top: 40 }, { x: 2, z: 0, radius: 24, bottom: 30, top: height }]
+  const solids: LocalSolid[] = [{ x: 0, z: 0, radius: 20, top: height }]
   // What it drilled out of the ground lies around it in a ring.
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * TAU + 0.3
@@ -361,7 +365,7 @@ function auger({ main, second, pale }: Hues): LandmarkShape {
     s.add(stone(500 + i, r, r * 0.75, r * 0.9, 12, 8), i % 3 ? second : pale, 30 + i, new THREE.Matrix4().makeTranslation(x, r * 0.3, z))
     solids.push({ x, z, radius: r * 0.95, top: r })
   }
-  return { geometry: join(spire, s.build()), strata: 6, solids }
+  return { geometry: join(spire, s.build()), strata: 6, solids, footing: footing(spire, 24, [-2, 2, 6, 12, 20], 60) }
 }
 
 const BUILDERS: ReadonlyArray<(hues: Hues) => LandmarkShape> = [moonCradle, cairn, roundWindow, oldSwimmer, stoneChoir, breaker, giantStairs, auger]

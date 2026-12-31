@@ -1,5 +1,5 @@
 import type { Rng } from '@/core/rng'
-import { balance, bump, DARK, ease, Filter, finish, follow, grains, hertz, hum, lay, limit, MELLOW, mix, pink, readWave, resonate, strike, swell, take, tape, wander, wave, type Mode, type Take } from './dsp'
+import { balance, bump, DARK, ease, Filter, finish, follow, hertz, hum, lay, limit, MELLOW, mix, pink, readWave, resonate, strike, swell, take, tape, wander, wave, type Mode, type Take } from './dsp'
 import { body, MATTER } from './matter'
 import { dull } from './signals'
 
@@ -7,9 +7,9 @@ import { dull } from './signals'
  * The orchestra. Every note is baked on its own, at its own pitch, length and force, so no
  * two are copies. All leave here equally loud; the score decides the rest.
  */
-export const INSTRUMENTS = ['pluck', 'glass', 'flute', 'drum', 'bar', 'organ', 'choir', 'viol'] as const
-export type Instrument = (typeof INSTRUMENTS)[number]
+export type Instrument = 'pluck' | 'glass' | 'flute' | 'drum' | 'bar' | 'organ' | 'choir' | 'viol'
 
+/** One note, as any instrument understands it. */
 export interface Tone {
   instrument: Instrument
   /** MIDI note number. */
@@ -18,6 +18,18 @@ export interface Tone {
   length: number
   /** 0..1, changes colour as well as loudness. */
   force: number
+}
+
+/** Seconds a note goes on after the player has let go of it; short notes are damped sooner. */
+export const TAIL: Record<Instrument, (length: number) => number> = {
+  pluck: (length) => mix(0.3, 1.25, ease(0.2, 0.6, length)),
+  glass: (length) => Math.min(1.7, 0.6 + length * 0.6),
+  flute: () => 0.34,
+  drum: () => 0,
+  bar: () => 1.9,
+  organ: () => 0.42,
+  choir: (length) => Math.min(1.5, 0.5 + length * 0.5),
+  viol: () => 0.75,
 }
 
 const TURN = Math.PI * 2
@@ -48,9 +60,10 @@ function string(hz: number, seconds: number, ring: number, force: number, rng: R
     }
   }
   let at = 0
-  let before = 0
-  let x1 = 0
-  let y1 = 0
+  // The loop has no beginning: whatever comes before its first point is its last one.
+  let before = line[size - 1] as number
+  let x1 = before
+  let y1 = before
   for (let i = 0; i < out.length; i++) {
     const now = line[at] as number
     out[i] = now
@@ -122,7 +135,7 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
   pluck({ length, force }, hz, rng) {
     const ring = limit(5.6 * (110 / hz) ** 0.55, 1.3, 7)
     // A grace note is damped by the finger that plays the next one.
-    const seconds = Math.min(ring * 0.95, length + mix(0.3, 1.25, ease(0.2, 0.6, length)))
+    const seconds = Math.min(ring * 0.95, length + TAIL.pluck(length))
     const out = string(hz * 1.0004, seconds, ring, force, rng)
     lay(out, MELLOW, 0, string(hz * 0.9995, seconds, ring * 0.7, force * 0.8, rng), 0.7)
     const box = resonate(out, MELLOW, LUTE)
@@ -133,7 +146,8 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
   },
   glass({ length, force }, hz, rng) {
     const rate = MELLOW
-    const out = tape(rate, length + 1.8)
+    const fall = TAIL.glass(length)
+    const out = tape(rate, length + fall + 0.1)
     const rise = limit(0.42 * (520 / hz) ** 0.3, 0.2, 0.7) * mix(1.3, 0.8, force)
     // A second glass hums along a hair sharper, just enough to make the first one shimmer.
     for (const [ratio, gain] of [[1, 1], [2, 0.13], [3, 0.055], [4.02, 0.03]] as const) {
@@ -145,7 +159,7 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
     const skin = new Filter('band', rate, hz * 1.5, 1.2)
     for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + skin.run(rub()) * 0.09
     const turn = rng.range(3.4, 4.4)
-    const envelope = breathing(rise, Math.max(rise, length), 1.7, 0.82)
+    const envelope = breathing(rise, Math.max(rise, length), fall, 0.82)
     follow(out, rate, (t) => envelope(t) * (1 + 0.1 * Math.sin(TURN * turn * t)))
     return take(rate, finish(out, rate, 1, 0.01, 0.3))
   },
@@ -157,7 +171,8 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
     const lips = new Filter('band', rate, limit(hz * 5, 1800, 5200), 0.6)
     const sway = rng.range(4.3, 5)
     const drift = wander(rng, rate / BLOCK, 1.6)
-    const pressure = breathing(0.09, Math.max(0.12, length), 0.34, 0.9)
+    const fall = TAIL.flute(length)
+    const pressure = breathing(0.09, Math.max(0.12, length), fall, 0.9)
     let phase = 0
     let p = 0
     let chiff = 0
@@ -166,7 +181,7 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
       const waver = ease(0.45, 1.3, t) * Math.sin(TURN * sway * t)
       const nextP = pressure(t) * (1 + 0.1 * waver) * mix(0.75, 1, force)
       const nextChiff = bump(t, 0.035, 0.022)
-      const bend = -0.75 * Math.exp(-t / 0.034) + 0.15 * waver + 0.05 * drift() - 0.45 * ease(length, length + 0.34, t)
+      const bend = -0.75 * Math.exp(-t / 0.034) + 0.15 * waver + 0.05 * drift() - 0.45 * ease(length, length + fall, t)
       const step = (hz * 2 ** (bend / 12)) / rate
       const n = Math.min(BLOCK, out.length - i)
       for (let j = 0; j < n; j++) {
@@ -201,9 +216,9 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
     lay(out, rate, 0, dull(rng, rate, 0.14, deep ? 950 : 3200, (t) => swell(t, 0.001, deep ? 0.013 : 0.007)), deep ? 0.75 : 0.95)
     return take(rate, finish(out, rate, 1, 0.003, 0.25))
   },
-  bar({ force }, hz, rng) {
+  bar({ length, force }, hz, rng) {
     const ring = limit(5.2 * (440 / hz) ** 0.5, 1.8, 7)
-    const out = tape(MELLOW, ring * 0.9)
+    const out = tape(MELLOW, Math.min(ring * 0.9, length + TAIL.bar(length)))
     // Two bars a few beats apart, as in a village orchestra: the metal seems to breathe.
     const beat = rng.range(2.4, 3.2)
     for (const [off, gain] of [[0, 1], [beat, 0.42]] as const) {
@@ -215,7 +230,7 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
       ], mix(0.0017, 0.0007, force), gain)
     }
     strike(out, MELLOW, 0.001, body(MATTER.wood, 205, rng, 0.05, 0.6), 0.0018, 0.14)
-    return take(MELLOW, finish(out, MELLOW, 1, 0.002, 0.8))
+    return take(MELLOW, finish(out, MELLOW, 1, 0.002, 1.2))
   },
   organ({ length, force }, hz, rng) {
     const rate = MELLOW
@@ -223,7 +238,7 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
     const reed = wave((h) => h ** -0.95 * (1 + 0.9 * bump(h * hz, 560, 220) + 0.5 * bump(h * hz, 1300, 420)) * Math.exp((-h * hz) / mix(1300, 2300, force)), Math.min(30, Math.floor(6000 / hz)), rng)
     const bellows = wander(rng, 1000, 0.6)
     let push = 0
-    const envelope = breathing(0.16, Math.max(0.2, length), 0.42)
+    const envelope = breathing(0.16, Math.max(0.2, length), TAIL.organ(length))
     ensemble(out, rate, hz, reed, envelope, { many: 3, apart: 4.5, waver: [5, 0], after: 9, late: 0.03 }, rng)
     ensemble(out, rate, hz * 2, reed, (t) => 0.22 * envelope(t), { many: 1, apart: 0, waver: [5, 0], after: 9, late: 0 }, rng)
     const wind = pink(rng)
@@ -236,12 +251,13 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
   },
   choir({ length, force }, hz, rng) {
     const rate = DARK
-    const out = tape(rate, length + 1.7)
+    const fall = TAIL.choir(length)
+    const out = tape(rate, length + fall + 0.2)
     const open = rng.range(0, 1)
     const mouth = (f: number): number => 0.08 + bump(f, mix(330, 470, open), 120) + 0.62 * bump(f, mix(760, 960, open), 170) + 0.16 * bump(f, 2500, 330)
     const folds = wave((h) => h ** -0.75 * mouth(h * hz), Math.min(24, Math.floor(3400 / hz)), rng)
     const rise = mix(1.1, 0.65, force)
-    const envelope = breathing(Math.min(rise, length * 0.6), Math.max(rise, length), 1.5, 0.9)
+    const envelope = breathing(Math.min(rise, length * 0.6), Math.max(rise, length), fall, 0.9)
     ensemble(out, rate, hz, folds, envelope, { many: 7, apart: 11, waver: [5, 13], after: 0.5, late: 0.16 }, rng)
     const sigh = pink(rng)
     const throat = new Filter('band', rate, 820, 0.8)
@@ -254,7 +270,7 @@ const PLAY: Record<Instrument, (tone: Tone, hz: number, rng: Rng) => Take> = {
     const out = tape(rate, length + 0.9)
     const chest = (f: number): number => 0.5 + 0.9 * bump(f, 220, 70) + 0.8 * bump(f, 430, 110) + 0.5 * bump(f, 900, 240)
     const bowed = wave((h) => chest(h * hz) / h, Math.min(36, Math.floor(4200 / hz)), rng)
-    const envelope = breathing(mix(0.5, 0.2, force), Math.max(0.5, length), 0.75, 0.9)
+    const envelope = breathing(mix(0.5, 0.2, force), Math.max(0.5, length), TAIL.viol(length), 0.9)
     ensemble(out, rate, hz, bowed, envelope, { many: 4, apart: 6, waver: [5.2, 7], after: 0.6, late: 0.05 }, rng)
     const rosin = pink(rng)
     const hair = new Filter('band', rate, 2100, 0.8)
@@ -298,11 +314,4 @@ export function stillness({ pitch }: { pitch: number }, rng: Rng): Take {
   })
   for (const ear of ears) balance(ear, rate, 0.2)
   return take(rate, ...ears)
-}
-
-/** Fine dust that falls when something wonderful happens. */
-export function dust(_: object, rng: Rng): Take {
-  const out = tape(MELLOW, 3)
-  grains(out, MELLOW, rng, (t) => 60 * bump(t, 0.7, 0.5), 60, { low: 3000, high: 9000, short: 0.01, long: 0.08, gain: 0.5, spread: 2.4 })
-  return take(MELLOW, finish(out, MELLOW, 1, 0.01, 0.8))
 }

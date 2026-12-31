@@ -1,9 +1,9 @@
 import type { Rng } from '@/core/rng'
-import { BRIGHT, bubble, bump, ease, Filter, finish, grains, lay, pink, shape, strike, swell, take, tape, white, type Take } from './dsp'
+import { balance, BRIGHT, bubble, bump, ease, Filter, finish, grains, lay, pink, shape, strike, swell, take, tape, warm, white, type Take } from './dsp'
 import { body, MATTER } from './matter'
 
+/** Grounds that sound different under a foot. */
 export const SURFACES = ['sand', 'stone', 'wood', 'grass', 'water', 'metal'] as const
-/** What is under the feet. */
 export type Surface = (typeof SURFACES)[number]
 
 const R = BRIGHT
@@ -46,20 +46,23 @@ const FOOTFALL: Record<Surface, (out: Float32Array, t: Tread, rng: Rng) => void>
     lay(out, R, 0, breeze(rng, out.length / R, 1250, 0.55, roll, 5200), 0.95 * force)
   },
   stone(out, { heel, ball, force }, rng) {
-    weight(out, rng, heel, 92, 0.5 * force)
+    weight(out, rng, heel, 92, 0.4 * force)
     strike(out, R, heel, body(MATTER.stone, rng.range(330, 420), rng, 0.08), 0.0005, 0.62 * force)
     strike(out, R, ball, body(MATTER.stone, rng.range(270, 340), rng, 0.08), 0.0011, 0.42 * force)
-    const scuff = (t: number): number => 0.5 * swell(t - heel, 0.001, 0.009) + 0.3 * swell(t - ball, 0.003, 0.022)
-    lay(out, R, 0, breeze(rng, out.length / R, 2300, 0.8, scuff, 7000), 0.8 * force)
+    const scuff = (t: number): number => 0.5 * swell(t - heel, 0.001, 0.009) + 0.34 * swell(t - ball, 0.003, 0.026)
+    lay(out, R, 0, breeze(rng, out.length / R, 2300, 0.8, scuff, 7000), 1.05 * force)
     grains(out, R, rng, (t) => 420 * (bump(t, heel + 0.03, 0.02) + bump(t, ball + 0.02, 0.03)), 500, { low: 1800, high: 6500, short: 0.0004, long: 0.0016, gain: 0.12, spread: 2 })
   },
   wood(out, { heel, ball, force }, rng) {
     const plank = rng.range(112, 142)
-    weight(out, rng, heel, 78, 0.4 * force)
-    strike(out, R, heel, body(MATTER.wood, plank, rng, 0.06), 0.0009, 0.8 * force)
-    strike(out, R, ball, body(MATTER.wood, plank * 1.12, rng, 0.06), 0.0016, 0.55 * force)
-    const scuff = (t: number): number => 0.4 * swell(t - heel, 0.001, 0.008) + 0.34 * swell(t - ball, 0.003, 0.02)
-    lay(out, R, 0, breeze(rng, out.length / R, 1500, 0.7, scuff, 5200), 0.5 * force)
+    weight(out, rng, heel, 78, 0.3 * force)
+    strike(out, R, heel, body(MATTER.wood, plank, rng, 0.06), 0.0009, 0.56 * force)
+    strike(out, R, ball, body(MATTER.wood, plank * 1.12, rng, 0.06), 0.0016, 0.42 * force)
+    // The board answers low, the heel itself knocks: without the knock it would be a thump on a mattress.
+    strike(out, R, heel, body(MATTER.wood, plank * rng.range(3.3, 3.8), rng, 0.06, 0.8), 0.0003, 0.95 * force)
+    strike(out, R, ball, body(MATTER.wood, plank * rng.range(3.9, 4.4), rng, 0.06, 0.6), 0.0007, 0.5 * force)
+    const scuff = (t: number): number => 0.5 * swell(t - heel, 0.0008, 0.006) + 0.34 * swell(t - ball, 0.003, 0.018)
+    lay(out, R, 0, breeze(rng, out.length / R, 2100, 0.7, scuff, 6000), 0.62 * force)
   },
   grass(out, { heel, ball, force }, rng) {
     weight(out, rng, heel, 74, 0.45 * force)
@@ -82,11 +85,12 @@ const FOOTFALL: Record<Surface, (out: Float32Array, t: Tread, rng: Rng) => void>
   metal(out, { heel, ball, force }, rng) {
     const plate = rng.range(176, 208)
     weight(out, rng, heel, 88, 0.4 * force)
-    strike(out, R, heel, body(MATTER.iron, plate, rng, 0.05, 0.55), 0.0007, 0.5 * force)
-    strike(out, R, heel + rng.range(0.017, 0.028), body(MATTER.iron, plate * 1.03, rng, 0.05, 0.4), 0.0005, 0.16 * force)
-    strike(out, R, ball, body(MATTER.iron, plate * 0.97, rng, 0.05, 0.4), 0.0014, 0.34 * force)
+    strike(out, R, heel, body(MATTER.iron, plate, rng, 0.05, 0.55), 0.00032, 0.5 * force)
+    strike(out, R, heel + rng.range(0.017, 0.028), body(MATTER.iron, plate * 1.03, rng, 0.05, 0.4), 0.00025, 0.16 * force)
+    strike(out, R, ball, body(MATTER.iron, plate * 0.97, rng, 0.05, 0.4), 0.0008, 0.34 * force)
+    strike(out, R, heel, body(MATTER.edge, rng.range(2100, 2600), rng, 0.08), 0.00012, 0.24 * force)
     const scuff = (t: number): number => 0.4 * swell(t - heel, 0.001, 0.006) + 0.25 * swell(t - ball, 0.003, 0.02)
-    lay(out, R, 0, breeze(rng, out.length / R, 2700, 0.8, scuff, 7000), 0.5 * force)
+    lay(out, R, 0, breeze(rng, out.length / R, 2700, 0.8, scuff, 7000), 0.7 * force)
   },
 }
 
@@ -95,7 +99,8 @@ export function footfall({ surface, run }: { surface: Surface; run: boolean }, r
   const t = tread(run, rng)
   const out = tape(R, t.seconds)
   FOOTFALL[surface](out, t, rng)
-  return take(R, finish(out, R, run ? 1 : 0.8, 0.002, 0.06))
+  // Levelled by body, not by peak: one take louder than the others would make the walker limp.
+  return take(R, balance(warm(finish(out, R, 1, 0.002, 0.06), 1.3), R, run ? 0.24 : 0.16))
 }
 
 /** The dull thud of a landing, without the ground's own voice. */
@@ -112,7 +117,8 @@ export function thud(_: object, rng: Rng): Take {
   lay(out, R, 0, breeze(rng, 0.5, 190, 0.6, (t) => swell(t, 0.003, 0.05), 1100), 3.4)
   strike(out, R, 0.002, body(MATTER.clay, 128, rng, 0.08, 0.6), 0.004, 0.5)
   grains(out, R, rng, (t) => 1500 * bump(t, 0.07, 0.05), 1500, { low: 700, high: 3600, short: 0.0004, long: 0.0016, gain: 0.09, spread: 2 })
-  return take(R, finish(out, R, 1, 0.002, 0.1))
+  // How hard one lands is told by loudness, so the takes themselves must be alike.
+  return take(R, balance(warm(finish(out, R, 1, 0.002, 0.1), 1.3), R, 0.24))
 }
 
 /** Cloth caught by the air: a few soft flaps. */

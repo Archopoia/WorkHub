@@ -9,7 +9,7 @@ import type { Point } from './forms'
 export type Finish = Pick<InkOptions, 'pattern' | 'scale' | 'hatch' | 'line' | 'glow' | 'side' | 'flow'>
 
 /** Where a piece goes: position, turn around y, then tilt around x and z. */
-export interface Spot {
+interface Spot {
   at?: Point
   yaw?: number
   pitch?: number
@@ -24,21 +24,22 @@ export const FINISH = {
   plain: {},
   earth: { pattern: 'plaster', scale: 1, hatch: 0.8 },
   /** Undersides and interiors: calm in the shade. */
-  vault: { hatch: 0.4 },
+  vault: { hatch: 0.28 },
   ashlar: { pattern: 'stone', scale: 0.62, hatch: 0.85 },
   blocks: { pattern: 'stone', scale: 0.95, hatch: 0.85 },
   bricks: { pattern: 'brick', scale: 0.42, hatch: 0.85 },
   paving: { pattern: 'stone', scale: 0.8, hatch: 0.6, line: 0.85 },
+  /** Wide floors with much let into them: light contours, or the far side would close up to black. */
+  floor: { pattern: 'stone', scale: 0.8, hatch: 0.6, line: 0.4 },
   /** Great dark slabs: hardly any hatching, or the shade would turn black. */
   monolith: { hatch: 0.35 },
   /** Pale stone let into a floor. */
   inlay: { hatch: 0.6, line: 0.4 },
   /** Small relief seen from close by. */
-  carving: { hatch: 0.35, line: 0.6 },
-  tiles: { pattern: 'tile', scale: 0.55, hatch: 0.8 },
-  sheet: { pattern: 'metal', scale: 1.1, hatch: 0.8 },
+  carving: { hatch: 0.35, line: 0.3 },
   bone: { pattern: 'bone', scale: 0.7, hatch: 0.8 },
-  treads: { hatch: 0.6, line: 0.55 },
+  /** Steps and other forms with many edges close together: thin contours within, or they would close up to black from afar. Towards the ground and the neighbours the contour stays full. */
+  fine: { hatch: 0.6, line: 0.55 },
   planks: { pattern: 'plank', scale: 0.26 },
   cloth: { pattern: 'cloth', scale: 0.4, side: THREE.DoubleSide },
   lamp: { glow: 1 },
@@ -88,6 +89,14 @@ export function dyed(geometry: THREE.BufferGeometry, color: string): THREE.Buffe
 }
 
 /**
+ * Where a solid begins that people can get under. A head that meets an underside pushes the
+ * whole body aside, so a low one counts as a wall and a higher one leaves room for a jump.
+ */
+export function underside(y: number): number {
+  return y < 2.3 ? -2 : Math.max(y, 2.95)
+}
+
+/**
  * Sets pieces one after another and remembers what they block. `raise` then collapses
  * them into one drawing per finish.
  */
@@ -115,9 +124,12 @@ export class Mason {
     const c = Math.cos(yaw)
     const s = Math.sin(yaw)
     for (const solid of other.solids) {
-      const middle = (Math.max(0, solid.bottom ?? 0) + solid.top) / 2
-      const x = solid.x - Math.sin(roll) * middle
-      const z = solid.z + Math.sin(pitch) * middle
+      // A leaning solid has to be right where people meet it: on its top, or at the height of their chest.
+      const bottom = Math.max(0, solid.bottom ?? 0)
+      const middle = (bottom + solid.top) / 2
+      const met = solid.walkable ? solid.top : bottom < 1 ? Math.min(1.1, middle) : middle
+      const x = solid.x - Math.sin(roll) * met
+      const z = solid.z + Math.sin(pitch) * met
       this.solids.push({
         ...solid,
         x: at[0] + x * c + z * s,
@@ -125,12 +137,13 @@ export class Mason {
         yaw: (solid.yaw ?? 0) + yaw,
         top: solid.top + at[1],
         ...(solid.bottom !== undefined ? { bottom: solid.bottom + at[1] } : {}),
+        ...(solid.relief ? { relief: (u: number, v: number) => at[1] + (solid.relief?.(u, v) ?? 0) } : {}),
       })
     }
   }
 
-  /** Blocks an upright cylinder. */
-  post(x: number, z: number, radius: number, top: number, extra: Pick<LocalSolid, 'bottom' | 'walkable'> = {}): void {
+  /** Blocks an upright cylinder; `relief` gives a top that is not level its shape. */
+  post(x: number, z: number, radius: number, top: number, extra: Pick<LocalSolid, 'bottom' | 'walkable' | 'relief'> = {}): void {
     this.solids.push({ x, z, radius, top, ...extra })
   }
 

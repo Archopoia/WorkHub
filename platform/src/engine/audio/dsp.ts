@@ -28,21 +28,19 @@ export function take(rate: number, ...channels: Float32Array[]): Take {
   return { rate, channels }
 }
 
-export function dB(value: number): number {
-  return 10 ** (value / 20)
-}
-
 /** Frequency of a MIDI note number, fractions allowed. */
 export function hertz(pitch: number): number {
   return 440 * 2 ** ((pitch - 69) / 12)
 }
 
+/** The point `t` of the way from a to b. */
 export function mix(a: number, b: number, t: number): number {
   return a + (b - a) * t
 }
 
+/** Keeps x between two bounds. What is not a number becomes the lower one: a single NaN would silence the desk for good. */
 export function limit(x: number, lo: number, hi: number): number {
-  return x < lo ? lo : x > hi ? hi : x
+  return x > lo ? (x < hi ? x : hi) : lo
 }
 
 /** Smooth 0..1 step between two values of x. */
@@ -76,7 +74,7 @@ export function contour(points: ReadonlyArray<readonly [number, number]>): (t: n
   }
 }
 
-export type FilterShape = 'low' | 'high' | 'band' | 'peak' | 'lowShelf' | 'highShelf'
+type FilterShape = 'low' | 'high' | 'band' | 'peak' | 'lowShelf' | 'highShelf'
 
 /** Second-order filter that can be retuned while it runs. */
 export class Filter {
@@ -246,11 +244,8 @@ export function resonate(input: Float32Array, rate: number, modes: readonly Mode
   return out
 }
 
-/**
- * A crowd of tiny grains (sand, crackle, crumpling): each is a short ping of random pitch.
- * `density` is grains per second at time t.
- */
-export interface GrainStyle {
+/** What the grains of a crowd are like. */
+interface GrainStyle {
   low: number
   high: number
   /** Shortest and longest fade of one grain, seconds (time constants). */
@@ -261,6 +256,10 @@ export interface GrainStyle {
   spread: number
 }
 
+/**
+ * A crowd of tiny grains (sand, crackle, crumpling): each is a short ping of random pitch.
+ * `density` is grains per second at time t, `most` its highest value.
+ */
 export function grains(out: Float32Array, rate: number, rng: Rng, density: (t: number) => number, most: number, g: GrainStyle): void {
   const seconds = out.length / rate
   let t = 0

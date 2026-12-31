@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { creased } from '@/engine/kit/rocks'
 import { paint } from '@/engine/render/palette'
 
@@ -7,8 +8,10 @@ import { paint } from '@/engine/render/palette'
  * bones, coils and walls pierced by its water-drop arches.
  */
 
+/** A full turn in radians. */
 export const TAU = Math.PI * 2
 
+/** x, y, z in metres. */
 export type Point = readonly [number, number, number]
 
 /** A point at a distance and direction from the middle: 0 looks to the front (+z), a quarter turn to +x. */
@@ -60,10 +63,11 @@ export class Skin {
   /**
    * Skin over rows of points. Seen from outside the points of a row run to the right and
    * the rows run upwards. `partOf` separates slices (and bands, in steps of a thousand);
-   * `tints` paints the slices in turn.
+   * `tints` paints the slices in turn; `ends` closes the left and the right end of a skin
+   * that is not `closed` around itself.
    */
-  loft(rows: ReadonlyArray<readonly Point[]>, options: { closed?: boolean; partOf?: (column: number, row: number) => number; tints?: readonly string[] } = {}): void {
-    const { closed = false, partOf, tints } = options
+  loft(rows: ReadonlyArray<readonly Point[]>, options: { closed?: boolean; ends?: boolean; partOf?: (column: number, row: number) => number; tints?: readonly string[] } = {}): void {
+    const { closed = false, ends = false, partOf, tints } = options
     const base = this.part
     const before = this.dye
     const paints = tints?.map(paint)
@@ -81,6 +85,10 @@ export class Skin {
     }
     this.part = base
     this.dye = before
+    if (ends) {
+      this.fan(rows.map((row) => row[0] as Point))
+      this.fan(rows.map((row) => row[row.length - 1] as Point).reverse())
+    }
   }
 
   /** Finished geometry; edges sharper than `angle` stay crisp. */
@@ -105,9 +113,17 @@ export function reshape(geometry: THREE.BufferGeometry, move: (x: number, y: num
   return creased(geometry, angle)
 }
 
+/** Makes one piece of several that grow out of each other, so that no contour is drawn where they meet. */
+export function joined(...pieces: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const whole = mergeGeometries([...pieces], false)
+  if (!whole) throw new Error('joined: the pieces carry different attributes')
+  return whole
+}
+
+/** Outline of a turned piece: pairs of radius and height. */
 export type Profile = ReadonlyArray<readonly [number, number]>
 
-export interface RevolveOptions {
+interface RevolveOptions {
   sides?: number
   /** Covered part of the circle. */
   from?: number
@@ -154,7 +170,7 @@ export function smoothProfile(keys: Profile, rows: number): Profile {
   return curve.getPoints(rows).map((p) => [p.x, p.y] as const)
 }
 
-export interface CrustOptions {
+interface CrustOptions {
   sides?: number
   thickness: number
   /** Cells of the shell that are still there. */
@@ -211,7 +227,7 @@ export function crust(profile: Profile, options: CrustOptions): THREE.BufferGeom
   return skin.build(angle)
 }
 
-export interface RingOptions {
+interface RingOptions {
   inner: number
   outer: number
   bottom: number
@@ -219,22 +235,17 @@ export interface RingOptions {
   from?: number
   to?: number
   sides?: number
-  /** The top surface may lean: extra height at the inner edge. */
-  slope?: number
-  /** Slices separated by a contour. */
-  gores?: number
-  tints?: readonly string[]
 }
 
 /** Flat ring or part of one with real thickness: steps, balconies, kerbs. */
 export function ring(options: RingOptions): THREE.BufferGeometry {
-  const { inner, outer, bottom, top, from = 0, to = TAU, sides = 32, slope = 0, gores, tints } = options
+  const { inner, outer, bottom, top, from = 0, to = TAU, sides = 32 } = options
   const closed = to - from > TAU - 1e-4
   const columns = closed ? sides : sides + 1
   const row = (r: number, y: number): Point[] => Array.from({ length: columns }, (_, i) => polar(r, from + ((to - from) * i) / sides, y))
-  const rows = inner > 0.001 ? [row(inner, bottom), row(outer, bottom), row(outer, top), row(inner, top + slope), row(inner, bottom)] : [row(0, bottom), row(outer, bottom), row(outer, top), row(0, top + slope)]
+  const rows = inner > 0.001 ? [row(inner, bottom), row(outer, bottom), row(outer, top), row(inner, top), row(inner, bottom)] : [row(0, bottom), row(outer, bottom), row(outer, top), row(0, top)]
   const skin = new Skin()
-  skin.loft(rows, { closed, partOf: gores ? (i) => Math.floor((i * gores) / sides) : undefined, tints })
+  skin.loft(rows, { closed })
   if (!closed) {
     for (const [i, start] of [
       [0, true],
@@ -249,7 +260,7 @@ export function ring(options: RingOptions): THREE.BufferGeometry {
 }
 
 /** Plan of a rectangle with rounded corners, going round like `polar`. */
-export function roundedPlan(halfX: number, halfZ: number, corner: number, perCorner = 6): Array<readonly [number, number]> {
+function roundedPlan(halfX: number, halfZ: number, corner: number, perCorner = 6): Array<readonly [number, number]> {
   const r = Math.max(0.001, Math.min(corner, halfX, halfZ))
   const out: Array<readonly [number, number]> = []
   const centres = [
@@ -269,10 +280,11 @@ export function roundedPlan(halfX: number, halfZ: number, corner: number, perCor
 
 /**
  * A mass of rounded-rectangle plan raised through [inset, height] rows, bottom to top.
- * Negative insets swell outwards. The last row is closed with a lid.
+ * Negative insets swell outwards. The last row is closed with a lid unless `open`; `floor`
+ * closes the first one as well, for pieces that are seen from below.
  */
-export function loaf(halfX: number, halfZ: number, corner: number, rows: Profile, options: { perCorner?: number; angle?: number; open?: boolean } = {}): THREE.BufferGeometry {
-  const { perCorner = 6, angle = 0.6, open = false } = options
+export function loaf(halfX: number, halfZ: number, corner: number, rows: Profile, options: { perCorner?: number; angle?: number; open?: boolean; floor?: boolean } = {}): THREE.BufferGeometry {
+  const { perCorner = 6, angle = 0.6, open = false, floor = false } = options
   const skin = new Skin()
   const lines = rows.map(([inset, y]) => {
     const hx = Math.max(0.02, halfX - inset)
@@ -281,10 +293,11 @@ export function loaf(halfX: number, halfZ: number, corner: number, rows: Profile
   })
   skin.loft(lines, { closed: true })
   if (!open) skin.fan(lines[lines.length - 1] as Point[])
+  if (floor) skin.fan((lines[0] as Point[]).slice().reverse())
   return skin.build(angle)
 }
 
-export interface LimbOptions {
+interface LimbOptions {
   sides?: number
   steps?: number
   /** Normal of the plane the limb bends in; keeps flattened limbs from twisting. */
@@ -342,7 +355,7 @@ export function limb(path: readonly Point[], radii: readonly number[], options: 
   return skin.build(0.75)
 }
 
-export interface CoilOptions {
+interface CoilOptions {
   /** Radius of the tube at its mouth. */
   mouth: number
   /** Distance of the mouth from the axis. */
@@ -357,14 +370,12 @@ export interface CoilOptions {
   /** Depth of the grooves between ribs relative to the tube. */
   groove?: number
   sides?: number
-  /** Rings per rib. */
-  detail?: number
   /** Stretches the tube along the axis. */
   tall?: number
   /** Widening of the lip. */
   flare?: number
   tints?: readonly string[]
-  /** Paint of the throat; without it the mouth has no inside and must be closed by something else. */
+  /** Paint of the throat; without it the mouth is closed with a flat lid. */
   lining?: string
 }
 
@@ -373,7 +384,9 @@ export interface CoilOptions {
  * (angle 0, looking along -x) and the coil winds up to the tip.
  */
 export function coil(options: CoilOptions): THREE.BufferGeometry {
-  const { mouth, reach, spire, turns, decay, ribs = 14, groove = 0.05, sides = 20, detail = 2, tall = 1, flare = 0, tints, lining } = options
+  const { mouth, reach, spire, turns, decay, ribs = 14, groove = 0.05, sides = 20, tall = 1, flare = 0, tints, lining } = options
+  // Two rings per rib: one in the groove, one on the ridge.
+  const detail = 2
   const steps = Math.round(turns * ribs * detail)
   const row = (k: number, inset: number): Point[] => {
     const theta = (k / (ribs * detail)) * TAU
@@ -391,11 +404,18 @@ export function coil(options: CoilOptions): THREE.BufferGeometry {
   const rows = Array.from({ length: steps + 1 }, (_, j) => row(steps - j, 0))
   const skin = new Skin()
   skin.loft(rows, { closed: true, partOf: (_, j) => Math.floor((steps - j - 0.5) / detail), tints })
+  skin.fan((rows[0] as Point[]).slice().reverse())
+  const rim = rows[steps] as Point[]
   if (lining) {
     const deep = Math.min(steps, Math.round(0.45 * ribs * detail))
     skin.part = steps + 1
     skin.tint(lining)
-    skin.loft([rows[steps] as Point[], ...Array.from({ length: deep + 1 }, (_, k) => row(k, mouth * 0.05))], { closed: true })
+    const throat = Array.from({ length: deep + 1 }, (_, k) => row(k, mouth * 0.05))
+    skin.loft([rim, ...throat], { closed: true })
+    skin.fan(throat[deep] as Point[])
+  } else {
+    if (tints) skin.tint(tints[0] as string)
+    skin.fan(rim)
   }
   return skin.build(0.9)
 }
@@ -410,15 +430,15 @@ export function stretchOf(path: readonly Point[], from: number, to: number): Poi
   return [0, 0.5, 1].map((t) => curve.getPointAt(from + (to - from) * t).toArray())
 }
 
-export interface SepalOptions {
+interface SepalOptions {
   /** Half of its opening where it is widest, radians. */
   spread: number
   thickness?: number
-  columns?: number
 }
 
 /** A pointed leaf bent around the y axis along a profile: buds, husks, crowns. Its middle looks to the front. */
-export function sepal(profile: Profile, { spread, thickness = 0.2, columns = 6 }: SepalOptions): THREE.BufferGeometry {
+export function sepal(profile: Profile, { spread, thickness = 0.2 }: SepalOptions): THREE.BufferGeometry {
+  const columns = 6
   const last = profile.length - 1
   const rows = profile.map(([r, y], j) => {
     const v = j / last
@@ -435,7 +455,7 @@ export function sepal(profile: Profile, { spread, thickness = 0.2, columns = 6 }
   return skin.build(0.5)
 }
 
-export interface ScallopOptions {
+interface ScallopOptions {
   radius: number
   /** Radius of the hinge at the foot. */
   hinge?: number
@@ -486,7 +506,7 @@ export function scallop(options: ScallopOptions): THREE.BufferGeometry {
   return front.build(0.5)
 }
 
-export interface BoatOptions {
+interface BoatOptions {
   length: number
   beam: number
   depth: number
@@ -533,7 +553,7 @@ export function boat(options: BoatOptions): THREE.BufferGeometry {
   return skin.build(0.5)
 }
 
-export interface CanopyOptions {
+interface CanopyOptions {
   /** How far the middle hangs. */
   sag?: number
   stripes?: number
@@ -565,7 +585,7 @@ export function canopy(corners: readonly [Point, Point, Point, Point], options: 
   return skin.build(0.9)
 }
 
-export interface LumpOptions {
+interface LumpOptions {
   sides?: number
   rows?: number
   bumps?: number
@@ -594,34 +614,6 @@ export function lump(radius: Point, seed: number, options: LumpOptions = {}): TH
   }
   skin.loft(lines, { closed: true })
   return skin.build(1.2)
-}
-
-export interface FlightOptions {
-  width: number
-  steps: number
-  rise: number
-  run: number
-  /** How far the mass goes below the lowest step. */
-  sink?: number
-}
-
-/** A solid straight flight: the top step ends at z = 0, the foot comes out towards +z. */
-export function flight({ width, steps, rise, run, sink = 1 }: FlightOptions): THREE.BufferGeometry {
-  const w = width / 2
-  const skin = new Skin()
-  for (let k = 0; k < steps; k++) {
-    const y = (k + 1) * rise
-    const front = (steps - k) * run
-    const back = front - run
-    const low = k * rise - (k === 0 ? sink : 0)
-    skin.quad([-w, y, front], [w, y, front], [w, y, back], [-w, y, back])
-    skin.quad([-w, low, front], [w, low, front], [w, y, front], [-w, y, front])
-    skin.quad([w, -sink, front], [w, -sink, back], [w, y, back], [w, y, front])
-    skin.quad([-w, -sink, back], [-w, -sink, front], [-w, y, front], [-w, y, back])
-  }
-  const top = steps * rise
-  skin.quad([w, -sink, 0], [-w, -sink, 0], [-w, top, 0], [w, top, 0])
-  return skin.build(0.3)
 }
 
 /** A cut stone with knocked corners, standing on y = 0. */

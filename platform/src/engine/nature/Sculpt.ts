@@ -7,8 +7,6 @@ export type Outline = (t: number) => number
 
 /** Broadest a little before the middle, pointed at the tip. */
 export const OVAL: Outline = (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.78)), 0.8)
-/** Broadest at the stalk and tapering all the way: grass, agave, thorns. */
-export const BLADE: Outline = (t) => Math.pow(1 - t, 0.75)
 /** Narrow stalk, wide round end. */
 export const PADDLE: Outline = (t) => (t < 0.28 ? 0.13 + 0.12 * (t / 0.28) : Math.pow(Math.sin(Math.PI * (0.16 + 0.84 * ((t - 0.28) / 0.72))), 0.62))
 
@@ -43,8 +41,10 @@ export interface Leaf {
   /** 0 shades like a real leaf, 1 like the surface of one round shape seen from `heart`. */
   soft?: number
   heart?: readonly [number, number, number]
-  /** Skips the midrib: half the triangles, for blades seen as strokes. */
+  /** Skips the midrib: half the triangles, for petals and leaves seen from afar. */
   flat?: boolean
+  /** Thickness under the midrib as a share of the width: a solid three-sided blade that keeps its line even when seen edge-on. */
+  keel?: number
 }
 
 export interface Tube {
@@ -218,13 +218,13 @@ export class Sculpt {
 
   /** One leaf with a top and an underside, bent along its length. */
   leaf(leaf: Leaf): this {
-    const { at, yaw, length, width, rise, bend, outline = OVAL, fold = 0, roll = 0, teeth = 0, notch = 0.42, color, part, soft = 0, heart = [0, 0, 0], flat = false } = leaf
+    const { at, yaw, length, width, rise, bend, outline = OVAL, fold = 0, roll = 0, teeth = 0, notch = 0.42, color, part, soft = 0, heart = [0, 0, 0], flat = false, keel = 0 } = leaf
     const under = leaf.under ?? color
     const half = leaf.half ?? color
     const steps = teeth > 0 ? teeth * 2 : (leaf.steps ?? 4)
     const dx = Math.sin(yaw)
     const dz = Math.cos(yaw)
-    // Rows of left edge, midrib, right edge with their frames.
+    // Rows of left edge, midrib (or keel), right edge with their frames.
     const rows: Array<{ l: THREE.Vector3; m: THREE.Vector3; r: THREE.Vector3; n: THREE.Vector3; s: THREE.Vector3; w: number }> = []
     const p = V(at[0], at[1], at[2])
     for (let k = 0; k <= steps; k++) {
@@ -250,7 +250,7 @@ export class Sculpt {
       const rake = teeth > 0 && k % 2 === 1 ? (length / steps) * 0.75 : 0
       const l = p.clone().addScaledVector(s, -w).addScaledVector(n, w * fold).addScaledVector(tangent, rake)
       const r = p.clone().addScaledVector(s, w).addScaledVector(n, w * fold).addScaledVector(tangent, rake)
-      rows.push({ l, m: p.clone(), r, n, s, w })
+      rows.push({ l, m: p.clone().addScaledVector(n, -w * keel), r, n, s, w })
     }
     const c = V(...heart)
     const shade = (v: THREE.Vector3, n: THREE.Vector3, side: number): THREE.Vector3 => {
@@ -261,14 +261,15 @@ export class Sculpt {
       dome.normalize()
       return real.multiplyScalar(1 - soft).addScaledVector(dome, soft).normalize()
     }
-    const tilt = (row: (typeof rows)[number], side: number): THREE.Vector3 => row.n.clone().addScaledVector(row.s, -side * fold)
+    /** Normal of a face: how much of the blade's own normal, how much of its side. */
+    const tilt = (row: (typeof rows)[number], up: number, side: number): THREE.Vector3 => row.n.clone().multiplyScalar(up).addScaledVector(row.s, side)
     const put = (v: THREE.Vector3, n: THREE.Vector3, tint: string): number => this.vertex(v.x, v.y, v.z, n.x, n.y, n.z, tint, part)
-    const strip = (from: 'l' | 'm' | 'r', to: 'm' | 'r', side: number, tint: string, flip: boolean): void => {
+    const strip = (from: 'l' | 'm' | 'r', to: 'l' | 'm' | 'r', up: number, side: number, tint: string, flip: boolean): void => {
       const f = flip ? -1 : 1
       let a = -1
       let b = -1
       rows.forEach((row, k) => {
-        const n = side === 0 ? row.n : tilt(row, side)
+        const n = tilt(row, up, side)
         const narrow = row.w < 1e-4
         const a1 = put(row[from], shade(row[from], n, f), tint)
         const b1 = narrow ? a1 : put(row[to], shade(row[to], n, f), tint)
@@ -285,21 +286,30 @@ export class Sculpt {
         b = b1
       })
     }
+    if (keel > 0) {
+      strip('l', 'r', 1, 0, color, false)
+      strip('r', 'm', -1, keel, under, false)
+      strip('m', 'l', -1, -keel, under, false)
+      return this
+    }
     for (const flip of [false, true]) {
       const main = flip ? under : color
       const other = flip ? under : half
-      if (flat) strip('l', 'r', 0, main, flip)
+      if (flat) strip('l', 'r', 1, 0, main, flip)
       else {
-        strip('l', 'm', -1, main, flip)
-        strip('m', 'r', 1, other, flip)
+        strip('l', 'm', 1, fold, main, flip)
+        strip('m', 'r', 1, -fold, other, flip)
       }
     }
     return this
   }
 
-  /** Flat or domed plate: a canopy, a lily pad, the face of a flower. Colours alternate around the top. */
-  plate(at: readonly [number, number, number], radius: number, options: { rise?: number; drop?: number; sides?: number; scallop?: (angle: number) => number; top: readonly string[]; rim?: string; under: readonly string[]; part: number; turn?: readonly [number, number, number]; hollow?: number }): this {
-    const { rise = 0.2, drop = 0.1, sides = 14, scallop, top, under, part, turn = [0, 0, 0], hollow = 0 } = options
+  /**
+   * Flat or domed plate: a canopy, a lily pad, the face of a flower. Colours alternate around the top.
+   * `crown` is the power of the dome's profile: 2 like a shield, 3 and more like a cushion.
+   */
+  plate(at: readonly [number, number, number], radius: number, options: { rise?: number; crown?: number; drop?: number; sides?: number; scallop?: (angle: number) => number; top: readonly string[]; rim?: string; under: readonly string[]; part: number; turn?: readonly [number, number, number]; hollow?: number }): this {
+    const { rise = 0.2, crown = 2, drop = 0.1, sides = 14, scallop, top, under, part, turn = [0, 0, 0], hollow = 0 } = options
     const m = new THREE.Matrix4().compose(V(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), V(1, 1, 1))
     const nm = new THREE.Matrix3().getNormalMatrix(m)
     const v = V(0, 0, 0)
@@ -314,21 +324,24 @@ export class Sculpt {
       const r = radius * (scallop ? scallop(a) : 1)
       return { x: Math.sin(a) * r, z: Math.cos(a) * r, r }
     }
+    const rings = crown <= 2 ? [0.62, 1] : sides > 12 ? [0.52, 0.84, 1] : [0.7, 1]
     for (let i = 0; i < sides; i++) {
       const a = edge(i)
       const b = edge(i + 1)
       const tint = top[Math.floor((i * top.length) / sides) % top.length] as string
       const dark = under[Math.floor((i * under.length) / sides) % under.length] as string
-      const slope = (rise / radius) * 1.4
-      const na = (e: { x: number; z: number; r: number }, k: number): [number, number, number] => [(e.x / e.r) * slope * k, 1, (e.z / e.r) * slope * k]
-      const k = 0.62
-      const lift = rise * (1 - k * k)
       const c0 = put(0, rise, 0, 0, 1, 0, tint, part)
-      const a1 = put(a.x * k, lift, a.z * k, ...na(a, k), tint, part)
-      const b1 = put(b.x * k, lift, b.z * k, ...na(b, k), tint, part)
-      const a2 = put(a.x, 0, a.z, ...na(a, 1.6), tint, part)
-      const b2 = put(b.x, 0, b.z, ...na(b, 1.6), tint, part)
-      this.index.push(c0, a1, b1, a1, a2, b2, a1, b2, b1)
+      let inner: readonly [number, number] = [c0, c0]
+      for (const [ring, k] of rings.entries()) {
+        const lift = rise * (1 - Math.pow(k, crown))
+        // The brim leans out a little more than the dome itself, so its edge catches the shade.
+        const slope = (rise / radius) * crown * Math.pow(k, crown - 1) * (k === 1 ? 1.1 : 0.7)
+        const on = (e: { x: number; z: number; r: number }): number => put(e.x * k, lift, e.z * k, (e.x / e.r) * slope, 1, (e.z / e.r) * slope, tint, part)
+        const outer = [on(a), on(b)] as const
+        if (ring === 0) this.index.push(c0, outer[0], outer[1])
+        else this.index.push(inner[0], outer[0], outer[1], inner[0], outer[1], inner[1])
+        inner = outer
+      }
       const low = -drop
       const rim = options.rim
       if (rim) {
@@ -356,7 +369,7 @@ export class Sculpt {
     for (let i = 0; i < petals; i++) {
       const step = (Math.PI * 2) / petals
       const a = i * step
-      if (round) outline.push([a - step * 0.3, radius * 0.88], [a, radius], [a + step * 0.3, radius * 0.88])
+      if (round) outline.push([a - step * 0.36, radius * 0.8], [a - step * 0.2, radius * 0.95], [a, radius], [a + step * 0.2, radius * 0.95], [a + step * 0.36, radius * 0.8])
       else outline.push([a, radius])
       outline.push([a + step / 2, radius * waist])
     }

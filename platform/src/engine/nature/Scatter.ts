@@ -21,6 +21,9 @@ export interface Stand {
   z: number
   /** Number of the site inside its cell. */
   index: number
+  /** Which of the four companies of its cell it belongs to, and its place there: 0 is the eldest. */
+  group: number
+  kin: number
   /** Raggedness of the soil, see turf(). */
   soil: number
   /** Steepness of the ground, metres per metre. */
@@ -43,17 +46,22 @@ export interface Stand {
   /** Least damp and bloom it needs. */
   damp: number
   bloom: number
-  /** Distance at which it has shrunk away. */
+  /** Distance at which it has gone down into the ground. */
   reach: number
+  /** Share of its height that is in the ground already some way before: seen from afar, thin stems are only ink. */
+  bow: number
   /** Radius that must be free of buildings and tracks. */
   room: number
-  /** Radius of a trunk that blocks the way; 0 = can be walked through. */
+  /** Radius of what blocks the way, 0 = can be walked through, and the height up to which it does. */
   trunk: number
+  top: number
+  /** Metres from the camera within which it ducks, so that it never hides whoever the camera follows, nor stops them; 0 = never. */
+  duck: number
   /** Seconds it takes to grow. */
   pace: number
 }
 
-export interface ScatterOptions {
+interface ScatterOptions {
   seed: number
   /** Metres per cell. */
   cell: number
@@ -65,8 +73,10 @@ export interface ScatterOptions {
   steep: number
   /** Track coverage above which nothing stands. */
   track: number
-  /** Metres around the viewer in which things duck so they never hide the view; 0 = none do. */
-  duck: number
+  /** How closely the sites of a company stand together: 0 = evenly spread, 1 = all in one spot. */
+  gather: number
+  /** Low, broad things follow the slope with their foot; tall ones stand upright on it. */
+  hug: boolean
   stocks: readonly Stock[]
   /** Decides what stands at a site; `roll(n)` are random numbers 0..1 that belong to it. */
   rule: (stand: Stand, roll: (n: number) => number) => void
@@ -78,13 +88,23 @@ const EMPTY = -0x7fffffff
 const FILLS = 3
 /** Frames until every cell has been asked again how alive it is. */
 const ROUND = 20
-/** Metres the viewer moves before distances are measured again. */
-const STRIDE = 0.35
+/** Metres the viewer moves before distances are measured again; a longer stride shows as a jerk in whatever ducks close by. */
+const STRIDE = 0.05
+/** Metres from the viewer within which trunks block the way; further than low plants reach, so that these settle around them. */
+const FIRM = 72
+/** Metres between the camera and the one it follows for which `duck` is meant, and the share of it that is left in first person. */
+const BOOM = 6.2
+const EYES = 0.2
 
 /** Rises past 1 and settles: how a plant shoots up. */
 function spring(t: number): number {
   const u = t - 1
   return 1 + u * u * (2.7 * u + 1.7)
+}
+
+/** How much of a thing shows at a share of its reach: it bows a little on the way and goes down into the ground at the end. */
+function fade(share: number, bow: number): number {
+  return share < 0.88 ? 1 - bow * smoothstep(0.55, 0.88, share) : share < 1 ? (1 - bow) * Math.sqrt((1 - share) / 0.12) : 0
 }
 
 class Pile {
@@ -94,6 +114,8 @@ class Pile {
   readonly owner: Int32Array
   readonly matrix: Float32Array
   readonly color: Float32Array
+  /** Metres from the ground to the highest point of one copy. */
+  readonly height: number
   private readonly matrixRange = { start: 0, count: 0 }
   private readonly colorRange = { start: 0, count: 0 }
   private low = Number.POSITIVE_INFINITY
@@ -108,6 +130,8 @@ class Pile {
     this.owner = new Int32Array(mesh.instanceMatrix.count)
     this.matrix = mesh.instanceMatrix.array as Float32Array
     this.color = (mesh.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array
+    mesh.geometry.computeBoundingBox()
+    this.height = (mesh.geometry.boundingBox as THREE.Box3).max.y
     mesh.castShadow = shade > 0
     mesh.visible = false
     if (shade > 0) {
@@ -170,7 +194,7 @@ function submit(attribute: THREE.InstancedBufferAttribute, range: { start: numbe
 
 /**
  * Strews things over the land in square cells around the viewer. Every site always holds the
- * same thing; it grows, shrinks and changes to a simpler version as life and distance ask.
+ * same thing; it grows, goes down and changes to a simpler version as life and distance ask.
  */
 export class Scatter {
   private readonly side: number
@@ -191,6 +215,8 @@ export class Scatter {
   private readonly tall: Float32Array
   private readonly leanX: Float32Array
   private readonly leanZ: Float32Array
+  private readonly slopeX: Float32Array
+  private readonly slopeZ: Float32Array
   private readonly tint: Float32Array
   private readonly soil: Float32Array
   private readonly low: Float32Array
@@ -198,10 +224,13 @@ export class Scatter {
   private readonly damp: Float32Array
   private readonly bloom: Float32Array
   private readonly reach: Float32Array
+  private readonly bow: Float32Array
   private readonly rank: Float32Array
   private readonly pace: Float32Array
   private readonly split: Float32Array
   private readonly trunk: Float32Array
+  private readonly top: Float32Array
+  private readonly duck: Float32Array
   private readonly near: Int8Array
   private readonly far: Int8Array
   /** Whether it should stand, how far it has grown, and how much of it distance leaves. */
@@ -223,6 +252,8 @@ export class Scatter {
   private middleZ = EMPTY
   private cursor = 0
   private density = 1
+  /** How far plants duck, as a share of what they were given. */
+  private clearance = 1
   private blocked = false
   private probeX = 0
   private probeZ = 0
@@ -230,8 +261,8 @@ export class Scatter {
   private rollX = 0
   private rollZ = 0
   private readonly stand: Stand = {
-    x: 0, z: 0, index: 0, soil: 0, slope: 0, near: -1, far: -1, split: 0, wide: 1, tall: 1, lean: 0, sink: 0,
-    tint: new THREE.Color(1, 1, 1), low: 0, high: 0, damp: 0, bloom: 0, reach: 0, room: 0, trunk: 0, pace: 1,
+    x: 0, z: 0, index: 0, group: 0, kin: 0, soil: 0, slope: 0, near: -1, far: -1, split: 0, wide: 1, tall: 1, lean: 0, sink: 0,
+    tint: new THREE.Color(1, 1, 1), low: 0, high: 0, damp: 0, bloom: 0, reach: 0, bow: 0, room: 0, trunk: 0, top: 0, duck: 0, pace: 1,
   }
 
   constructor(
@@ -259,6 +290,8 @@ export class Scatter {
     this.tall = floats()
     this.leanX = floats()
     this.leanZ = floats()
+    this.slopeX = floats()
+    this.slopeZ = floats()
     this.tint = new Float32Array(total * 3)
     this.soil = floats()
     this.low = floats()
@@ -266,10 +299,13 @@ export class Scatter {
     this.damp = floats()
     this.bloom = floats()
     this.reach = floats()
+    this.bow = floats()
     this.rank = floats()
     this.pace = floats()
     this.split = floats()
     this.trunk = floats()
+    this.top = floats()
+    this.duck = floats()
     this.near = new Int8Array(total).fill(-1)
     this.far = new Int8Array(total).fill(-1)
     this.goal = new Uint8Array(total)
@@ -279,7 +315,7 @@ export class Scatter {
     this.slot = new Int32Array(total).fill(-1)
     this.busy = new Uint8Array(total)
     this.moving = new Int32Array(total)
-    this.solids = new Array<(() => void) | undefined>(total).fill(undefined)
+    this.solids = Array.from({ length: total }, () => undefined)
   }
 
   /** Share of the sites that may be used, 0..1. */
@@ -301,9 +337,13 @@ export class Scatter {
     for (const p of this.piles) p.flush()
   }
 
-  update(x: number, z: number, dt: number): void {
+  /** `boom` is the distance over ground from the viewer to whoever must stay in sight; 0 looks through their own eyes. */
+  update(x: number, z: number, dt: number, boom = BOOM): void {
     const { cell } = this.options
     const jump = Math.hypot(x - this.viewX, z - this.viewZ)
+    const clearance = Math.max(EYES, boom / BOOM)
+    const zoomed = Math.abs(clearance - this.clearance) > 0.04
+    if (zoomed) this.clearance = clearance
     this.viewX = x
     this.viewZ = z
     const mx = Math.floor(x / cell)
@@ -322,7 +362,7 @@ export class Scatter {
       this.cursor = (this.cursor + 1) % this.cellX.length
     }
     if (this.movingCount > 0) this.grow(dt)
-    if (!(Math.hypot(x - this.seenX, z - this.seenZ) < STRIDE)) {
+    if (zoomed || !(Math.hypot(x - this.seenX, z - this.seenZ) < STRIDE)) {
       this.seenX = x
       this.seenZ = z
       for (let s = 0; s < this.goal.length; s++) if ((this.phase[s] as number) > 0) this.view(s, false)
@@ -392,36 +432,56 @@ export class Scatter {
     this.probeZ = z
     this.probeRoom = room
     this.world.solids.near(x, z, this.probe)
-    if (this.blocked) return false
-    if (room < 0.8) return true
-    for (let k = 0; k < 4; k++) {
+    if (room < 0.8) return !this.blocked
+    // Solids are indexed by squares of ground: something close by may be listed only in the next one.
+    for (let k = 0; k < 4 && !this.blocked; k++) {
       const ex = x + (k === 0 ? room : k === 1 ? -room : 0)
       const ez = z + (k === 2 ? room : k === 3 ? -room : 0)
       if (this.trackAt(ex, ez) > track * 2 || avoid(ex, ez)) return false
+      this.world.solids.near(ex, ez, this.probe)
     }
-    return true
+    return !this.blocked
   }
 
   /** Settles a cell: decides once and for all what each of its sites holds. */
   private fill(c: number, cx: number, cz: number): void {
-    const { cell, sites, steep, rule } = this.options
+    const { cell, sites, steep, gather, hug, rule } = this.options
     const { stand, world } = this
     this.cellX[c] = cx
     this.cellZ[c] = cz
     const columns = Math.ceil(Math.sqrt(sites))
+    const rows = Math.ceil(sites / columns)
+    const wide = Math.ceil(columns / 2)
+    const deep = Math.ceil(rows / 2)
     for (let i = 0; i < sites; i++) {
       const s = c * sites + i
       this.clear(s)
-      this.rollX = cx * 64 + i
+      const column = i % columns
+      const row = Math.floor(i / columns)
+      const right = column < wide ? 0 : 1
+      const below = row < deep ? 0 : 1
+      stand.index = i
+      stand.group = right + below * 2
+      stand.kin = (row - below * deep) * wide + column - right * wide
+      // Plants stand in company, as a draughtsman groups them: the four quarters of a cell each
+      // have a middle to which their sites are drawn. One in six strays.
+      this.rollX = cx * 64 + 60 + stand.group
       this.rollZ = cz
+      const middleX = (right + 0.3 + 0.4 * this.roll(1)) / 2
+      const middleZ = (below + 0.3 + 0.4 * this.roll(2)) / 2
+      this.rollX = cx * 64 + i
+      const pull = this.roll(20) < 0.16 ? 0 : gather
       // Jittered grid: never two in one spot, never in rows.
-      const x = (cx + ((i % columns) + 0.08 + 0.84 * this.roll(1)) / columns) * cell
-      const z = (cz + (Math.floor(i / columns) + 0.08 + 0.84 * this.roll(2)) / Math.ceil(sites / columns)) * cell
-      const slope = Math.hypot(world.heightAt(x + 1.5, z) - world.heightAt(x - 1.5, z), world.heightAt(x, z + 1.5) - world.heightAt(x, z - 1.5)) / 3
+      const u = (column + 0.08 + 0.84 * this.roll(1)) / columns
+      const v = (row + 0.08 + 0.84 * this.roll(2)) / rows
+      const x = (cx + u + (middleX - u) * pull) * cell
+      const z = (cz + v + (middleZ - v) * pull) * cell
+      const slopeX = (world.heightAt(x + 1.5, z) - world.heightAt(x - 1.5, z)) / 3
+      const slopeZ = (world.heightAt(x, z + 1.5) - world.heightAt(x, z - 1.5)) / 3
+      const slope = Math.hypot(slopeX, slopeZ)
       if (slope > steep) continue
       stand.x = x
       stand.z = z
-      stand.index = i
       stand.slope = slope
       stand.soil = turf(x, z)
       stand.near = -1
@@ -430,7 +490,10 @@ export class Scatter {
       stand.sink = 0
       stand.damp = 0
       stand.bloom = 0
+      stand.bow = 0
       stand.trunk = 0
+      stand.top = 12
+      stand.duck = 0
       stand.split = Number.POSITIVE_INFINITY
       rule(stand, this.roll)
       if (stand.near < 0 || !this.isFree(x, z, stand.room)) continue
@@ -444,6 +507,8 @@ export class Scatter {
       this.tall[s] = stand.tall
       this.leanX[s] = Math.sin(way) * stand.lean
       this.leanZ[s] = Math.cos(way) * stand.lean
+      this.slopeX[s] = hug ? slopeX : 0
+      this.slopeZ[s] = hug ? slopeZ : 0
       this.tint[s * 3] = stand.tint.r
       this.tint[s * 3 + 1] = stand.tint.g
       this.tint[s * 3 + 2] = stand.tint.b
@@ -453,10 +518,13 @@ export class Scatter {
       this.damp[s] = stand.damp
       this.bloom[s] = stand.bloom
       this.reach[s] = stand.reach
+      this.bow[s] = stand.bow
       this.rank[s] = this.roll(5)
       this.pace[s] = 1 / stand.pace
       this.split[s] = stand.split
       this.trunk[s] = stand.trunk
+      this.top[s] = stand.top
+      this.duck[s] = stand.duck
       this.near[s] = stand.near
       this.far[s] = stand.far < 0 ? stand.near : stand.far
       const lives = this.lives(s)
@@ -481,13 +549,12 @@ export class Scatter {
     const x = this.px[s] as number
     const z = this.pz[s] as number
     const grass = life.at(x, z, GRASS)
-    const soil = this.soil[s] as number
-    const level = grass > 0.004 ? grass + soil : 0
+    const level = grass > 0.004 ? grass + (this.soil[s] as number) : 0
     if (level < (this.low[s] as number) || level >= (this.high[s] as number)) return false
     const damp = this.damp[s] as number
-    if (damp > 0 && life.at(x, z, DAMP) + soil * 0.3 < damp) return false
+    if (damp > 0 && life.at(x, z, DAMP) < damp) return false
     const bloom = this.bloom[s] as number
-    return bloom === 0 || life.at(x, z, BLOOM) + soil * 0.4 >= bloom
+    return bloom === 0 || life.at(x, z, BLOOM) >= bloom
   }
 
   /** Asks one cell how alive it is now and sets off whatever has to grow or give way. */
@@ -528,8 +595,10 @@ export class Scatter {
     const dz = (this.pz[s] as number) - this.viewZ
     const d = Math.sqrt(dx * dx + dz * dz)
     const reach = this.reach[s] as number
-    const { duck } = this.options
-    const rim = d < duck ? smoothstep(duck * 0.5, duck, d) : d < reach * 0.84 ? 1 : 1 - smoothstep(reach * 0.84, reach, d)
+    const duck = (this.duck[s] as number) * this.clearance
+    if ((this.trunk[s] as number) > 0) this.guard(s, d < FIRM && d >= duck * 0.7)
+    const ducks = d < duck
+    const rim = ducks ? smoothstep(duck * 0.5, duck, d) : fade(d / reach, this.bow[s] as number)
     if (rim <= 0.01) {
       this.release(s)
       return
@@ -553,50 +622,53 @@ export class Scatter {
         if (!inShade) this.swap(pile, slot, pile.shaded++)
       } else if (inShade) this.swap(pile, slot, --pile.shaded)
     }
-    if (changed) this.write(s, pile)
-    this.guard(s, d)
+    if (changed) this.write(s, pile, ducks)
   }
 
-  /** Trunks near the viewer block the way. */
-  private guard(s: number, d: number): void {
-    const trunk = this.trunk[s] as number
-    if (trunk === 0) return
-    const standing = d < 48 && this.phase[s] === 1
+  /** Trunks near the viewer block the way as soon as they are full-grown; what has ducked does not. */
+  private guard(s: number, close: boolean): void {
+    const standing = close && this.phase[s] === 1
     if (standing === (this.solids[s] !== undefined)) return
     if (standing) {
       const y = this.py[s] as number
-      this.solids[s] = this.world.block({ x: this.px[s] as number, z: this.pz[s] as number, radius: trunk, bottom: y - 3, top: y + 12 })
+      this.solids[s] = this.world.block({ x: this.px[s] as number, z: this.pz[s] as number, radius: this.trunk[s] as number, bottom: y - 3, top: y + (this.top[s] as number) })
     } else {
       this.solids[s]?.()
       this.solids[s] = undefined
     }
   }
 
-  private write(s: number, pile: Pile): void {
+  private write(s: number, pile: Pile, ducks: boolean): void {
     const slot = this.slot[s] as number
     const m = pile.matrix
     const o = slot * 16
     const phase = this.phase[s] as number
     const rim = this.rim[s] as number
-    // Height leads, breadth follows: a spear that opens.
-    const up = rim * (phase < 1 ? spring(phase) : 1)
-    const out = rim * (phase < 1 ? spring(clamp(phase * 1.35 - 0.35, 0.02, 1)) : 1)
+    // Close by a plant ducks by shrinking. Far off it goes down into the ground: shrunk to a speck it would be all outline, a blot of ink.
+    const size = ducks ? rim : 0.7 + 0.3 * rim
+    const sunk = ducks ? 0 : (1 - rim) * 1.15 * pile.height
+    // Height leads, breadth follows: a shoot that opens. It starts broad enough to show its colour.
+    const up = size * (phase < 1 ? spring(phase) : 1)
+    const tall = up * (this.tall[s] as number)
+    const out = size * (phase < 1 ? Math.min(1, phase * 8) * (0.3 + 0.7 * spring(clamp(phase * 1.35 - 0.35, 0, 1))) : 1)
     const c = (this.cos[s] as number) * out
     const n = (this.sin[s] as number) * out
+    const slopeX = this.slopeX[s] as number
+    const slopeZ = this.slopeZ[s] as number
     m[o] = c
-    m[o + 1] = 0
+    m[o + 1] = slopeX * c - slopeZ * n
     m[o + 2] = -n
     m[o + 3] = 0
     m[o + 4] = (this.leanX[s] as number) * up
-    m[o + 5] = (this.tall[s] as number) * up
+    m[o + 5] = tall
     m[o + 6] = (this.leanZ[s] as number) * up
     m[o + 7] = 0
     m[o + 8] = n
-    m[o + 9] = 0
+    m[o + 9] = slopeX * n + slopeZ * c
     m[o + 10] = c
     m[o + 11] = 0
     m[o + 12] = this.px[s] as number
-    m[o + 13] = this.py[s] as number
+    m[o + 13] = (this.py[s] as number) - sunk * tall
     m[o + 14] = this.pz[s] as number
     m[o + 15] = 1
     pile.touch(slot)

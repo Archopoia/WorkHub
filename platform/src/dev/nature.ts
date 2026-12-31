@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { studio } from '@/dev/viewer'
+import { studio, type Studio } from '@/dev/viewer'
+import { CameraRig } from '@/engine/CameraRig'
 import { Figure } from '@/engine/figure/Figure'
 import { TRAVELLER } from '@/engine/figure/look'
 import { PAINT } from '@/engine/kit/paint'
@@ -32,11 +33,26 @@ import { BLOOM, DAMP, GRASS, LifeField } from '@/world/LifeField'
 
 /**
  * Everything of src/engine/nature on one page: ?show=species | rocks | landmark | litter | beasts | dust
- * on a studio floor, ?show=meadow | ring | storm in a baked desert. The options stand above each block.
+ * on a studio floor, ?show=meadow | ring | storm | together in a baked desert. The options stand above each block.
  */
 const q = new URLSearchParams(location.search)
 const show = q.get('show') ?? 'species'
 const num = (key: string, fallback: number): number => Number(q.get(key) ?? fallback)
+
+/** Points the studio's camera at its subject, as far as the address leaves that open. */
+function aim(st: Studio, view: Record<'dist' | 'ty', number> & Partial<Record<'up' | 'fov', number>>): void {
+  for (const [key, value] of Object.entries(view)) if (!st.query.has(key)) st.query.set(key, String(value))
+  st.camera.fov = st.num('fov', st.camera.fov)
+  st.camera.updateProjectionMatrix()
+}
+
+/** Height of the tallest of some shapes. */
+function tallest(shapes: readonly THREE.BufferGeometry[]): number {
+  return Math.max(...shapes.map((shape) => {
+    shape.computeBoundingBox()
+    return shape.boundingBox?.max.y ?? 0
+  }))
+}
 
 const SHEET: Array<[string, () => THREE.BufferGeometry, string]> = [
   ['palm', flora.palm, PAINT.leaf],
@@ -44,8 +60,7 @@ const SHEET: Array<[string, () => THREE.BufferGeometry, string]> = [
   ['bottleTree', flora.bottleTree, PAINT.moss],
   ['deadTree', flora.deadTree, '#ffffff'],
   ['columnSucculent', flora.columnSucculent, '#ffffff'],
-  ['reeds', flora.reeds, PAINT.leaf],
-  ['waterPlant', flora.waterPlant, PAINT.leaf],
+  ['marsh', flora.marsh, PAINT.leaf],
   ['bigLeafShrub', flora.bigLeafShrub, PAINT.jade],
   ['vineMound', flora.vineMound, '#ffffff'],
   ['agave', flora.agave, '#ffffff'],
@@ -53,11 +68,11 @@ const SHEET: Array<[string, () => THREE.BufferGeometry, string]> = [
   ['grass', flora.grass, PAINT.leaf],
   ['discFlower', flora.discFlower, PAINT.coral],
   ['globeFlower', flora.globeFlower, PAINT.lavender],
-  ['dryTuft', flora.dryTuft, '#ffffff'],
   ['palmFar', flora.palmFar, PAINT.leaf],
   ['umbrellaTreeFar', flora.umbrellaTreeFar, PAINT.jade],
   ['bottleTreeFar', flora.bottleTreeFar, PAINT.moss],
-  ['grassFar', flora.grassFar, PAINT.leaf],
+  ['bushFar', flora.bushFar, PAINT.jade],
+  ['vineMoundFar', flora.vineMoundFar, '#ffffff'],
   ['cobble', cobble, PAINT.clay],
   ['cobbles', cobbles, PAINT.lavender],
   ['bones', bones, '#ffffff'],
@@ -66,23 +81,24 @@ const SHEET: Array<[string, () => THREE.BufferGeometry, string]> = [
 ]
 
 if (show === 'species') {
-  const st = studio({ floor: q.has('green') ? PAINT.leaf : '#f3d3a2' })
   const only = q.get('only')?.split(',')
-  const list = only ? only.map((n) => SHEET.find(([k]) => k === n) as (typeof SHEET)[number]) : SHEET
-  const gap = st.num('gap', 6)
+  const list = (only ? only.map((n) => SHEET.find(([k]) => k === n) as (typeof SHEET)[number]) : SHEET).map(([name, make, tint]) => ({ name, shape: make(), tint }))
+  const gap = num('gap', 6)
+  const height = tallest(list.map(({ shape }) => shape))
+  const st = studio({ floor: q.has('green') ? PAINT.leaf : '#f3d3a2' })
+  aim(st, { dist: Math.max(list.length * gap * 0.92, height * 2.1), ty: height * 0.45 })
   const lines: string[] = []
   // The row always faces the camera, whatever side it is seen from.
   const facing = THREE.MathUtils.degToRad(st.num('around', 25))
-  list.forEach(([name, make, tint], i) => {
-    const g = make()
-    const mesh = new THREE.InstancedMesh(g, tintedInk({ vertexColors: true, sway: 0.01, glow: st.num('flat', 0.4) }), 1)
+  list.forEach(({ name, shape, tint }, i) => {
+    const mesh = new THREE.InstancedMesh(shape, tintedInk({ vertexColors: true, sway: 0.01, glow: st.num('flat', 0.4) }), 1)
     const at = (i - (list.length - 1) / 2) * gap
     mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(st.num('turn', 0))).setPosition(Math.cos(facing) * at, 0, -Math.sin(facing) * at))
     mesh.setColorAt(0, paint(q.get('tint') ? `#${q.get('tint')}` : tint))
     mesh.castShadow = mesh.receiveShadow = true
     mesh.frustumCulled = false
     st.scene.add(mesh)
-    lines.push(`${name}:${(g.getIndex()?.count ?? 0) / 3}`)
+    lines.push(`${name}:${(shape.getIndex()?.count ?? 0) / 3}`)
   })
   if (!q.has('alone')) st.person(Math.cos(facing) * (-list.length / 2) * gap + Math.sin(facing) * 1.2, -Math.sin(facing) * (-list.length / 2) * gap + Math.cos(facing) * 1.2)
   st.shoot()
@@ -91,12 +107,17 @@ if (show === 'species') {
 
 // ?show=rocks [&only=mesa,arch] [&k=region tint]
 if (show === 'rocks') {
-  const st = studio()
   const all = formations(1)
   const names = (q.get('only')?.split(',') ?? Object.keys(all)) as FormationName[]
+  const width = names.reduce((sum, n) => sum + all[n].reach * 2, 0)
+  const height = tallest(names.map((n) => all[n].geometry))
+  // The studio floor ends 450 m out: the whole row is seen from inside it, through a wider lens.
+  const dist = Math.min(400, Math.max(width * 0.95, height * 2.2))
+  const st = studio()
+  aim(st, { dist, ty: height * 0.4, fov: Math.max(36, THREE.MathUtils.radToDeg(2 * Math.atan(width / dist / 3.2))) })
   const tint = paint((REGION_NATURE[num('k', 2)] as (typeof REGION_NATURE)[number]).rock[0])
   const facing = THREE.MathUtils.degToRad(num('around', 25))
-  let at = -names.reduce((sum, n) => sum + all[n].reach * 2, 0) / 2
+  let at = -width / 2
   const lines: string[] = []
   for (const name of names) {
     const { geometry, strata, reach } = all[name]
@@ -116,7 +137,9 @@ if (show === 'rocks') {
 
 // ?show=landmark&k=0..7: one landmark on a floor, seen from the side of the hub
 if (show === 'landmark') {
+  const { height, reach } = regionLandmark(num('k', 0))
   const st = studio()
+  aim(st, { dist: Math.max(height * 2, reach * 2.4), ty: height * 0.45, up: 1.8 - height * 0.45 })
   const { geometry, strata } = landmarkShape(num('k', 0))
   const mesh = new THREE.Mesh(geometry, ink({ vertexColors: true, pattern: 'strata', scale: strata, glow: 0.12 }))
   mesh.castShadow = mesh.receiveShadow = true
@@ -183,6 +206,7 @@ if (show === 'beasts') {
     if (close && q.has('scare') && time > num('t', 0.5) - num('scare', 1)) visitor.copy(whereabouts(close.object)).add(new THREE.Vector3(0, 0, 4))
     if (close) for (const { object } of [...animals, dust]) object.position.copy(whereabouts(close.object)).multiplyScalar(-1).setY(0)
   })
+  for (const { name, object } of animals) document.title += ` ${name} ${tally(object)}`
 }
 
 /** Middle of the first animal that is on view in a troupe, in its own coordinates. */
@@ -216,7 +240,7 @@ if (show === 'dust') {
   st.shoot((dt) => dust.update(dt))
 }
 
-/** A baked piece of desert with eight spokes and a camera that looks over a traveller's shoulder. */
+/** A baked piece of desert with eight spokes, seen over a traveller's shoulder through the camera of the game; &yaw=, &pitch= in degrees and &back= in metres move it. */
 async function landscape(): Promise<{ world: World; pipeline: InkPipeline; camera: THREE.PerspectiveCamera; finish(note?: string): void }> {
   const pipeline = new InkPipeline(document.getElementById('c') as HTMLCanvasElement, { preserveDrawingBuffer: true })
   const plan: LandPlan = {
@@ -229,17 +253,18 @@ async function landscape(): Promise<{ world: World; pipeline: InkPipeline; camer
     }),
   }
   const world = new World(await bakeWorld(plan), REGION_TINTS)
-  const camera = new THREE.PerspectiveCamera(num('fov', 55), window.innerWidth / window.innerHeight, 0.15, 5200)
   const [x, z] = standpoint()
   const yaw = THREE.MathUtils.degToRad(num('yaw', num('k', 0) * 45))
-  const back = num('back', 6.2)
-  const cx = x - Math.sin(yaw + 0.12) * back
-  const cz = z + Math.cos(yaw + 0.12) * back
-  camera.position.set(cx, Math.max(world.heightAt(cx, cz) + 0.6, world.heightAt(x, z) + num('up', 2.7)), cz)
-  camera.lookAt(x + Math.sin(yaw) * 40, world.heightAt(x, z) + 1.6 + num('look', 3), z - Math.cos(yaw) * 40)
+  const position = new THREE.Vector3(x, world.heightAt(x, z), z)
+  const rig = new CameraRig(world, world.solids)
+  rig.distance = num('back', rig.distance)
+  if (q.has('pitch')) rig.pitch = THREE.MathUtils.degToRad(num('pitch', 0))
+  rig.resize(window.innerWidth, window.innerHeight)
+  rig.snap({ position, yaw, speed: 0, skiffing: false })
+  const { camera } = rig
   if (!q.has('alone')) {
     const traveller = new Figure(TRAVELLER, 1)
-    traveller.place(new THREE.Vector3(x, world.heightAt(x, z), z), yaw)
+    traveller.place(position, yaw)
     for (let i = 0; i < 30; i++) traveller.update(1 / 60)
     world.scene.add(traveller.object)
   }
@@ -258,6 +283,11 @@ async function landscape(): Promise<{ world: World; pipeline: InkPipeline; camer
   }
 }
 
+/** Turns the green on around a place, as an opened spring does. */
+function water(world: World, x: number, z: number, level: number): void {
+  world.life.bloomAt(x, z, num('radius', 150), 110, { [GRASS]: level, [DAMP]: level * 0.8, [BLOOM]: level * 0.7 })
+}
+
 /** Where the traveller stands: x and z, or `far` metres out in region k. */
 function standpoint(): [number, number] {
   const [dx, dz] = regionDirection(num('k', 0))
@@ -265,7 +295,7 @@ function standpoint(): [number, number] {
   return [num('x', dx * far), num('z', dz * far)]
 }
 
-// ?show=meadow&life=0..1 [&k=region&far=metres] [&grow=seconds since the spring opened] [&bench=1]
+// ?show=meadow&life=0..1 [&k=region&far=metres] [&grow=seconds since the spring opened] [&density=0.3..1] [&bench=1]
 if (show === 'meadow') {
   const { world, camera, finish } = await landscape()
   const [sx, sz] = standpoint()
@@ -275,13 +305,14 @@ if (show === 'meadow') {
   const poolZ = sz - 26
   const plants = new Vegetation(world, { seed: 5, avoid: (px, pz) => Math.hypot(px - poolX, pz - poolZ) < 9.5 })
   const bloom = (level: number): void => {
-    world.life.bloomAt(x, z, num('radius', 150), 110, { [GRASS]: level, [DAMP]: level * 0.8, [BLOOM]: level * 0.7 })
+    water(world, x, z, level)
     world.life.bloomAt(poolX, poolZ, 12, 7, { [DAMP]: level })
   }
   if (life > 0.3) {
     const pool = new THREE.Mesh(new THREE.CircleGeometry(9, 40).rotateX(-Math.PI / 2), ink({ color: PAINT.turquoise, pattern: 'water' }))
     world.add(pool, poolX, poolZ, 0.12)
   }
+  plants.setDensity(num('density', 1))
   if (q.has('grow')) {
     plants.update(x, z, 0)
     bloom(life)
@@ -330,17 +361,72 @@ if (show === 'storm') {
   wall.setStrength(num('strength', 1))
   world.scene.add(wall.object)
   const { x, z } = camera.position
-  let slowest = 0
-  for (let t = 0; t < num('t', 1); t += 1 / 60) {
-    const from = performance.now()
-    wall.update(1 / 60, x, world.heightAt(x, z), z)
-    slowest = Math.max(slowest, performance.now() - from)
+  const from = performance.now()
+  const frames = Math.round(num('t', 1) * 60)
+  for (let i = 0; i < frames; i++) wall.update(1 / 60, x, world.heightAt(x, z), z)
+  finish(`update ${((performance.now() - from) / frames).toFixed(3)} ms ${tally(wall.object)}`)
+}
+
+// ?show=together [&k=region&far=metres] [&life=0..1] [&t=seconds]: all of it at once, put together as in the game
+if (show === 'together') {
+  const { world, camera, finish } = await landscape()
+  const [x, z] = standpoint()
+  const clear = (px: number, pz: number): boolean => Math.hypot(px, pz) < 70 || Math.hypot(px - x, pz - z) < 5
+  // Rocks first: plants and litter keep out of whatever blocks the way.
+  const rocks = new Rocks(world, { seed: num('seed', 7), keepClear: clear })
+  const plants = new Vegetation(world, { seed: 5, avoid: clear })
+  const litter = new Litter(world, { seed: 5, avoid: clear })
+  water(world, x, z, num('life', 1))
+  world.life.settle()
+  world.refreshLife()
+  const dust = new Dust()
+  const flock = new Flock(world, { seed: 2 })
+  const giant = new SkyGiant({ seed: 2 })
+  const lizards = new Lizards(world, { seed: 2, dust })
+  const butterflies = new Butterflies(world, { seed: 2 })
+  const beast = new PackBeast({}, 3)
+  beast.ground = (px, pz) => world.heightAt(px, pz)
+  const yaw = THREE.MathUtils.degToRad(num('k', 0) * 45)
+  const side = [x + Math.sin(yaw + 0.42) * 13, z - Math.cos(yaw + 0.42) * 13] as const
+  beast.place(new THREE.Vector3(side[0], world.heightAt(...side), side[1]), yaw - 1.9)
+  beast.setLoad(num('load', 3))
+  giant.call(x, world.heightAt(x, z), z, yaw + 1.2, 260)
+  for (const { object } of [dust, flock, giant, lizards, butterflies, beast]) world.scene.add(object)
+  const eye = camera.position
+  const dt = 1 / 60
+  // The order of a frame: the camera has moved, then the land, then who lives on it.
+  const steps: Array<[name: string, object: THREE.Object3D, step: () => void]> = [
+    ['rocks', rocks.object, () => rocks.update(camera)],
+    ['plants', plants.object, () => plants.update(eye.x, eye.z, dt)],
+    ['litter', litter.object, () => litter.update(eye.x, eye.z, dt)],
+    ['flock', flock.object, () => flock.update(dt, x, z)],
+    ['giant', giant.object, () => giant.update(dt, x, world.heightAt(x, z), z)],
+    ['lizards', lizards.object, () => lizards.update(dt, x, z)],
+    ['butterflies', butterflies.object, () => butterflies.update(dt, x, z)],
+    ['beast', beast.object, () => beast.update(dt)],
+    ['dust', dust.object, () => dust.update(dt)],
+  ]
+  const spent = steps.map((): number[] => [])
+  const frames = Math.round(num('t', 3) * 60)
+  for (let f = 0; f < frames; f++) {
+    world.tick(dt)
+    steps.forEach(([, , step], i) => {
+      const from = performance.now()
+      step()
+      ;(spent[i] as number[]).push(performance.now() - from)
+    })
   }
-  finish(`slowest update ${slowest.toFixed(1)} ms ${tally(wall.object)}`)
+  const half = (times: readonly number[]): number => {
+    // The mean of the faster half: what other programs did meanwhile stays out of it.
+    const best = times.slice().sort((a, b) => a - b).slice(0, Math.ceil(times.length / 2))
+    return best.reduce((a, b) => a + b, 0) / best.length
+  }
+  finish(steps.map(([name, object], i) => `${name} ${half(spent[i] as number[]).toFixed(3)} ms ${tally(object).split(']')[0]}]`).join(' '))
 }
 
 // ?show=litter: what lies in the sand around a traveller
 if (show === 'litter') {
+  if (!q.has('far')) q.set('far', '120')
   const { world, camera, finish } = await landscape()
   const { x, z } = camera.position
   const litter = new Litter(world, { seed: num('seed', 7), avoid: () => false })
@@ -350,36 +436,59 @@ if (show === 'litter') {
   finish(note + tally(litter.object))
 }
 
-/** Time of one update while travelling at 25 m/s for 40 seconds. */
-function bench(plants: { update(x: number, z: number, dt: number): void }, x: number, z: number): string {
-  const times: number[] = []
-  for (let i = 0; i < 2400; i++) {
-    const a = i / 380
-    const px = x + Math.sin(a) * (25 * 380) / 60
-    const pz = z + (Math.cos(a) - 1) * (25 * 380) / 60
-    const from = performance.now()
-    plants.update(px, pz, 1 / 60)
-    times.push(performance.now() - from)
+/**
+ * Time of one update while driving a closed loop at 25 m/s. The loop is driven several times:
+ * `all` counts every frame, `calm` the fastest pass of each, which leaves out what other programs did meanwhile.
+ * Then the draws and triangles once a second on the way.
+ */
+function bench(plants: { object: THREE.Object3D; update(x: number, z: number, dt: number): void }, x: number, z: number): string {
+  const frames = 2400
+  const round = (Math.PI * 2) / frames
+  const radius = 25 / 60 / round
+  const all: number[] = []
+  const calm = Array.from({ length: frames }, () => Number.POSITIVE_INFINITY)
+  const loads: Array<[draws: number, triangles: number]> = []
+  for (let pass = 0; pass < 6; pass++) {
+    for (let i = 0; i < frames; i++) {
+      const from = performance.now()
+      plants.update(x + Math.sin(i * round) * radius, z + (Math.cos(i * round) - 1) * radius, 1 / 60)
+      const spent = performance.now() - from
+      if (pass === 1 && i % 60 === 0) loads.push(load(plants.object))
+      if (pass === 0) continue
+      all.push(spent)
+      calm[i] = Math.min(calm[i] as number, spent)
+    }
   }
   plants.update(x, z, 1 / 60)
-  const slow = times.map((t, i) => [t, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([t, i]) => `${t.toFixed(1)}@${i}`)
-  times.sort((a, b) => a - b)
-  const at = (p: number): string => (times[Math.floor((times.length - 1) * p)] as number).toFixed(2)
-  return `update ms mean=${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(3)} p50=${at(0.5)} p95=${at(0.95)} p99=${at(0.99)} slowest=${slow.join(',')} `
+  const line = (times: number[]): string => {
+    const sorted = times.slice().sort((a, b) => a - b)
+    const at = (p: number): string => (sorted[Math.floor((sorted.length - 1) * p)] as number).toFixed(2)
+    return `mean=${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(3)} p95=${at(0.95)} p99=${at(0.99)} max=${at(1)}`
+  }
+  const draws = loads.map(([n]) => n)
+  const mean = draws.reduce((a, b) => a + b, 0) / draws.length
+  return `update ms all: ${line(all)}, calm: ${line(calm)}, draws mean=${mean.toFixed(1)} max=${Math.max(...draws)} (${draws.join(' ')}), most tris=${Math.max(...loads.map(([, n]) => n))} `
 }
 
-/** Copies and triangles per mesh. */
-function tally(root: THREE.Object3D): string {
+/** Draws and triangles of everything on view under an object. */
+function load(root: THREE.Object3D): [draws: number, triangles: number] {
   let draws = 0
   let triangles = 0
-  const lines: string[] = []
-  root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || !o.visible) return
+  root.traverseVisible((o) => {
+    if (!(o instanceof THREE.Mesh)) return
     const geometry = o.geometry as THREE.BufferGeometry
-    const copies = o instanceof THREE.InstancedMesh ? o.count : 1
     draws++
-    triangles += ((geometry.getIndex()?.count ?? geometry.getAttribute('position').count) / 3) * copies
-    lines.push(`${o.name}:${copies}`)
+    triangles += (Math.min(geometry.drawRange.count, geometry.getIndex()?.count ?? geometry.getAttribute('position').count) / 3) * (o instanceof THREE.InstancedMesh ? o.count : 1)
+  })
+  return [draws, triangles]
+}
+
+/** Draws, triangles and copies per mesh. */
+function tally(root: THREE.Object3D): string {
+  const [draws, triangles] = load(root)
+  const lines: string[] = []
+  root.traverseVisible((o) => {
+    if (o instanceof THREE.Mesh) lines.push(`${o.name}:${o instanceof THREE.InstancedMesh ? o.count : 1}`)
   })
   return `[own draws=${draws} tris=${triangles}] ${lines.join(' ')}`
 }

@@ -1,8 +1,8 @@
 import type { Rng } from '@/core/rng'
 import { ease, limit, mix } from './dsp'
-import type { Instrument, Tone } from './instruments'
+import { TAIL, type Instrument, type Tone } from './instruments'
 
-/**
+/*
  * The score. One question of five notes (1 5 4 6 2: up a fifth, back a step, up a third,
  * down a fifth, like a dune) is asked all over the desert, in each region's own scale, gait
  * and voice. Its answer is only ever given in full when a spring wakes up.
@@ -12,9 +12,12 @@ import type { Instrument, Tone } from './instruments'
  *
  * Pure: scene in, notes out.
  */
+
+/** What is going on, as far as the music is concerned. */
 export const ACTS = ['calm', 'travel', 'work', 'tension', 'wonder', 'rest'] as const
 export type Act = (typeof ACTS)[number]
 
+/** All that the music knows about the game. */
 export interface Scene {
   /** 0 north, then clockwise by eighths. */
   region: number
@@ -23,6 +26,7 @@ export interface Scene {
   life: number
 }
 
+/** One note of the score and its place in the mix. */
 export interface Note extends Tone {
   /** Seconds from the start of the phrase. */
   at: number
@@ -33,6 +37,7 @@ export interface Note extends Tone {
   room: number
 }
 
+/** A stretch of music with the silence that follows it. */
 export interface Phrase {
   notes: Note[]
   /** Seconds until the next phrase may begin, silence included. */
@@ -86,9 +91,9 @@ const REGIONS: readonly Region[] = [
 const SEAT: Record<Instrument, { gain: number; room: number }> = {
   pluck: { gain: 1, room: 0.34 },
   glass: { gain: 0.62, room: 0.62 },
-  flute: { gain: 0.6, room: 0.5 },
+  flute: { gain: 0.52, room: 0.5 },
   drum: { gain: 0.9, room: 0.3 },
-  bar: { gain: 0.8, room: 0.5 },
+  bar: { gain: 0.95, room: 0.5 },
   organ: { gain: 0.56, room: 0.36 },
   choir: { gain: 0.72, room: 0.6 },
   viol: { gain: 0.7, room: 0.42 },
@@ -104,6 +109,8 @@ class Page {
   constructor(
     private readonly rng: Rng,
     private readonly beat: number,
+    /** Evens out the scenes: more players do not mean more noise. */
+    private readonly level = 1,
   ) {}
 
   /** `at` and `length` in beats. */
@@ -116,7 +123,7 @@ class Page {
       length: length * this.beat,
       pitch,
       force: touch,
-      gain: seat.gain * ROLE[role] * mix(0.35, 1, touch),
+      gain: seat.gain * ROLE[role] * mix(0.35, 1, touch) * this.level,
       pan: limit(pan, -0.8, 0.8),
       room: seat.room,
     })
@@ -189,6 +196,25 @@ function runner(region: Region, root: number, step: number, low: number): number
   return into(base, low) + pitchOf(region, root + step) - base - rub(region, root, step)
 }
 
+/** Those who hold a note for as long as it is written; strings and bars die away by themselves. */
+const HOLDING: ReadonlySet<Instrument> = new Set(['glass', 'flute', 'organ', 'choir', 'viol'])
+/** Seconds: a note quicker than this is gone before it bites, and no held note is cut shorter than this. */
+const PASSING = 0.5
+
+/** Two notes a semitone apart bite: whoever holds the first lets go in time for the second to enter alone, as singers do. */
+function makeWay(notes: Note[]): Note[] {
+  for (const held of notes) {
+    if (!HOLDING.has(held.instrument)) continue
+    for (const next of notes) {
+      const gap = next.at - held.at
+      if (Math.abs(next.pitch - held.pitch) !== 1 || gap < 0.2 || next.length < PASSING || next.instrument === 'drum') continue
+      // Notes are baked in quarters of a second.
+      while (held.length > PASSING && held.length + 0.75 * TAIL[held.instrument](held.length) > gap) held.length = Math.max(PASSING, Math.ceil(held.length * 4 - 1) / 4)
+    }
+  }
+  return notes
+}
+
 /** The chord that carries the last note of a line. */
 function under(region: Region, step: number): number {
   const k = step % 7
@@ -219,10 +245,10 @@ function ask(page: Page, region: Region, rng: Rng, instrument: Instrument, at: n
     const length = gait[i] as number
     const pitch = pitchOf(region, step) + (options.octave ?? 0) * 12
     const swell = force * (0.86 + 0.14 * Math.sin((Math.PI * (i + 0.7)) / steps.length))
-    // Breath and fingers like to slide into long notes.
-    if (length >= 2 && (instrument === 'flute' || instrument === 'pluck') && rng.chance(0.34)) {
-      const slide = (0.11 * region.tempo) / 60
-      page.write(options.role ?? 'lead', instrument, Math.max(0, beat - slide), slide * 0.9, pitchOf(region, step + (rng.chance(0.6) ? 1 : -1)) + (options.octave ?? 0) * 12, swell * 0.55, options.pan)
+    // Breath and fingers like to slide into long notes, if there is a moment left before them.
+    const slide = (0.11 * region.tempo) / 60
+    if (length >= 2 && beat > slide && (instrument === 'flute' || instrument === 'pluck') && rng.chance(0.34)) {
+      page.write(options.role ?? 'lead', instrument, beat - slide, slide * 0.9, pitchOf(region, step + (rng.chance(0.6) ? 1 : -1)) + (options.octave ?? 0) * 12, swell * 0.55, options.pan)
     }
     page.write(options.role ?? 'lead', instrument, beat, length * (i === steps.length - 1 ? 0.9 : 1.02), pitch, swell, options.pan)
     beat += length
@@ -247,9 +273,9 @@ function variations(region: Region): Line[] {
 
 function calm(region: Region, life: number, index: number, rng: Rng): Phrase {
   const beat = 60 / region.tempo
-  const page = new Page(rng, beat)
+  const page = new Page(rng, beat, mix(1, 0.72, ease(0.3, 1, life)))
   const speaks = life > 0.28 || index % 2 === 1
-  const pause = mix(19, 4.5, life) * rng.range(0.8, 1.25)
+  const pause = mix(19, 8, life) * rng.range(0.8, 1.25)
   if (!speaks) {
     // Only the ground itself hums, and stops again.
     const length = Math.max(region.bar * 2, 9 / beat)
@@ -291,55 +317,74 @@ function calm(region: Region, life: number, index: number, rng: Rng): Phrase {
 
 function travel(region: Region, life: number, index: number, rng: Rng): Phrase {
   const beat = 60 / (region.tempo * 1.12)
-  const page = new Page(rng, beat)
+  const page = new Page(rng, beat, 1.18)
   const bars = Math.max(2, Math.round(15 / (region.bar * beat)))
-  const step = region.bar / region.figure.length
+  const { figure } = region
+  const step = region.bar / figure.length
   const plucked = region.lead === 'bar' ? 'bar' : 'pluck'
-  const rootOf = (bar: number): number => region.chords[Math.floor((bar * region.chords.length) / bars)] as number
+  // No stretch of the way is quite like the last: plain, with a tune, with gaps, and from half a bar on, up high.
+  const turn = index % 4
+  const [first, second, third, fourth] = region.chords as readonly [number, number, number, number]
+  const chords = index % 8 < 4 || turn === 1 ? region.chords : [first, third, second, fourth]
+  const shift = turn === 3 ? figure.length >> 1 : 0
+  const rootOf = (bar: number): number => chords[Math.floor((bar * chords.length) / bars)] as number
   let voices: number[] = []
-  let changed = 0
   for (let bar = 0; bar < bars; bar++) {
     const root = rootOf(bar)
+    let end = bar + 1
+    while (end < bars && rootOf(end) === root) end++
     const wave = 0.75 + 0.25 * Math.sin((Math.PI * (bar + 0.5)) / bars)
-    region.figure.forEach((degree, k) => {
-      if (degree === null || (life < 0.35 && k % 2 === 1 && region.figure.length > 7)) return
-      page.write('figure', plucked, bar * region.bar + k * step, step * 2.2, runner(region, root, degree, 45), wave * (k === 0 ? 0.68 : 0.5), k % 2 ? 0.3 : -0.26)
-    })
+    for (let k = 0; k < figure.length; k++) {
+      const degree = figure[(k + shift) % figure.length]
+      if (degree === null || degree === undefined || (life < 0.35 && k % 2 === 1 && figure.length > 7)) continue
+      if (turn === 2 && bar % 2 === 1 && k * 2 >= figure.length) continue
+      // No string rings into the next chord.
+      const length = Math.min(step * 2.2, (end - bar) * region.bar - k * step - 0.15)
+      page.write('figure', plucked, bar * region.bar + k * step, length, runner(region, root, degree, turn === 3 ? 57 : 45), wave * (k === 0 ? 0.68 : 0.5), k % 2 ? 0.3 : -0.26)
+    }
     page.write('pulse', 'drum', bar * region.bar, 1, 38, 0.56 * wave, -0.05)
     page.write('pulse', 'drum', bar * region.bar + region.bar * 0.625, 0.5, 55, 0.3 * wave, 0.18)
-    if (bar + 1 < bars && rootOf(bar + 1) === root) continue
-    // The last bar over this chord: now it is known how long it lasts.
-    const from = changed * region.bar
-    const lasts = (bar + 1 - changed) * region.bar - 0.3
-    changed = bar + 1
+    if (bar > 0 && rootOf(bar - 1) === root) continue
+    const from = bar * region.bar
+    const lasts = (end - bar) * region.bar - (region.bed === 'glass' ? 1.4 : 0.3)
     page.write('bed', region.bed, from, lasts, into(pitchOf(region, root), 38), 0.5, 0.05)
     if (life <= 0.45) continue
     voices = lead(voices, chordOf(region, root, false), 55, 72)
     voices.forEach((v, i) => page.write('bed', 'choir', from + 0.1 * i, lasts - 0.4 - 0.1 * i, v, 0.42, [-0.5, 0.45, 0][i] as number))
   }
   const length = bars * region.bar
-  if (index % 2 === 1) {
+  if (turn === 1) {
     const slow = length / region.gait.reduce((a, b) => a + b, 0)
     ask(page, region, rng, region.lead === 'pluck' || region.lead === 'bar' ? region.friend : region.lead, 0, QUESTION, region.gait.map((g) => g * slow), 0.58, { octave: region.tonic < 52 ? 1 : 0, pan: 0.08 })
   }
-  return { notes: page.notes, seconds: length * beat + (index % 3 === 2 ? 7 * rng.range(0.8, 1.2) : 0) }
+  // After every fourth stretch the way itself is all there is to hear.
+  return { notes: page.notes, seconds: length * beat + (turn === 3 ? 19 * rng.range(0.8, 1.2) : 0) }
 }
+
+/** Seconds at which the heart beats: it hurries and stops; it is far away; it stumbles. */
+const HEARTS: ReadonlyArray<readonly number[]> = [
+  [0, 2, 3.8, 5.4, 6.8, 8, 9.1, 10.1],
+  [1, 3.4, 12, 14.4],
+  [0.5, 2.1, 3.7, 5.3, 9.4, 11.3, 13.4],
+]
 
 /** The same for everyone: life does not change it, chance hardly does. */
 function tension(region: Region, index: number, rng: Rng): Phrase {
-  const beat = 1
-  const page = new Page(rng, beat)
+  const page = new Page(rng, 1, 1.25)
   const root = into(region.tonic, 38)
   const length = 16
+  const turn = index % HEARTS.length
   page.write('bed', 'viol', 0, length + 1.5, root, 0.62, -0.2)
   page.write('bed', 'viol', 0.6, length + 1, root + 7, 0.4, 0.25)
-  // One foreign note leans in and leaves again.
-  page.write('bed', 'glass', 4, 9, root + 24 + ([1, 8, 6][index % 3] as number), 0.34, index % 2 ? 0.5 : -0.5)
-  for (let b = 0; b < length; b += 2) {
-    page.write('pulse', 'drum', b, 0.6, 38, 0.5, 0)
-    page.write('pulse', 'drum', b + 0.34, 0.5, 36, 0.3, 0)
+  // The beginning of the question, from far below; otherwise one foreign note that leans in and leaves again.
+  if (turn === 1) ask(page, region, rng, 'choir', 4.4, QUESTION.slice(0, 3), [2.4, 2.4, 4.4], 0.5, { role: 'friend', octave: (into(region.tonic, 50) - region.tonic) / 12, pan: 0.3 })
+  else page.write('bed', 'glass', 4, 9, root + 24 + (turn ? 6 : 1), 0.34, index % 2 ? 0.5 : -0.5)
+  for (const at of HEARTS[turn] as readonly number[]) {
+    const near = turn === 1 ? 0.6 : 0.65 + 0.35 * Math.sin((Math.PI * (at + 2)) / length)
+    page.write('pulse', 'drum', at, 0.6, 38, 0.5 * near, 0)
+    page.write('pulse', 'drum', at + 0.34, 0.5, 36, 0.3 * near, 0)
   }
-  return { notes: page.notes, seconds: length * beat }
+  return { notes: page.notes, seconds: length }
 }
 
 function wonder(region: Region, index: number, rng: Rng): Phrase {
@@ -366,7 +411,7 @@ function rest(region: Region, life: number, index: number, rng: Rng): Phrase {
   const beat = 60 / (region.tempo * (region.bar >= 6 ? 0.9 : 0.8))
   const page = new Page(rng, beat)
   const solo = region.lead === 'choir' || region.lead === 'glass' ? 'pluck' : region.lead
-  const line = variations(region)[[1, 4, 3][index % 3] as number] as Line
+  const line = variations(region)[[1, 4, 3, 5, 0][index % 5] as number] as Line
   const home = solo === 'pluck' ? into(region.tonic, 55) - region.tonic : 0
   const taken = ask(page, region, rng, solo, 0, line.steps, line.gait, 0.5, { octave: home / 12, pan: -0.08 })
   // A slow thumb underneath: root and fifth, and a tenth where the line comes to rest.
@@ -382,7 +427,9 @@ function rest(region: Region, life: number, index: number, rng: Rng): Phrase {
     page.write('friend', 'pluck', from + region.bar * 0.5, Math.min(3, lasts - region.bar * 0.5), above(top), 0.38, 0.2)
     if (life > 0.3) voices = cushion(page, { ...region, bed: 'organ' }, root, from, lasts - 0.4, life * 0.6, 0.36, voices)
   }
-  return { notes: page.notes, seconds: taken * beat + mix(12, 6, life) * rng.range(0.85, 1.2) }
+  // Whoever plays by the fire grows tired: the pauses get longer.
+  const pause = mix(12, 6, life) * rng.range(0.85, 1.2) * Math.min(2.6, 1 + index * 0.14)
+  return { notes: page.notes, seconds: taken * beat + pause }
 }
 
 /** The note under the stillness of the work act. */
@@ -397,6 +444,11 @@ function wrap(region: number): number {
 
 /** Writes the next stretch of music. `work` has none: it is one held chord, see `groundOf`. */
 export function compose(scene: Scene, index: number, rng: Rng): Phrase {
+  const { notes, seconds } = draft(scene, index, rng)
+  return { notes: makeWay(notes), seconds }
+}
+
+function draft(scene: Scene, index: number, rng: Rng): Phrase {
   const region = REGIONS[wrap(scene.region)] as Region
   const life = limit(scene.life, 0, 1)
   switch (scene.act) {
@@ -437,6 +489,7 @@ const HARMONY: ReadonlyArray<{ bass: number; chord: readonly number[] }> = [
   { bass: 0, chord: [0, 4, 7] }, { bass: 0, chord: [0, 2, 7] },
 ]
 
+/** The music of an awakening, and the moments the water has to know. */
 export interface Bloom extends Phrase {
   /** Seconds at which the water breaks through, the tune begins, peaks and has come home. */
   breaks: number
@@ -457,7 +510,7 @@ export function bloom(regionIndex: number, seconds: number, rng: Rng): Bloom {
   const beats = kept.length * 4 + (whole ? 8 : 4)
   const begins = Math.max(1.5, seconds * 0.25)
   const beat = (seconds * 0.57) / beats
-  const page = new Page(rng, beat)
+  const page = new Page(rng, beat, 0.8)
   const lift = begins / beat
   const home = into(region.tonic, 57)
   const melody = (step: number): number => home + Math.floor(step / 7) * 12 + (IONIAN[step % 7] as number)
@@ -494,7 +547,7 @@ export function bloom(regionIndex: number, seconds: number, rng: Rng): Bloom {
     page.write('bed', 'viol', t, long - 0.15, into(home + bass, 38), p * 0.9, -0.08)
     voices = lead(voices, chord.map((c) => home + c), 55, 74)
     voices.forEach((v, i) => {
-      page.write('bed', 'organ', t, long, v, p * 0.62, [-0.3, 0.3, 0][i] as number)
+      if (i !== 1) page.write('bed', 'organ', t, long, v, p * 0.66, i ? 0.3 : -0.3)
       if (b >= 8 || !whole) page.write('bed', 'choir', t - 0.1, long - 0.1, v + (i === 2 && b >= 16 ? 12 : 0), p * 0.95, [0.5, -0.5, 0.1][i] as number)
     })
     // Water in the strings: broken chords that run faster as the spring fills.
@@ -503,7 +556,7 @@ export function bloom(regionIndex: number, seconds: number, rng: Rng): Bloom {
     for (let i = 0; i < run * 2; i++) {
       if (k === 15 && i > 1) break
       const w = i % 10
-      page.write('figure', 'pluck', t + i / run, Math.min(1.6, 2 - i / run), (tones[w < 6 ? w : 10 - w] as number) + (b >= 16 && b < 24 ? 12 : 0), p * (i === 0 ? 0.72 : 0.54), 0.55 * Math.sin(i * 1.3 + k))
+      page.write('figure', 'pluck', t + i / run, Math.min(0.8, 2 - i / run), (tones[w < 6 ? w : 10 - w] as number) + (b >= 16 && b < 24 ? 12 : 0), p * (i === 0 ? 0.72 : 0.54), 0.55 * Math.sin(i * 1.3 + k))
     }
     if (b >= 8 && b < 28) {
       page.write('pulse', 'drum', t, 1, 38, p * 0.8, 0)
@@ -534,5 +587,5 @@ export function bloom(regionIndex: number, seconds: number, rng: Rng): Bloom {
   const end = lift + (place(28) ?? 0) + 4
   const quiet = (seconds - end * beat) / beat
   ask(page, { ...region, mode: IONIAN, tonic: home, tempo: 60 / beat }, rng, region.lead === 'pluck' ? 'pluck' : 'glass', end + quiet * 0.22, [0, 4, 7], [quiet * 0.16, quiet * 0.16, quiet * 0.4], 0.36, { role: 'friend', octave: 1 })
-  return { notes: page.notes, seconds, breaks: begins * 0.82, begins, peaks: top * beat, home: end * beat }
+  return { notes: makeWay(page.notes), seconds, breaks: begins * 0.82, begins, peaks: top * beat, home: end * beat }
 }

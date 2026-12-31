@@ -1,9 +1,10 @@
 import * as THREE from 'three'
+import type { Rng } from '@/core/rng'
 import { PAINT } from '@/engine/kit/paint'
 import { turned } from '@/engine/kit/shapes'
 import { pane, surround, type Opening } from './arches'
-import { FINISH, type Finish, type Mason } from './Mason'
-import { limb, polar, revolve, ring, TAU, type Point } from './forms'
+import { block, revolve, ring, TAU, type Point } from './forms'
+import { FINISH, type Mason } from './Mason'
 
 /** Doors, windows, lamps, basins: the small things that every building shares. */
 
@@ -14,7 +15,7 @@ export function onWall(at: Point, yaw: number, p: Point): Point {
   return [at[0] + p[0] * c + p[2] * s, at[1] + p[1], at[2] - p[0] * s + p[2] * c]
 }
 
-export interface WindowOptions {
+interface WindowOptions {
   width?: number
   height?: number
   trim: string
@@ -22,15 +23,14 @@ export interface WindowOptions {
   lit?: boolean
   /** How far the hood stands out of the wall. */
   depth?: number
-  finish?: Finish
 }
 
 /** A deep-set water-drop window. `at` is the middle of its sill on the face of the wall. */
 export function dropWindow(m: Mason, at: Point, yaw: number, options: WindowOptions): void {
-  const { width = 0.7, height = 1.5, trim, lit = false, depth = 0.34, finish = FINISH.plain } = options
+  const { width = 0.7, height = 1.5, trim, lit = false, depth = 0.34 } = options
   const o: Opening = { at: 0, width, spring: height * 0.5, rise: height * 0.5, sill: 0 }
-  m.set(surround(o, { border: width * 0.24, depth: depth + 0.25, off: -0.25, detail: 8 }), trim, finish, { at, yaw })
-  m.set(pane(o, { detail: 8 }), lit ? PAINT.lemon : PAINT.night, lit ? FINISH.lamp : FINISH.plain, { at: onWall(at, yaw, [0, 0, depth * 0.3]), yaw, flat: true })
+  m.set(surround(o, { border: width * 0.24, depth: depth + 0.25, off: -0.25, detail: 8, free: true }), trim, FINISH.plain, { at, yaw })
+  m.set(pane(o, { detail: 8 }), lit ? PAINT.lemon : PAINT.night, lit ? FINISH.lamp : FINISH.plain, { at: onWall(at, yaw, [0, 0, depth * 0.3]), yaw, flat: lit })
 }
 
 /** A round porthole with a thick rim. `at` is its middle on the face of the wall. */
@@ -49,10 +49,10 @@ export function eyeWindow(m: Mason, at: Point, yaw: number, options: { radius?: 
   )
   m.set(rim, trim, FINISH.plain, { at, yaw, pitch: Math.PI / 2 + pitch })
   const glass = new THREE.CircleGeometry(radius * 1.01, 18).rotateX(-Math.PI / 2).translate(0, depth * 0.3, 0)
-  m.set(glass, lit ? PAINT.lemon : PAINT.night, lit ? FINISH.lamp : FINISH.plain, { at, yaw, pitch: Math.PI / 2 + pitch, flat: true })
+  m.set(glass, lit ? PAINT.lemon : PAINT.night, lit ? FINISH.lamp : FINISH.plain, { at, yaw, pitch: Math.PI / 2 + pitch, flat: lit })
 }
 
-export interface DoorOptions {
+interface DoorOptions {
   width?: number
   /** Clear height in the middle. */
   height?: number
@@ -60,15 +60,17 @@ export interface DoorOptions {
   leaf: string
   /** How far the porch stands out of the wall. */
   depth?: number
-  finish?: Finish
 }
 
-/** A door under a water-drop porch, 2.3 m high unless asked otherwise. `at` is the middle of its threshold. */
+/** A door under a water-drop porch with a low step in front. `at` is the middle of its threshold; the leaf and the jambs block the way. */
 export function dropDoor(m: Mason, at: Point, yaw: number, options: DoorOptions): void {
-  const { width = 1.25, height = 2.5, trim, leaf, depth = 0.5, finish = FINISH.plain } = options
+  const { width = 1.25, height = 2.5, trim, leaf, depth = 0.5 } = options
   const o: Opening = { at: 0, width, spring: height * 0.55, rise: height * 0.45 }
-  m.set(surround(o, { border: 0.26, depth: depth + 0.4, off: -0.4, detail: 10 }), trim, finish, { at, yaw })
-  m.set(pane(o, { detail: 10 }), leaf, FINISH.planks, { at: onWall(at, yaw, [0, 0, depth * 0.3]), yaw, flat: true })
+  const border = 0.26
+  // Deep enough to end inside a wall that is round or leans back.
+  const back = 0.95
+  m.set(surround(o, { border, depth: depth + back, off: -back, detail: 10, free: true }), trim, FINISH.plain, { at, yaw })
+  m.set(pane(o, { detail: 10, boards: 4 }), leaf, FINISH.plain, { at: onWall(at, yaw, [0, 0, depth * 0.3]), yaw })
   const knob = turned(
     [
       [0.16, 0],
@@ -79,21 +81,32 @@ export function dropDoor(m: Mason, at: Point, yaw: number, options: DoorOptions)
     ],
     12,
   )
-  m.set(knob, trim, FINISH.plain, { at: onWall(at, yaw, [width * 0.24, 1.05, depth * 0.3]), yaw, pitch: Math.PI / 2, flat: true })
-  m.set(ring({ inner: 0, outer: width * 0.95, bottom: -0.5, top: 0.12, from: -Math.PI / 2, to: Math.PI / 2, sides: 12 }), trim, FINISH.plain, { at: onWall(at, yaw, [0, 0, depth]), yaw })
+  m.set(knob, trim, FINISH.plain, { at: onWall(at, yaw, [width * 0.24, 1.05, depth * 0.3]), yaw, pitch: Math.PI / 2 })
+  const step = { radius: width * 0.95, top: 0.12 }
+  m.set(ring({ inner: 0, outer: step.radius, bottom: -0.5, top: step.top, from: -Math.PI / 2, to: Math.PI / 2, sides: 12 }), trim, FINISH.plain, { at: onWall(at, yaw, [0, 0, depth]), yaw })
+  const under = { bottom: at[1] - 0.5 }
+  const fill = (x: number, z: number, half: readonly [number, number]): void => {
+    const [bx, , bz] = onWall(at, yaw, [x, 0, z])
+    m.crate(bx, bz, half, at[1] + height, { yaw, ...under })
+  }
+  fill(0, depth * 0.3 - 0.2, [width / 2, 0.2])
+  for (const s of [1, -1]) fill(s * (width + border) * 0.5, depth / 2, [border / 2, depth / 2])
+  const [sx, , sz] = onWall(at, yaw, [0, 0, depth])
+  m.post(sx, sz, step.radius, at[1] + step.top, { walkable: true, ...under })
 }
 
 /** A lamp shaped like a drop of light, hanging or standing, held by a small metal cup. */
 export function dropLamp(m: Mason, at: Point, size: number, metal: string, hanging = false): void {
   const s = hanging ? -1 : 1
+  const sides = Math.round(8 + size * 6)
   const cup = turned(
     [
-      [0.1, -0.02],
+      [0, -0.02],
       [0.4, 0.08],
       [0.48, 0.26],
-      [0.4, 0.27],
+      [0.34, 0.28],
     ],
-    12,
+    sides,
   )
   const drop = turned(
     [
@@ -104,7 +117,7 @@ export function dropLamp(m: Mason, at: Point, size: number, metal: string, hangi
       [0.13, 1.2],
       [0, 1.46],
     ],
-    14,
+    sides,
     1,
   )
   m.set(cup, metal, FINISH.plain, { at, scale: [size, size * s, size] })
@@ -163,19 +176,7 @@ export function collar(radius: number, thickness: number, height: number, sides 
   )
 }
 
-/** Ribs under an overhang, like the gills of a mushroom. */
-export function gills(inner: number, outer: number, bottom: number, top: number, count: number): THREE.BufferGeometry {
-  return revolve(
-    [
-      [inner * 0.98, bottom],
-      [inner + (outer - inner) * 0.3, bottom + (top - bottom) * 0.42],
-      [outer, top],
-    ],
-    { sides: count * 2, shape: (a, t) => 1 - 0.1 * t * (Math.round((a / TAU) * count * 2) % 2), angle: 0.25 },
-  )
-}
-
-export interface BasinOptions {
+interface BasinOptions {
   radius: number
   /** Height of the kerb. */
   height?: number
@@ -217,11 +218,11 @@ export function pool(radius: number, lobes = 0, sides = 40): THREE.BufferGeometr
   return revolve([[radius, 0], [0, 0]], { sides, shape })
 }
 
-/** A curved bracket or flagpole that starts on a wall and ends in the air; returns where a banner hangs. */
-export function bannerMast(m: Mason, at: Point, height: number, metal: string, accent: string): Point {
-  m.set(limb([[at[0], -0.8, at[2]], [at[0], height * 0.5, at[2]], [at[0], height, at[2]]], [0.13, 0.1, 0.06], { sides: 8, steps: 6 }), metal)
-  const [bx, by, bz] = polar(0.16, 0, 0)
-  m.set(turned([[0.02, 0], [bz + 0.02, 0.14], [bz * 0.8, 0.3], [0.03, 0.52], [0, 0.6]], 10, 0.9), accent, FINISH.plain, { at: [at[0] + bx, height + by - 0.05, at[2]] })
-  m.post(at[0], at[2], 0.16, height)
-  return [at[0], height - 0.35, at[2]]
+/** A cut stone lying about, half sunk; all but the smallest can be stepped or climbed on. */
+export function looseStone(m: Mason, rng: Rng, x: number, z: number, size: number, color: string): void {
+  const jitter = (range: number): number => rng.range(-range, range)
+  const yaw = rng.range(0, TAU)
+  const tilt = size > 0.45 ? 0.09 : 0.3
+  m.set(block(size * 1.4, size * 0.85, size, jitter), color, FINISH.plain, { at: [x, -size * 0.3, z], yaw, pitch: jitter(tilt), roll: jitter(tilt) })
+  if (size > 0.45) m.crate(x, z, [size * 0.68, size * 0.48], size * 0.55, { yaw, walkable: true })
 }

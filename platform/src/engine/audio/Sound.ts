@@ -13,6 +13,7 @@ import type { Scene } from './score'
 import type { Surface } from './steps'
 import { Waters, type Water } from './Waters'
 
+/** Only rendering and tests need these; the game leaves them all out. */
 export interface SoundOptions {
   /** A ready-made context, for rendering offline. Then nothing runs by itself: call `tick` often. */
   context?: BaseAudioContext
@@ -32,13 +33,25 @@ interface Live {
   flood: Flood
 }
 
+/** Somebody who speaks: about to, as long as nothing plays yet, or until a moment of context time. */
+interface Speaker {
+  playing: Playing | null
+  until: number
+}
+
 /** Milliseconds between two looks at the world. */
 const TICK = 50
+/** Milliseconds a machine may take to wake; what is asked of it in the meantime waits. */
+const WAKING = 500
+/** Seconds of sound kept in hand: too short to notice, long enough to survive a busy moment. */
+const LATENCY = 0.025
 /** Radians between two teeth of a valve wheel. */
 const TOOTH = 0.26
 /** Positions between the two ends of a lever at which it clicks. */
 const DETENTS = 6
-const TEXTURES = [order('air', { bright: false }), order('air', { bright: true }), order('drift', {}), order('drift', {}, 'skiff'), order('foliage', {}), order('flow', { kind: 'stream' }), order('flow', { kind: 'pool' }), order('flow', { kind: 'fall' }), order('canvas', {}), order('embers', {}), order('pouring', {}), order('insects', { night: false }), order('insects', { night: true })]
+/** A panner takes 3 dB from what lies straight ahead; given back, a thing at hand is as loud as one without a place. */
+const PLACED = Math.SQRT2
+const TEXTURES = [order('air', { bright: false }), order('air', { bright: true }), order('drift', { heavy: false }), order('drift', { heavy: true }), order('foliage', {}), order('flow', { kind: 'stream' }), order('flow', { kind: 'pool' }), order('flow', { kind: 'fall' }), order('canvas', {}), order('embers', {}), order('pouring', {}), order('insects', { night: false }), order('insects', { night: true })]
 
 /**
  * Everything one hears. All of it is synthesised here: nothing is downloaded, nothing is sampled.
@@ -55,7 +68,7 @@ export class Sound {
   private readonly scene: Scene = { region: 0, act: 'calm', life: 0 }
   private readonly ear = { x: 0, y: 0, z: 0, yaw: 0 }
   private readonly lastTake = new Map<Piece, number>()
-  private readonly speakers = new Map<string, Playing>()
+  private readonly speakers = new Map<string, Speaker>()
   private readonly doings: Doings = { ride: null, gliding: false, jar: false, fire: false }
   private around: readonly Water[] = []
   private life = 0
@@ -66,10 +79,13 @@ export class Sound {
   private clock: ReturnType<typeof setInterval> | null = null
   private closed = false
   private prepared = false
+  /** When the machine was last asked to wake, on the clock of the page. */
+  private called = 0
   private ground: Surface = 'sand'
   private turned = 0
   private toothAt = 0
-  private leverAt = Number.NaN
+  /** The lever in hand: how far it is thrown, and where it stands. */
+  private readonly grip = { position: Number.NaN, x: 0, z: 0 }
   private peering = false
   private floodUntil = 0
 
@@ -223,7 +239,8 @@ export class Sound {
   land(strength: number, surface: Surface = this.ground): void {
     this.ground = surface
     const force = limit(strength, 0, 1)
-    this.cue(KIT.run[surface], 0.75 + 0.55 * force)
+    // A harder landing has more weight rather than more clatter.
+    this.cue(KIT.run[surface], 0.7 + 0.35 * force)
     this.cue(KIT.thud, 0.25 + 0.75 * force)
     if (force > 0.45) this.cue(KIT.cloth, force)
   }
@@ -251,20 +268,25 @@ export class Sound {
   valve(delta: number, at?: Place): void {
     const { live } = this
     if (!live) return
-    this.turned += Math.abs(delta)
+    this.turned += Math.abs(delta) || 0
     if (this.turned < TOOTH || live.desk.now < this.toothAt) return
     this.turned %= TOOTH
     this.toothAt = live.desk.now + 0.05
     this.cue(KIT.notch, 1, at)
   }
 
-  /** The lever is now at 0..1: soft clicks on the way, a heavy clunk at both ends. */
+  /** The lever is now at 0..1: soft clicks on the way, a heavy clunk at both ends. A lever at another place starts afresh. */
   lever(position: number, at?: Place): void {
-    const before = this.leverAt
-    this.leverAt = limit(position, 0, 1)
-    if (Number.isNaN(before) || before === this.leverAt) return
-    if (this.leverAt === 0 || this.leverAt === 1) this.cue(KIT.seat, 1, at)
-    else if (Math.floor(before * DETENTS) !== Math.floor(this.leverAt * DETENTS)) this.cue(KIT.detent, 1, at)
+    const { grip } = this
+    const next = limit(position, 0, 1)
+    const same = Math.abs((at?.x ?? 0) - grip.x) + Math.abs((at?.z ?? 0) - grip.z) < 0.5
+    const before = same ? grip.position : Number.NaN
+    grip.position = next
+    grip.x = at?.x ?? 0
+    grip.z = at?.z ?? 0
+    if (Number.isNaN(before) || before === next) return
+    if (next === 0 || next === 1) this.cue(KIT.seat, 1, at)
+    else if (Math.floor(before * DETENTS) !== Math.floor(next * DETENTS)) this.cue(KIT.detent, 1, at)
   }
 
   /** One tooth of a winch. */
@@ -287,6 +309,11 @@ export class Sound {
     this.cue(KIT.metal, 1, at)
   }
 
+  /** A load of sand let go: it rushes and trickles away for about two seconds. */
+  sand(at?: Place): void {
+    this.cue(KIT.sand, 1, at)
+  }
+
   /** Something falls into water; `size` 0 a pebble, 1 a person. */
   waterSplash(size: number, at?: Place): void {
     this.cue(KIT.splash[Math.round(limit(size, 0, 1) * 3)], 1, at)
@@ -307,10 +334,10 @@ export class Sound {
     this.cue(KIT.paper)
   }
 
-  /** Raising or lowering the lens; the world steps back a little while one looks through it. */
+  /** Lens raised or lowered; the world steps back a little while one looks through it. May be called every frame. */
   lens(on: boolean): void {
+    if (on !== this.peering) this.cue(on ? KIT.lens.on : KIT.lens.off)
     this.peering = on
-    this.cue(on ? KIT.lens.on : KIT.lens.off)
   }
 
   /** Collecting a pigment: each colour has its own few notes of glass. */
@@ -340,6 +367,11 @@ export class Sound {
   /** Sunlight thrown by the mirror of the heliograph. */
   flash(at?: Place): void {
     this.cue(KIT.flash, 1, at)
+  }
+
+  /** Whistling with two fingers for the herd; a second long. */
+  whistle(at?: Place): void {
+    this.cue(KIT.whistle, 1, at)
   }
 
   horn(at?: Place): void {
@@ -384,23 +416,30 @@ export class Sound {
 
   /**
    * Murmurs for as long as so many syllables take and returns that time in seconds.
-   * The same id always has the same voice, the same seed the same sentence.
+   * The same id always has the same voice, the same seed the same sentence. `register` makes
+   * the voice fit the body: 0 deep, 1 high; left out, it follows from the id as well.
    */
-  say(id: string, syllables: number, mood: Mood, seed: number, at?: Place): number {
-    const speech = { speaker: id, syllables, mood, seed }
+  say(id: string, syllables: number, mood: Mood, seed: number, at?: Place, register?: number): number {
+    const speech = { speaker: id, syllables, mood, seed, register }
     const { seconds } = rhythm(speech)
-    const { live, foundry } = this
-    if (!live || !foundry) return seconds
     this.hush(id)
+    const { live, foundry } = this
+    if (!live || !foundry || this.asleep) return seconds
+    const speaker: Speaker = { playing: null, until: 0 }
+    this.speakers.set(id, speaker)
     const what = order('murmur', speech)
     foundry.want(what, live.desk.now - 1, {
-      then: () => {
-        const buffer = foundry.ready(what, live.desk.context)
-        if (!buffer || !this.live) return
-        const heard = at && live.desk.hear(at.x, at.y ?? Number.NaN, at.z, 8)
-        const gain = 0.3 * (heard?.gain ?? 1)
-        this.speakers.set(id, live.desk.play(buffer, { bus: 'voices', gain, pan: heard?.pan ?? 0, room: 0.4, cutoff: heard?.cutoff }))
-        if (this.scene.act !== 'work') live.desk.lean(live.desk.now + seconds)
+      whenReady: () => {
+        // They may have been hushed, or be saying something else, before this was baked.
+        if (this.asleep || this.speakers.get(id) !== speaker) return
+        const { desk } = live
+        const buffer = foundry.ready(what, desk.context)
+        if (!buffer) return
+        const heard = at && desk.hear(at.x, at.y ?? Number.NaN, at.z, 8)
+        const gain = 0.3 * (heard ? heard.gain * PLACED : 1)
+        speaker.playing = desk.play(buffer, { bus: 'voices', gain, pan: heard?.pan, room: 0.4, cutoff: heard?.cutoff })
+        speaker.until = desk.now + seconds
+        this.makeRoomForVoices(desk)
       },
     })
     return seconds
@@ -408,16 +447,20 @@ export class Sound {
 
   /** Ends what somebody is saying, e.g. when the balloon is closed early. */
   hush(id: string): void {
-    const { live } = this
-    if (live) this.speakers.get(id)?.stop(live.desk.now, 0.2)
+    const speaker = this.speakers.get(id)
+    if (!speaker) return
     this.speakers.delete(id)
+    if (!this.live) return
+    const { desk } = this.live
+    speaker.playing?.stop(desk.now, 0.2)
+    this.makeRoomForVoices(desk)
   }
 
   // ------------------------------------------------------------------ music
 
   /** Tells the music where the player is, what is going on, and how alive the land is. May be called every frame. */
   setScene({ region, act, life }: Scene): void {
-    this.scene.region = region
+    if (Number.isFinite(region)) this.scene.region = region
     this.scene.act = act
     this.scene.life = life
   }
@@ -436,12 +479,13 @@ export class Sound {
 
   private build(foundry: Foundry): Live {
     const Context = contextClass()
-    if (!this.options.context && Context) this.context = new Context({ latencyHint: 'interactive' })
+    if (!this.options.context && Context) this.context = new Context({ latencyHint: LATENCY })
     const context = this.options.context ?? this.context
     if (!context) throw new Error('no audio')
     const desk = new Desk(context, foundry)
     desk.setVolumes(this.volumes)
-    desk.fade(true, this.options.context ? 0.01 : 0.4)
+    // Wind and water come in softly by themselves; the click that starts it all must be heard.
+    desk.fade(true, 0.01)
     return {
       desk,
       ambience: new Ambience(desk, foundry, this.rng.fork('ambience')),
@@ -453,14 +497,42 @@ export class Sound {
   }
 
   private wake(): void {
-    const { context } = this
-    if (context && context.state !== 'running') void context.resume().catch(() => undefined)
+    const { context, live } = this
+    if (!context) return
+    const now = performance.now()
+    // Called before, in vain: whatever has been waiting since then is long over.
+    if (context.currentTime === 0 && now - this.called > WAKING) live?.desk.clear()
+    this.called = now
+    // Also when it says it is running: it may be just about to fall asleep.
+    void context.resume().catch(() => undefined)
+  }
+
+  /**
+   * Whatever is asked of a sleeping machine would burst out all at once when it wakes, so it is
+   * not heard at all. One that has just been called is about to wake: the click that did it and
+   * what it sets off may wait.
+   */
+  private get asleep(): boolean {
+    const { live, context } = this
+    if (!live?.desk.isOpen) return true
+    return context !== null && context.state !== 'running' && performance.now() - this.called > WAKING
+  }
+
+  /** The music steps back until the last of those who are speaking has finished. */
+  private makeRoomForVoices(desk: Desk): void {
+    if (this.scene.act === 'work') return
+    let until = 0
+    for (const [id, { playing, until: end }] of this.speakers) {
+      if (playing && end < desk.now) this.speakers.delete(id)
+      else until = Math.max(until, end)
+    }
+    desk.lean(until)
   }
 
   /** Plays one take of a piece, never the same one twice in a row. */
   private cue(piece: Piece | undefined, loudness = 1, at?: Place): void {
     const { live, foundry, rng } = this
-    if (!live || !foundry || !piece) return
+    if (!live || !foundry || !piece || this.asleep) return
     const n = piece.takes.length
     const last = this.lastTake.get(piece) ?? -1
     const next = n < 2 ? 0 : (last + 1 + rng.int(0, last < 0 ? n - 1 : n - 2)) % n
@@ -474,18 +546,18 @@ export class Sound {
     if (near < 0.002) return
     const cue = {
       bus: 'effects' as const,
-      gain: piece.gain * loudness * near * rng.range(1 - piece.stray * 2, 1 + piece.stray * 2),
-      pan: heard?.pan ?? 0,
+      gain: piece.gain * loudness * near * (heard ? PLACED : 1) * rng.range(1 - piece.stray * 2, 1 + piece.stray * 2),
+      pan: heard?.pan,
       cutoff: heard?.cutoff,
       speed: rng.range(1 - piece.stray, 1 + piece.stray),
       room: piece.room / Math.sqrt(Math.max(0.05, near)),
     }
     foundry.want(take, asked - 1, {
       keep: true,
-      then: () => {
+      whenReady: () => {
         const buffer = foundry.ready(take, desk.context)
         // A sound that comes too late is worse than none.
-        if (buffer && this.live && desk.now - asked < 0.12 + ease(0.5, 2, buffer.duration) * 0.4) desk.play(buffer, cue)
+        if (buffer && !this.asleep && desk.now - asked < 0.12 + ease(0.5, 2, buffer.duration) * 0.4) desk.play(buffer, cue)
       },
     })
   }

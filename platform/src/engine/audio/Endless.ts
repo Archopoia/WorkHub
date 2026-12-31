@@ -9,7 +9,9 @@ const FALL = RISE.slice().reverse()
 /** Seconds of silence after which a layer is unplugged and costs nothing. */
 const REST = 6
 /** Slices are arranged this many seconds before they are heard. */
-const AHEAD = 0.5
+const AHEAD = 1.2
+/** Decibels by which a layer that is a resonance ('peaking') lifts its band. */
+const LIFT = 15
 
 /**
  * A texture that never repeats: random slices of a baked loop, each at its own speed,
@@ -82,6 +84,7 @@ export class Layer {
   ) {
     this.filter = desk.context.createBiquadFilter()
     this.filter.type = type
+    this.filter.gain.value = LIFT
     this.out = desk.context.createGain()
     this.out.gain.value = 0
     this.filter.connect(this.out)

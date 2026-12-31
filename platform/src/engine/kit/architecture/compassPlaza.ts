@@ -9,6 +9,7 @@ import { blend, polar, revolve, ring, Skin, type Point } from './forms'
 import { FINISH, Mason } from './Mason'
 import { green, shrub, tree } from './planting'
 
+/** Size and colours of the hub floor. */
 export interface CompassPlazaOptions {
   radius?: number
   /** Colours of the eight arms, clockwise from north. */
@@ -18,6 +19,7 @@ export interface CompassPlazaOptions {
   basin?: boolean
 }
 
+/** The hub floor with the places where its roads begin. */
 export interface CompassPlaza extends Prop {
   /** Height of the floor in the middle. */
   level: number
@@ -39,13 +41,13 @@ export function compassPlaza(options: CompassPlazaOptions = {}): CompassPlaza {
 
   // Three wide steps, each a different stone.
   const levels = [
-    { inner: 25.5 * k, outer: radius, y: STEP, color: rosy, finish: FINISH.paving },
+    { inner: 25.5 * k, outer: radius, y: STEP, color: rosy, finish: FINISH.floor },
     { inner: 13.5 * k, outer: 25.5 * k, y: STEP * 2, color: pale, finish: FINISH.inlay },
-    { inner: 0, outer: 13.5 * k, y: STEP * 3, color: rosy, finish: FINISH.paving },
+    { inner: 0, outer: 13.5 * k, y: STEP * 3, color: rosy, finish: FINISH.floor },
   ] as const
   for (const { inner, outer, y, color, finish } of levels) {
-    m.set(revolve([[outer - 0.2 * k, y], [Math.max(0, inner - 0.3), y]], { sides: 96 }), color, finish, { flat: true })
-    m.set(revolve([[outer + 0.05, -1.2], [outer + 0.05, y + 0.012], [outer - 0.42 * k, y + 0.012], [outer - 0.42 * k, y - 0.03]], { sides: 96 }), earth, FINISH.inlay, { flat: true })
+    m.set(revolve([[outer - 0.2 * k, y], [Math.max(0, inner - 0.3), y]], { sides: 72 }), color, finish, { flat: true })
+    m.set(revolve([[outer + 0.05, -1.2], [outer + 0.05, y + 0.012], [outer - 0.42 * k, y + 0.012], [outer - 0.42 * k, y - 0.03]], { sides: 72 }), earth, FINISH.inlay, { flat: true })
     m.post(0, 0, outer, y, { walkable: true })
   }
   const heightAt = (r: number): number => levels.find((l) => r >= l.inner && r <= l.outer)?.y ?? STEP
@@ -84,7 +86,7 @@ export function compassPlaza(options: CompassPlazaOptions = {}): CompassPlaza {
     const long = i % 9 === 3 || i % 9 === 6
     strip(i / 9, (long ? 28 : 28.6) * k, 29.4 * k, () => [-0.13 * k, 0.13 * k], earth, 0.04)
   }
-  m.set(revolve([[29.95 * k, STEP - 0.02], [29.95 * k, STEP + 0.045], [29.6 * k, STEP + 0.045], [29.6 * k, STEP - 0.02]], { sides: 96 }), earth, FINISH.inlay, { flat: true })
+  m.set(revolve([[29.95 * k, STEP - 0.02], [29.95 * k, STEP + 0.045], [29.6 * k, STEP + 0.045], [29.6 * k, STEP - 0.02]], { sides: 72 }), earth, FINISH.inlay, { flat: true })
   for (const turn of [0, 1, 2, 3]) m.set(pointer(turn * 2, 0.24 * k, (turn ? 1.05 : 1.95) * k, 0.42 * k, 0, 0.12, PAINT.gold), '#ffffff', FINISH.plain, { at: onArm(0, 32.05 * k, 0, STEP + 0.02), flat: true })
 
   // Between two roads: a curved bench around a planter.
@@ -97,8 +99,8 @@ export function compassPlaza(options: CompassPlazaOptions = {}): CompassPlaza {
     roads.push(new THREE.Vector3(...polar(radius + 1.5, a)))
     const middle = a - Math.PI / 8
     for (const [from, to] of [[a - Math.PI / 4 + gate + 0.03, middle - 0.062], [middle + 0.062, a - gate - 0.03]] as const) {
-      m.set(ring({ inner: line - 0.34, outer: line + 0.34, bottom: -1, top: STEP + 0.34, from, to, sides: 8 }), pale, FINISH.plain)
-      m.set(ring({ inner: line - 0.5, outer: line + 0.46, bottom: STEP + 0.33, top: STEP + 0.46, from: from - 0.004, to: to + 0.004, sides: 8 }), earth, FINISH.plain)
+      m.set(ring({ inner: line - 0.34, outer: line + 0.34, bottom: -1, top: STEP + 0.34, from, to, sides: 4 }), pale, FINISH.fine)
+      m.set(ring({ inner: line - 0.5, outer: line + 0.46, bottom: STEP + 0.33, top: STEP + 0.46, from: from - 0.004, to: to + 0.004, sides: 4 }), earth, FINISH.fine)
       m.curb(line, 0.96, from, to, STEP + 0.46, { walkable: true })
     }
     const at = polar(line, middle, STEP)
@@ -139,7 +141,7 @@ export function compassPlaza(options: CompassPlazaOptions = {}): CompassPlaza {
 /** A bowl with a tree. */
 function planter(m: Mason, at: Point, radius: number, { body, trim, tall, seed }: { body: string; trim: string; tall: number; seed: number }): void {
   const [x, y, z] = at
-  m.set(revolve([[radius * 0.62, -0.5], [radius * 0.66, 0.1], [radius * 0.92, 0.5], [radius, 0.86], [radius * 0.84, 0.86]], { sides: 24, gores: 8, tints: [body, blend(body, trim, 0.35)] }), '#ffffff', FINISH.plain, { at })
+  m.set(revolve([[radius * 0.62, -0.5], [radius * 0.66, 0.1], [radius * 0.92, 0.5], [radius, 0.86], [radius * 0.84, 0.86], [radius * 0.8, 0.7]], { sides: 24, gores: 8, tints: [body, blend(body, trim, 0.35)] }), '#ffffff', FINISH.plain, { at })
   m.set(revolve([[radius * 0.9, 0.72], [0, 0.9]], { sides: 18 }), PAINT.leaf, FINISH.plain, { at, flat: true })
   tree(m, [x, y + 0.6, z], tall, green(seed), seed)
   for (let i = 0; i < 2; i++) {
@@ -152,8 +154,8 @@ function planter(m: Mason, at: Point, radius: number, { body, trim, tall, seed }
 /** One of two lamps that mark a road; its colour is the colour of the arm. */
 function beacon(m: Mason, at: Point, yaw: number, color: string, body: string): void {
   const [x, y, z] = at
-  m.set(turned([[0.46, -0.6], [0.44, 0.2], [0.24, 0.5], [0.17, 1.5], [0.42, 2.72]], 12), body, FINISH.plain, { at })
-  m.set(turned([[0.38, 2.68], [0.52, 2.8], [0.5, 2.98], [0.3, 3.06]], 12), color, FINISH.plain, { at })
+  m.set(turned([[0.46, -0.6], [0.44, 0.2], [0.24, 0.5], [0.17, 1.5], [0.42, 2.72]], 10), body, FINISH.plain, { at })
+  m.set(turned([[0.38, 2.68], [0.52, 2.8], [0.5, 2.98], [0.3, 3.06]], 10), color, FINISH.plain, { at })
   m.set(dropSlab(0.62, 1.1, 0.1, 5), color, FINISH.plain, { at: [x + Math.sin(yaw) * -0.3, y + 0.75, z + Math.cos(yaw) * -0.3], yaw })
   dropLamp(m, [x, y + 3, z], 0.5, color)
   m.post(x, z, 0.42, y + 3)

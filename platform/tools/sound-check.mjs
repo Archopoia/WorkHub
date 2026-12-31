@@ -3,7 +3,8 @@
  * Chromium, measures it and draws spectrograms.
  *   node tools/sound-check.mjs                    all effects and scenes
  *   node tools/sound-check.mjs effects [text]     effects whose name or group contains the text
- *   node tools/sound-check.mjs scenes [text]      scenes; add --stems to hear music and ambience apart
+ *   node tools/sound-check.mjs scenes [text]      scenes; add --stems to hear music, ambience and effects apart
+ *   node tools/sound-check.mjs play [minutes]     busy play at random (3 minutes unless told otherwise): does anything pile up?
  * --wav also saves the sound itself. Pictures go to $SHOTS_DIR (or the system's temporary folder).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -330,6 +331,7 @@ async function render(exhibit, volumes, lead = 0, tail = 0) {
 /** What is wrong with a sound, in words. */
 function complaints(m, scene) {
   const list = []
+  if (!Number.isFinite(m.rms)) list.push('not a number')
   if (m.peak > -1) list.push(`peak ${m.peak.toFixed(1)}`)
   if (m.clipped) list.push(`${m.clipped} clipped`)
   if (m.offset > 0.002) list.push('offset')
@@ -343,6 +345,45 @@ function complaints(m, scene) {
   return list
 }
 
+/** Everything a player and a world can ask for, all of it at once and at random, but the same every time. */
+function busyPlay(seconds) {
+  let state = 1
+  const rnd = (from = 0, to = 1) => from + ((to - from) * (state = (state * 48271) % 2147483647)) / 2147483647
+  const any = (list) => list[Math.floor(rnd(0, list.length))]
+  const near = () => ({ x: rnd(-9, 9), z: rnd(-9, 9) })
+  const who = () => any(['mara', 'odo', 'ines', 'bako', 'keeper'])
+  const ground = () => any(['sand', 'stone', 'wood', 'grass', 'water', 'metal'])
+  const water = () => ({ x: rnd(-40, 40), y: 0, z: rnd(-40, 40), size: rnd(), kind: any(['stream', 'fall', 'pool', 'drip']) })
+  // How many seconds lie between two of them, and what is called.
+  const habits = [
+    [0.1, (t) => ['setListener', { x: 30 * Math.sin(t / 30), y: 1.6, z: 30 * Math.cos(t / 23), yaw: t / 9 }]],
+    [0.1, (t) => ['setAir', { wind: 0.5 + 0.5 * Math.sin(t / 31), height: 0.5 + 0.5 * Math.sin(t / 47), speed: 0.5 + 0.5 * Math.sin(t / 12), storm: 0.5 + 0.5 * Math.sin(t / 23), night: 0.5 + 0.5 * Math.sin(t / 40) }]],
+    [0.2, (t) => ['skiff', t % 40 < 20 ? 14 + 12 * Math.sin(t / 3) : null]],
+    [0.3, () => ['step', { surface: ground(), run: rnd() < 0.5 }]],
+    [0.1, (t) => ['valve', t % 9 < 4 ? 0.1 : 0]],
+    [0.1, (t) => ['lever', (t % 5) / 4]],
+    [0.5, () => [any(['ratchet', 'stone', 'wood', 'metal', 'sand', 'chalk', 'cloth', 'shutter', 'flash']), near()]],
+    [2, () => [any(['focus', 'confirm', 'back', 'page', 'paper', 'jump'])]],
+    [2, () => ['alarm', Math.floor(rnd(0, 6)), near()]],
+    [2, () => ['bell', Math.floor(rnd(0, 8)), near()]],
+    [2, () => ['pigment', Math.floor(rnd(0, 8)), near()]],
+    [2, () => ['say', who(), Math.floor(rnd(3, 26)), any(['calm', 'warm', 'asking', 'worried', 'stern', 'sad', 'urgent']), Math.floor(rnd(0, 1e6)), near()]],
+    [3, () => [any(['waterSplash', 'rope', 'land']), rnd()]],
+    [6, () => [any(['door', 'pour', 'fire']), rnd() < 0.5, near()]],
+    [6, () => [any(['glide', 'lens']), rnd() < 0.5]],
+    [7, () => ['hush', who()]],
+    [9, () => [any(['whistle', 'horn', 'gong']), near()]],
+    [9, () => [any(['setLife', 'setRoom']), rnd()]],
+    [12, () => ['setWaters', Array.from({ length: 12 }, water)]],
+    [16, () => ['setScene', { region: Math.floor(rnd(0, 8)), act: any(['calm', 'travel', 'work', 'tension', 'wonder', 'rest']), life: rnd() }]],
+    [20, () => ['setVolumes', { [any(['music', 'ambience', 'effects', 'voices'])]: rnd(0.4, 1) }]],
+    [70, () => ['awakening', rnd(14, 40)]],
+  ]
+  const calls = []
+  for (const [gap, call] of habits) for (let t = gap * rnd(); t < seconds; t += gap * rnd(0.5, 1.5)) calls.push([t, ...call(t)])
+  return { seconds, calls }
+}
+
 let bad = 0
 function report(name, m, scene) {
   const wrong = complaints(m, scene)
@@ -352,7 +393,7 @@ function report(name, m, scene) {
 }
 const matches = (e) => `${e.group} ${e.name}`.toLowerCase().includes(text.toLowerCase())
 
-if (what !== 'scenes') {
+if (what === 'all' || what === 'effects') {
   const groups = Map.groupBy(bench.effects.filter(matches), (e) => e.group)
   for (const [group, list] of groups) {
     const panels = []
@@ -366,10 +407,12 @@ if (what !== 'scenes') {
     sheet(panels, 4).save(join(out, `sound_${group.toLowerCase()}.png`))
   }
 }
-if (what !== 'effects') {
-  const stems = flag('stems') ? [['', {}], [' (music)', { ambience: 0, effects: 0 }], [' (ambience)', { music: 0, effects: 0 }]] : [['', {}]]
+if (what === 'all' || what === 'scenes') {
+  const apart = { music: { ambience: 0, effects: 0 }, ambience: { music: 0, effects: 0 }, effects: { music: 0, ambience: 0 } }
   for (const e of bench.scenes.filter(matches)) {
     const panels = []
+    const stems = [['', {}]]
+    if (flag('stems')) for (const [bus, volumes] of Object.entries(apart)) if (bus !== 'effects' || e.calls.some(([, method]) => !method.startsWith('set'))) stems.push([` (${bus})`, volumes])
     for (const [stem, volumes] of stems) {
       const { rate, channels } = await render(e, volumes)
       const m = measure(channels, rate)
@@ -379,6 +422,34 @@ if (what !== 'effects') {
     }
     sheet(panels, 1).save(join(out, `scene_${e.name.replace(/\W+/g, '_')}.png`))
   }
+}
+if (what === 'play') {
+  const cdp = await page.context().newCDPSession(page)
+  const living = new Set()
+  cdp.on('WebAudio.audioNodeCreated', ({ node }) => living.add(node.nodeId))
+  cdp.on('WebAudio.audioNodeWillBeDestroyed', ({ nodeId }) => living.delete(nodeId))
+  await cdp.send('WebAudio.enable')
+  const census = []
+  let playing = true
+  const count = async () => {
+    while (playing) {
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+      await cdp.send('HeapProfiler.collectGarbage')
+      census.push(living.size)
+    }
+  }
+  const counting = count()
+  const { rate, channels } = await render(busyPlay(60 * (Number(text) || 3)), {})
+  playing = false
+  await counting
+  const m = measure(channels, rate)
+  report('busy play', m, true)
+  panel('busy play', channels, rate, m, { width: 1240, height: 250, wave: 60 }).save(join(out, 'play.png'))
+  // Busy moments differ; what is left in the quietest ones must not grow. The beginning does not count.
+  const third = Math.floor(census.length / 3)
+  const piling = Math.min(...census.slice(-third)) > 1.5 * Math.min(...census.slice(third, -third))
+  if (piling) bad++
+  console.log(`living audio nodes, every three seconds: ${census.join(' ')}${piling ? '  <- piling up' : ''}`)
 }
 await browser.close()
 console.log(bad ? `${bad} to look at` : 'nothing to complain about')

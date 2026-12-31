@@ -6,20 +6,33 @@ import { toWorld } from '@/engine/kit/prop'
 import { ink } from '@/engine/render/InkMaterial'
 import { studio } from './viewer'
 
+/** Where to stand to see the composed scenes from the ground (`&ground`), and how steeply they are seen from the air. */
+const SCENES: Record<string, { rise: number; ground: Record<string, number> }> = {
+  village: { rise: 0.42, ground: { dist: 14.6, up: -2.6, ty: 4.6, around: 14, fov: 66 } },
+  hub: { rise: 0.62, ground: { dist: 27, up: -1, ty: 3.6, around: 18, fov: 50 } },
+}
+
 /**
  * Looks at the architecture kit: ?show=<name>, with the camera parameters of the studio.
- * `yaw` turns the subject under the fixed sun while `around` stays relative to its front;
- * `solids` draws what the subject blocks.
+ * Without `dist` the camera steps back until the whole subject fits; `yaw` turns the subject
+ * under the fixed sun while `around` stays relative to its front; `solids` draws what the
+ * subject blocks.
  */
 const query = new URLSearchParams(location.search)
+const name = query.get('show') ?? 'towers'
+if (query.has('ground')) for (const [key, value] of Object.entries(SCENES[name]?.ground ?? {})) if (!query.has(key)) query.set(key, String(value))
 const turn = Number(query.get('yaw') ?? -65)
 query.set('around', String(Number(query.get('around') ?? 25) + turn))
-const [tx, tz] = toWorld(0, 0, THREE.MathUtils.degToRad(turn), Number(query.get('tx') ?? 0), Number(query.get('tz') ?? 0))
-query.set('tx', String(tx))
-query.set('tz', String(tz))
+if (query.has('tx') || query.has('tz')) {
+  const [tx, tz] = toWorld(0, 0, THREE.MathUtils.degToRad(turn), Number(query.get('tx') ?? 0), Number(query.get('tz') ?? 0))
+  query.set('tx', String(tx))
+  query.set('tz', String(tz))
+}
+// The studio reads its camera from the address, which afterwards goes back to what was asked for.
+const asked = location.href
 history.replaceState(null, '', `?${query}`)
-
 const stage = studio()
+history.replaceState(null, '', asked)
 const { num } = stage
 const yaw = THREE.MathUtils.degToRad(turn)
 const props: Prop[] = []
@@ -115,7 +128,7 @@ const shows: Record<string, () => void> = {
   },
   starPool() {
     const pool = starPool()
-    pool.setValues([0.9, 0.55, 0.7, 0.35, 1, 0.2, 0.6, 0.45])
+    pool.setValues(query.get('values')?.split(',').map(Number) ?? [0.9, 0.55, 0.7, 0.35, 1, 0.2, 0.6, 0.45])
     put(pool)
     person(num('px', 1.6), num('pz', 6.8))
   },
@@ -159,7 +172,7 @@ const shows: Record<string, () => void> = {
     pool.setValues([0.95, 0.6, 0.8, 0.4, 0.9, 0.3, 0.7, 0.5])
     put(pool, 0, 0, 0, plaza.level)
     const table = onRing(0.5, 17)
-    put(tableOfWaters(), table[0], table[1], -22, plaza.level - 0.13)
+    put(tableOfWaters(), table[0], table[1], 0, plaza.level - 0.13)
     const roofs: RoofKind[] = ['dome', 'crown', 'shell', 'onion', 'cone']
     for (const [i, [k, r, height]] of ([[0.5, 47, 34], [2.5, 52, 22], [6.5, 49, 27], [7.5, 55, 40], [1.5, 58, 17]] as const).entries()) {
       const [x, z] = onRing(k, r)
@@ -183,7 +196,8 @@ const shows: Record<string, () => void> = {
     if (crown) put(wallRun({ crown, broken: query.has('broken') }))
     else {
       const crowns: WallCrown[] = ['teeth', 'wave', 'channel', 'plain']
-      crowns.forEach((k, i) => put(wallRun({ crown: k, length: 14, broken: i === 1, seed: i + 1 }), (i - 1.5) * 15, 0))
+      // Runs of one line share their piers.
+      crowns.forEach((k, i) => put(wallRun({ crown: k, length: 14, broken: i === 1, seed: i + 1 }), (i - 1.5) * 14, 0))
     }
     person(1.4, 4)
   },
@@ -208,10 +222,36 @@ const shows: Record<string, () => void> = {
   },
 }
 
-const name = query.get('show') ?? 'towers'
+/** Places the camera so that the props just fill the picture; whatever the address says wins. */
+function frame(rise: number): void {
+  const points: THREE.Vector3[] = []
+  for (const { object } of props) {
+    object.updateWorldMatrix(true, true)
+    object.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      const position = (o.geometry as THREE.BufferGeometry).getAttribute('position')
+      for (let i = 0; i < position.count; i += 7) points.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld))
+    })
+  }
+  for (const p of points) p.y = Math.max(0, p.y)
+  const a = THREE.MathUtils.degToRad(num('around', 0))
+  const away = new THREE.Vector3(Math.sin(a), rise, Math.cos(a)).normalize()
+  const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a))
+  const above = away.clone().cross(right)
+  const steep = Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2))
+  const wide = steep * stage.camera.aspect
+  /** How far an edge of the picture has to move out so that no point lies beyond it. */
+  const edge = (side: THREE.Vector3, sign: 1 | -1, slope: number): number => points.reduce((most, p) => Math.max(most, sign * p.dot(side) + slope * p.dot(away)), -Infinity)
+  const [top, bottom, east, west] = [edge(above, 1, steep), edge(above, -1, steep), edge(right, 1, wide), edge(right, -1, wide)]
+  const dist = (Math.max((top + bottom) / steep, (east + west) / wide) * 0.54) / Math.hypot(1, rise)
+  const target = above.multiplyScalar((top - bottom) / 2).addScaledVector(right, (east - west) / 2)
+  for (const [key, value] of Object.entries({ dist, up: dist * rise, tx: target.x, ty: target.y, tz: target.z })) if (!stage.query.has(key)) stage.query.set(key, String(value))
+}
+
 const show = shows[name]
 if (!show) throw new Error(`nothing called ${name}; try ${Object.keys(shows).join(', ')}`)
 show()
+if (!query.has('dist')) frame(SCENES[name]?.rise ?? 0.1)
 stage.shoot((dt, time) => {
   for (const p of props) p.update?.(dt, time)
 })

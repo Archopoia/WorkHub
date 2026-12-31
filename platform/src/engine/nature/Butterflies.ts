@@ -4,22 +4,23 @@ import { PAINT } from '@/engine/kit/paint'
 import { ink } from '@/engine/render/InkMaterial'
 import { paint } from '@/engine/render/palette'
 import { BLOOM } from '@/world/LifeField'
-import { smoothstep } from '@/world/noise'
+import { clamp, smoothstep } from '@/world/noise'
 import { Sculpt } from './Sculpt'
 import { swing, Troupe, type Habitat } from './Troupe'
 
-/** Wings are the pieces from here on. */
+/** Wings are the pieces from here on; the last of each side is the eye drawn on it. */
 const WING = 2
+const EYE = 4
 
 /** Two broad wings a side with an eye each, on a body like a quill. */
 function butterfly(): THREE.BufferGeometry {
   const s = new Sculpt()
-  s.tube([new THREE.Vector3(0, 0, -0.13), new THREE.Vector3(0, 0.01, 0.12)], (t) => 0.017 + 0.008 * Math.sin(t * 9), { color: PAINT.plum, part: 0, sides: 5, steps: 3, cap: true })
+  s.tube([new THREE.Vector3(0, 0, -0.13), new THREE.Vector3(0, 0.01, 0.12)], (t) => 0.012 + 0.006 * Math.sin(t * 9), { color: PAINT.plum, part: 0, sides: 5, steps: 3, cap: true })
   for (const side of [-1, 1]) {
     const id = WING + (side > 0 ? 0 : 6)
-    s.leaf({ at: [side * 0.012, 0.012, 0.045], yaw: side * 1.22, length: 0.3, width: 0.115, rise: 0, bend: 0, steps: 3, outline: (t) => [0.2, 0.75, 1.1, 0.72][Math.round(t * 3)] as number, color: '#ffffff', under: PAINT.cream, part: id, flat: true })
-    s.leaf({ at: [side * 0.012, 0.004, -0.03], yaw: side * 2.05, length: 0.23, width: 0.09, rise: 0, bend: 0, steps: 3, outline: (t) => [0.2, 0.8, 1.1, 0.55][Math.round(t * 3)] as number, color: PAINT.gold, under: PAINT.cream, part: id + 2, flat: true })
-    s.star([side * 0.2, 0.02, 0.115], 0.042, { petals: 3, waist: 0.9, rise: 0.002, hollow: -0.02, round: true, top: PAINT.plum, under: PAINT.plum, part: id + 4, turn: [0, 0, 0] })
+    s.leaf({ at: [side * 0.012, 0.012, 0.045], yaw: side * 1.22, length: 0.32, width: 0.125, rise: 0, bend: 0, steps: 6, outline: (t) => 0.1 + Math.pow(Math.sin(Math.PI * Math.pow(t, 1.5) * 0.93), 0.75), color: '#ffffff', under: PAINT.cream, part: id, flat: true })
+    s.leaf({ at: [side * 0.012, 0.004, -0.03], yaw: side * 2.05, length: 0.26, width: 0.095, rise: 0, bend: 0, steps: 6, outline: (t) => 0.1 + (t < 0.7 ? Math.sin((Math.PI * t) / 1.1) : 0.92 - (t - 0.7) * 2.6), color: PAINT.gold, under: PAINT.cream, part: id + 2, flat: true })
+    s.star([side * 0.2, 0.02, 0.115], 0.042, { petals: 3, waist: 0.9, rise: 0.002, hollow: -0.02, round: true, top: PAINT.plum, under: PAINT.plum, part: id + EYE, turn: [0, 0, 0] })
   }
   return s.build()
 }
@@ -52,6 +53,9 @@ export class Butterflies {
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ')
   private readonly scale = new THREE.Vector3()
   private beat = 0
+  private plain = false
+  /** The farther away, the larger it is drawn, so that some colour is left between its outlines. */
+  private stout = 1
 
   constructor(
     private readonly land: Habitat,
@@ -67,23 +71,27 @@ export class Butterflies {
 
   /** Stays with the viewer at x, z. */
   update(dt: number, x: number, z: number): void {
-    this.fliers.forEach((f, i) => {
+    for (let i = 0; i < this.fliers.length; i++) {
+      const f = this.fliers[i] as Flier
       if (f.size <= 0 && f.leaving) {
         // One try per frame is enough to fill a meadow within a second.
-        if (!this.choose(f, x, z)) return
+        if (!this.choose(f, x, z)) continue
         f.at.copy(f.goal)
         f.leaving = false
         f.rest = this.rng.range(0.2, 3)
       }
-      if (Math.hypot(f.at.x - x, f.at.z - z) > 30) f.leaving = true
+      const away = Math.hypot(f.at.x - x, f.at.z - z)
+      if (away > 19) f.leaving = true
+      this.plain = away > 7.5
+      this.stout = 1 + clamp((away - 3) * 0.045, 0, 0.6)
       f.size += f.leaving ? -dt * 2 : dt * 1.5
       if (f.size <= 0) {
         this.troupe.hide(i)
-        return
+        continue
       }
       f.size = Math.min(1, f.size)
       this.fly(f, i, dt, x, z)
-    })
+    }
     this.troupe.commit()
   }
 
@@ -94,7 +102,7 @@ export class Butterflies {
 
   private choose(f: Flier, x: number, z: number): boolean {
     const a = this.rng.range(0, Math.PI * 2)
-    const d = 2.5 + 17 * Math.sqrt(this.rng.next())
+    const d = 2.5 + 11.5 * Math.sqrt(this.rng.next())
     const gx = x + Math.cos(a) * d
     const gz = z + Math.sin(a) * d
     if (this.land.life.at(gx, gz, BLOOM) < 0.22 + 0.3 * this.rng.next()) return false
@@ -130,12 +138,14 @@ export class Butterflies {
       pitch = -0.35
     }
     this.euler.set(pitch, f.heading, 0)
-    this.matrix.compose(f.at, this.turn.setFromEuler(this.euler), this.scale.setScalar(Math.max(0.01, f.size)))
+    this.matrix.compose(f.at, this.turn.setFromEuler(this.euler), this.scale.setScalar(Math.max(0.01, f.size) * this.stout))
     this.troupe.pose(i, this.matrix, this.bend)
   }
 
   private readonly bend = (p: THREE.Vector3, n: THREE.Vector3, part: number): void => {
     if (part < WING) return
-    swing(p, n, 0, 0, part < WING + 6 ? this.beat : -this.beat)
+    // Too small to be seen from there: the eyes fold up into the body.
+    if (this.plain && (part - WING) % 6 === EYE) p.set(0, 0, 0)
+    else swing(p, n, 0, 0, part < WING + 6 ? this.beat : -this.beat)
   }
 }

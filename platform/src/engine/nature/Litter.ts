@@ -33,13 +33,14 @@ export function bones(): THREE.BufferGeometry {
   const { bone, cream, plum } = PAINT
   s.tube([V(-0.05, 0.2, -0.12), V(0, 0.22, 0.05), V(0.03, 0.16, 0.26), V(0.05, 0.07, 0.47)], (t) => 0.15 * Math.pow(1 - t, 0.7) + 0.045, { color: bone, part: 0, sides: 9, steps: 6, cap: true, oval: 0.8 })
   for (const side of [-1, 1]) {
-    s.tube([V(side * 0.08, 0.3, -0.06), V(side * 0.26, 0.42, -0.14), V(side * 0.36, 0.62, -0.1), V(side * 0.26, 0.78, 0.02)], (t) => 0.052 * (1 - t * 0.85), { color: cream, part: 2 + side, sides: 6, steps: 7, point: true })
+    s.tube([V(side * 0.08, 0.3, -0.06), V(side * 0.28, 0.42, -0.14), V(side * 0.4, 0.64, -0.1), V(side * 0.3, 0.84, 0.02)], (t) => 0.085 * (1 - t * 0.85), { color: cream, part: 2 + side, sides: 6, steps: 7, point: true })
     s.ball([side * 0.115, 0.235, 0.09], 0.05, plum, 6, { sides: 7, rows: 4, squash: [0.5, 1, 1.1] })
   }
-  for (let i = 0; i < 4; i++) {
-    const z = -0.42 - i * 0.24
-    const h = 0.42 - 0.07 * Math.abs(i - 1)
-    s.tube([V(-0.3, -0.1, z), V(-0.27, h * 0.66, z - 0.03), V(-0.04, h, z - 0.06), V(0.2, h * 0.72, z - 0.03), V(0.29, h * 0.3, z)], (t) => 0.042 - 0.018 * t, { color: i % 2 ? cream : bone, part: 8 + i, sides: 5, steps: 8, cap: true })
+  // Three stout ribs instead of many thin ones, which the pen would close into a black comb.
+  for (let i = 0; i < 3; i++) {
+    const z = -0.5 - i * 0.37
+    const h = 0.54 - 0.09 * Math.abs(i - 0.6)
+    s.tube([V(-0.36, -0.1, z), V(-0.33, h * 0.66, z - 0.03), V(-0.04, h, z - 0.06), V(0.25, h * 0.72, z - 0.03), V(0.35, h * 0.3, z)], (t) => 0.095 - 0.04 * t, { color: i % 2 ? cream : bone, part: 8 + i, sides: 6, steps: 8, cap: true })
   }
   return s.build()
 }
@@ -64,31 +65,31 @@ export function shards(): THREE.BufferGeometry {
 
 /** Cog of the dead waterworks, sunk to its axle. */
 export function cog(): THREE.BufferGeometry {
-  const teeth = 11
+  const teeth = 9
   const shape = new THREE.Shape()
   const point = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r]
   for (let i = 0; i < teeth; i++) {
     const a = (i / teeth) * Math.PI * 2
     const step = (Math.PI * 2) / teeth
     // Two neighbours have lost their tips.
-    const tip = i === 3 || i === 4 ? 0.53 : 0.64
-    if (i === 0) shape.moveTo(...point(a, 0.5))
-    shape.lineTo(...point(a + step * 0.42, 0.5))
-    shape.lineTo(...point(a + step * 0.52, tip))
+    const tip = i === 3 || i === 4 ? 0.57 : 0.72
+    if (i === 0) shape.moveTo(...point(a, 0.54))
+    shape.lineTo(...point(a + step * 0.4, 0.54))
+    shape.lineTo(...point(a + step * 0.5, tip))
     shape.lineTo(...point(a + step * 0.88, tip))
-    shape.lineTo(...point(a + step, 0.5))
+    shape.lineTo(...point(a + step, 0.54))
   }
   const hole = new THREE.Path()
   hole.absarc(0, 0, 0.3, 0, Math.PI * 2, true)
   shape.holes.push(hole)
   const s = new Sculpt()
   const lean = at(0, 0.16, 0, -0.42, 0.3, 0.2)
-  const { iron, gold } = PAINT
-  s.add(new THREE.ExtrudeGeometry(shape, { depth: 0.13, bevelEnabled: false, curveSegments: 18 }).translate(0, 0, -0.065), blend(iron, PAINT.sky, 0.2), 0, lean)
-  s.add(new THREE.CylinderGeometry(0.12, 0.12, 0.2, 12).rotateX(Math.PI / 2), gold, 2, lean.clone())
-  for (let i = 0; i < 4; i++) {
-    const spoke = new THREE.BoxGeometry(0.22, 0.075, 0.09).translate(0.21, 0, 0).rotateZ((i * Math.PI) / 2 + 0.3)
-    s.add(spoke, blend(iron, PAINT.sky, 0.2), 4 + i, lean.clone())
+  const verdigris = blend(PAINT.turquoise, PAINT.cream, 0.42)
+  s.add(new THREE.ExtrudeGeometry(shape, { depth: 0.24, bevelEnabled: false, curveSegments: 18 }).translate(0, 0, -0.12), verdigris, 0, lean)
+  s.add(new THREE.CylinderGeometry(0.14, 0.14, 0.34, 12).rotateX(Math.PI / 2), PAINT.gold, 2, lean.clone())
+  for (let i = 0; i < 3; i++) {
+    const spoke = new THREE.BoxGeometry(0.22, 0.12, 0.14).translate(0.21, 0, 0).rotateZ((i * Math.PI * 2) / 3 + 0.3)
+    s.add(spoke, verdigris, 4 + i, lean.clone())
   }
   return s.build()
 }
@@ -122,8 +123,9 @@ export class Litter {
       sites: 6,
       reach: 62,
       steep: 0.5,
-      track: 0.62,
-      duck: 0,
+      track: 0.4,
+      gather: 0.45,
+      hug: true,
       avoid,
       stocks: [stock(cobble(), 260, 'stones'), stock(cobbles(), 160, 'heaps'), stock(bones(), 24, 'bones'), stock(shards(), 24, 'jars'), stock(cog(), 24, 'cogs')],
       rule: (stand, roll) => {
@@ -132,7 +134,6 @@ export class Litter {
         stand.high = 9
         stand.pace = 0.6
         stand.room = 0.5
-        stand.reach = 34 + 28 * roll(7)
         stand.tint.setScalar(0.95 + 0.09 * roll(14))
         if (stand.index === 0) {
           // The rare finds: one cell in seven holds something that was once alive or in use.
@@ -141,7 +142,9 @@ export class Litter {
           stand.near = find < 0.055 ? 2 : find < 0.11 ? 3 : 4
           stand.wide = stand.tall = 0.9 + 0.55 * roll(8)
           stand.lean = 0.12 * roll(10)
-          stand.reach = 62
+          stand.reach = (stand.near === 3 ? 38 : 28) * stand.wide
+          stand.trunk = 0.5 * stand.wide
+          stand.top = 0.65 * stand.tall
           return
         }
         // Stones lie in loose fields, with empty sand between them.
@@ -153,6 +156,12 @@ export class Litter {
         const size = roll(8) > 0.87 ? 1.5 + 0.9 * roll(9) : 0.42 + 0.7 * roll(9)
         stand.wide = size
         stand.tall = size * (0.7 + 0.6 * roll(10))
+        // A pebble far away is only a dot of ink.
+        stand.reach = (20 + 16 * roll(7)) * (0.6 + 0.5 * size)
+        if (size > 1.4) {
+          stand.trunk = 0.4 * size
+          stand.top = 0.34 * stand.tall
+        }
       },
     })
     world.scene.add(this.object)

@@ -8,7 +8,7 @@ import type { BuildingStyle, StyleColors } from './motifs'
 export const YARD = { z: 7.4, radius: 7.6, level: 0.16 } as const
 
 /** A point of the forecourt: 0 is where visitors come in, pi is at the door. */
-export function inYard(radius: number, angle: number, y: number = YARD.level): Point {
+function inYard(radius: number, angle: number, y: number = YARD.level): Point {
   const [x, , z] = polar(radius, angle)
   return [x, y, YARD.z + z]
 }
@@ -16,6 +16,8 @@ export function inYard(radius: number, angle: number, y: number = YARD.level): P
 interface Floor {
   /** Outline: factor of the radius by direction. */
   shape?: (angle: number) => number
+  /** Colour of a round floor that fills the notches of a deeply cut outline. */
+  ground?: string
   gores?: number
   tints: readonly string[]
   finish: Finish
@@ -32,6 +34,7 @@ const FLOORS: Record<BuildingStyle, (colors: StyleColors) => Floor> = {
   }),
   spire: ({ main, second }) => ({
     shape: (a) => 0.86 + 0.24 * Math.pow(Math.abs(Math.cos(a * 4)), 4),
+    ground: blend(main, second, 0.42),
     gores: 16,
     tints: [blend(main, PAINT.bone, 0.5), blend(main, second, 0.18)],
     finish: FINISH.inlay,
@@ -41,7 +44,7 @@ const FLOORS: Record<BuildingStyle, (colors: StyleColors) => Floor> = {
   cluster: ({ main }) => ({ shape: (a) => 0.98 + 0.045 * Math.sin(a * 5 + 1) + 0.03 * Math.sin(a * 3), tints: [blend(main, PAINT.cream, 0.62)], finish: FINISH.paving, lobes: 5 }),
 }
 
-export interface Yard {
+interface Yard {
   spring: Point
   banner: Point[]
   stand: Point[]
@@ -51,14 +54,14 @@ export interface Yard {
 export function yard(m: Mason, water: Mason, style: BuildingStyle, colors: StyleColors): Yard {
   const { main, second, accent } = colors
   const { radius, level, z } = YARD
-  const { shape, gores, tints, finish, lobes = 0 } = FLOORS[style](colors)
+  const { shape, ground, gores, tints, finish, lobes = 0 } = FLOORS[style](colors)
   const at: Point = [0, 0, z]
   const pale = blend(main, PAINT.bone, 0.55)
   const kerb = blend(main, second, 0.55)
-  const outline = shape ? (a: number): number => shape(a) : undefined
-  m.set(revolve([[radius, level], [0, level]], { sides: 72, shape: outline, gores, tints }), '#ffffff', finish, { at, flat: true })
-  m.set(revolve([[radius + 0.3, -1.4], [radius + 0.26, level - 0.05], [radius + 0.2, level + 0.012], [radius - 0.12, level + 0.012]], { sides: 72, shape: outline }), kerb, FINISH.inlay, { at, flat: true })
-  m.post(0, z, radius * (outline ? 0.98 : 1), level, { walkable: true })
+  m.set(revolve([[radius, level], [0, level]], { sides: 72, shape, gores, tints }), '#ffffff', finish, { at, flat: true })
+  m.set(revolve([[radius + 0.3, -1.4], [radius + 0.26, level - 0.05], [radius + 0.2, level + 0.012], [radius - 0.12, level + 0.012]], { sides: 72, shape }), kerb, FINISH.inlay, { at, flat: true })
+  if (ground) m.set(revolve([[radius + 0.2, -1.4], [radius + 0.15, level - 0.04], [radius * 0.8, level - 0.04]], { sides: 64 }), ground, FINISH.inlay, { at, flat: true })
+  m.post(0, z, radius * (shape && !ground ? 0.98 : 1), level, { walkable: true })
 
   const pit = 2.75
   const rim = 0.36

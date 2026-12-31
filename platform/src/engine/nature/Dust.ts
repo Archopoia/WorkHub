@@ -5,7 +5,7 @@ import { inkGlobals } from '@/engine/render/InkMaterial'
 import { paint } from '@/engine/render/palette'
 import { clamp, lerp, smoothstep } from '@/world/noise'
 import { instanced, tintedInk } from './instancing'
-import { Sculpt } from './Sculpt'
+import { Sculpt, blend } from './Sculpt'
 
 /** Three lumps that read as one little cloud. */
 function cloudlet(): THREE.BufferGeometry {
@@ -21,9 +21,9 @@ function drop(): THREE.BufferGeometry {
   return new Sculpt().lathe([[0.0001, -1.1], [0.42, -0.62], [0.55, -0.15], [0.36, 0.45], [0.0001, 1.5]], { colors: ['#ffffff'], part: 0, sides: 7 }).build()
 }
 
-/** A ring that spreads on water. */
+/** A ring that spreads on water, broad enough to stay pale between its two outlines. */
 function ripple(): THREE.BufferGeometry {
-  return new Sculpt().add(new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2), '#ffffff', 0).build()
+  return new Sculpt().add(new THREE.RingGeometry(0.72, 1, 28).rotateX(-Math.PI / 2), '#ffffff', 0).build()
 }
 
 /** What is thrown up: position, velocity, age, life and size of every piece, reused in turn. */
@@ -42,17 +42,31 @@ class Pool {
   ) {
     this.mesh = instanced(geometry, material, capacity, name)
     this.mesh.receiveShadow = false
+    this.mesh.visible = false
     this.state = new Float32Array(capacity * FIELDS)
   }
 
-  /** Index of a free piece, or of the oldest one. */
-  take(color: THREE.Color): number {
+  /** Sends off a free piece, or the oldest one: from where, how fast, for how many seconds, how large. */
+  launch(color: THREE.Color, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, floor: number, turn: number): void {
     const i = this.next
     this.next = (this.next + 1) % this.capacity
-    ;(this.mesh.instanceColor as THREE.InstancedBufferAttribute).setXYZ(i, color.r, color.g, color.b)
-    ;(this.mesh.instanceColor as THREE.InstancedBufferAttribute).needsUpdate = true
+    const tints = this.mesh.instanceColor as THREE.InstancedBufferAttribute
+    tints.setXYZ(i, color.r, color.g, color.b)
+    tints.needsUpdate = true
     this.alive = Math.max(this.alive, 1)
-    return i * FIELDS
+    const { state } = this
+    const o = i * FIELDS
+    state[o] = x
+    state[o + 1] = y
+    state[o + 2] = z
+    state[o + 3] = vx
+    state[o + 4] = vy
+    state[o + 5] = vz
+    state[o + 6] = 0
+    state[o + 7] = life
+    state[o + 8] = size
+    state[o + 9] = floor
+    state[o + 10] = turn
   }
 
   /** Moves every living piece; `draw` writes its matrix from its state. */
@@ -82,7 +96,8 @@ class Pool {
 }
 
 const FIELDS = 11
-const SAND = '#f0cf9f'
+const SAND = blend(PAINT.sand, PAINT.cream, 0.5)
+const FOAM = paint(PAINT.bone)
 
 /**
  * Everything small that is thrown up: puffs of sand under feet, runners and falling stones,
@@ -94,6 +109,7 @@ export class Dust {
   private readonly drops: Pool
   private readonly rings: Pool
   private readonly rng = createRng('dust')
+  private readonly paints = new Map<string, THREE.Color>()
   private readonly tint = new THREE.Color()
   private readonly matrix = new THREE.Matrix4()
   private readonly at = new THREE.Vector3()
@@ -115,32 +131,35 @@ export class Dust {
   /** Throws up sand: `amount` 0.2 is a footstep, 1 a landing or a second of skiff wake, 4 a falling block. */
   puff(position: THREE.Vector3, amount: number, color: string = SAND): void {
     const { rng } = this
+    const { x, y, z } = position
+    const hue = this.mix(color)
     const n = clamp(Math.round(1 + amount * 2.6), 1, 14)
     const force = Math.sqrt(amount)
     const from = rng.range(0, Math.PI * 2)
     for (let i = 0; i < n; i++) {
       const a = from + (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4)
       const out = force * rng.range(0.5, 1.5)
-      this.tint.copy(paint(color)).multiplyScalar(rng.range(0.95, 1.05))
-      const o = this.puffs.take(this.tint)
+      const dx = Math.sin(a) * out
+      const dz = Math.cos(a) * out
       const size = (0.09 + 0.26 * force) * rng.range(0.7, 1.25)
-      this.puffs.state.set([position.x + Math.sin(a) * out * 0.22, position.y + size * 0.4, position.z + Math.cos(a) * out * 0.22, Math.sin(a) * out * 1.7, (0.5 + force * 0.75) * rng.range(0.6, 1.3), Math.cos(a) * out * 1.7, 0, rng.range(0.5, 0.85) + 0.28 * force, size, position.y, rng.range(0, 6)], o)
+      this.tint.copy(hue).multiplyScalar(rng.range(0.95, 1.05))
+      this.puffs.launch(this.tint, x + dx * 0.22, y + size * 0.4, z + dz * 0.22, dx * 1.7, (0.5 + force * 0.75) * rng.range(0.6, 1.3), dz * 1.7, rng.range(0.5, 0.85) + 0.28 * force, size, y, rng.range(0, 6))
     }
   }
 
   /** Throws up water from a surface at `position`, and sends a ring over it. */
   splash(position: THREE.Vector3, amount: number, color: string = PAINT.sky): void {
     const { rng } = this
-    const n = clamp(Math.round(3 + amount * 6), 3, 22)
+    const { x, y, z } = position
+    const hue = this.mix(color)
+    const n = clamp(Math.round(3 + amount * 4.5), 3, 18)
     const force = Math.sqrt(amount)
     for (let i = 0; i < n; i++) {
       const a = rng.range(0, Math.PI * 2)
       const out = force * rng.range(0.3, 1.5)
-      const o = this.drops.take(this.tint.copy(paint(i % 3 ? color : PAINT.bone)))
-      this.drops.state.set([position.x, position.y + 0.05, position.z, Math.sin(a) * out, (1.7 + 1.9 * force) * rng.range(0.7, 1.25), Math.cos(a) * out, 0, 2.5, (0.028 + 0.03 * force) * rng.range(0.7, 1.3), position.y, 0], o)
+      this.drops.launch(i % 3 ? hue : FOAM, x, y + 0.05, z, Math.sin(a) * out, (1.7 + 1.9 * force) * rng.range(0.7, 1.25), Math.cos(a) * out, 2.5, (0.048 + 0.048 * force) * rng.range(0.7, 1.3), y, 0)
     }
-    const o = this.rings.take(this.tint.copy(paint(PAINT.bone)))
-    this.rings.state.set([position.x, position.y + 0.025, position.z, 0, 0, 0, 0, 1.1 + 0.4 * force, 0.5 + 0.9 * force, position.y, 0], o)
+    this.rings.launch(FOAM, x, y + 0.025, z, 0, 0, 0, 1.1 + 0.4 * force, 0.5 + 0.9 * force, y, 0)
   }
 
   update(dt: number): void {
@@ -156,6 +175,13 @@ export class Dust {
       mesh.geometry.dispose()
       mesh.dispose()
     }
+  }
+
+  /** Reads a colour once and remembers it: feet throw up the same few all day. */
+  private mix(color: string): THREE.Color {
+    let known = this.paints.get(color)
+    if (!known) this.paints.set(color, (known = paint(color)))
+    return known
   }
 
   private readonly drawPuff = (o: number, t: number, matrix: THREE.Matrix4): boolean => {

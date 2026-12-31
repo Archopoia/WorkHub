@@ -5,8 +5,11 @@ import type { Room } from './rooms'
 
 /** The four groups a player can turn up or down. */
 export type Bus = 'music' | 'ambience' | 'effects' | 'voices'
-export const BUSES: readonly Bus[] = ['music', 'ambience', 'effects', 'voices']
+const BUSES: readonly Bus[] = ['music', 'ambience', 'effects', 'voices']
+/** Those that share the walls around the player. */
+const ECHOING: readonly Bus[] = ['ambience', 'effects', 'voices']
 
+/** Loudness of the whole and of each group, 0..1. */
 export interface Volumes extends Record<Bus, number> {
   master: number
 }
@@ -19,11 +22,12 @@ export interface Place {
 }
 
 /** How one sound is to be played. */
-export interface Cue {
+interface Cue {
   bus: Bus
   gain: number
   /** Context time; now if left out. */
   at?: number
+  /** -1..1. Left out, it comes from both sides alike and is 3 dB louder than anything panned to the middle. */
   pan?: number
   /** Playback speed, 1 as baked. */
   speed?: number
@@ -35,8 +39,8 @@ export interface Cue {
   through?: { dry: AudioNode; wet: AudioNode }
 }
 
-/** Sounds a listener can follow at once; beyond that the oldest quiet one makes room. */
-const VOICES = 48
+/** Sounds a listener can follow at once; beyond that the one that has faded most makes room. */
+const VOICES = 64
 /** What the built-in make-up gain of the limiter adds, taken away again. */
 const MAKE_UP = 0.72
 /** Highest sample that ever leaves the desk: -1.3 dBFS. */
@@ -66,8 +70,15 @@ export class Playing {
     readonly source: AudioBufferSourceNode,
     private readonly level: GainNode,
     private readonly wet: GainNode | null,
-    readonly loudness: number,
+    private readonly loudness: number,
+    private readonly from: number,
+    private readonly seconds: number,
   ) {}
+
+  /** Roughly how much of it is still to be heard. */
+  remains(now: number): number {
+    return this.loudness * limit(1 - (now - this.from) / this.seconds, 0, 1) ** 2
+  }
 
   /** Fades out within about `seconds`, then stops. */
   stop(now: number, seconds: number): void {
@@ -75,10 +86,17 @@ export class Playing {
     this.wet?.gain.setTargetAtTime(0, now, seconds / 4)
     this.source.stop(now + seconds * 1.6)
   }
+
+  /** Takes it away before anybody has heard it. */
+  drop(): void {
+    this.source.stop()
+    this.level.disconnect()
+    this.wet?.disconnect()
+  }
 }
 
 /** What distance and direction do to a sound; one object is reused for every question. */
-export interface Hearing {
+interface Hearing {
   gain: number
   pan: number
   cutoff: number
@@ -110,9 +128,10 @@ class Space {
     this.knob = new Knob(back.gain, 0.5)
     this.convolver.connect(back).connect(to)
     const plan = order('room', { kind, rate: c.sampleRate })
-    foundry.want(plan, -1, {
+    // Soon, but after whatever somebody is waiting to hear: a first word may well be dry.
+    foundry.want(plan, 0, {
       keep: true,
-      then: () => {
+      whenReady: () => {
         this.convolver.buffer = foundry.ready(plan, c)
       },
     })
@@ -139,10 +158,8 @@ class Space {
 export class Desk {
   /** Entrances of the four buses. */
   readonly bus: Record<Bus, GainNode>
-  /** Whatever is sent here comes back from the walls around the player. */
-  readonly room: GainNode
-  /** The hall in which the music is played, wherever the player is. */
-  readonly hall: GainNode
+  /** Whatever a bus sends here comes back from the walls around the player; music has a hall of its own. */
+  readonly echo: Record<Bus, GainNode>
   private readonly faders: Record<Bus, GainNode>
   private readonly master: GainNode
   private readonly duck: GainNode
@@ -182,13 +199,14 @@ export class Desk {
     this.bus.voices.connect(this.faders.voices)
     for (const b of BUSES) this.faders[b].connect(sum)
 
-    this.room = c.createGain()
-    this.hall = c.createGain()
+    this.echo = { music: c.createGain(), ambience: c.createGain(), effects: c.createGain(), voices: c.createGain() }
+    const walls = c.createGain()
+    for (const b of ECHOING) this.echo[b].connect(walls)
     this.spaces.push(
-      new Space(this, foundry, 'open', this.room, this.faders.effects, (depth) => 0.2 * (1 - ease(0, 0.35, depth))),
-      new Space(this, foundry, 'chamber', this.room, this.faders.effects, (depth) => 0.42 * ease(0, 0.35, depth) * (1 - ease(0.45, 0.95, depth))),
-      new Space(this, foundry, 'cistern', this.room, this.faders.effects, (depth) => 0.6 * ease(0.4, 1, depth)),
-      new Space(this, foundry, 'hall', this.hall, this.duck, () => 0.8),
+      new Space(this, foundry, 'open', walls, sum, (depth) => 0.2 * (1 - ease(0, 0.35, depth))),
+      new Space(this, foundry, 'chamber', walls, sum, (depth) => 0.42 * ease(0, 0.35, depth) * (1 - ease(0.45, 0.95, depth))),
+      new Space(this, foundry, 'cistern', walls, sum, (depth) => 0.6 * ease(0.4, 1, depth)),
+      new Space(this, foundry, 'hall', this.echo.music, this.duck, () => 0.8),
     )
     this.setRoom(0)
   }
@@ -209,6 +227,8 @@ export class Desk {
   setVolumes(v: Volumes): void {
     // Ears hear in ratios: squaring makes a slider feel even.
     for (const b of BUSES) this.faders[b].gain.setTargetAtTime(limit(v[b], 0, 1) ** 2, this.now, 0.05)
+    // What cannot be heard must not have an echo either.
+    for (const b of ECHOING) this.echo[b].gain.setTargetAtTime(limit(v[b], 0, 1) ** 2, this.now, 0.05)
     this.volume = limit(v.master, 0, 1) ** 2
     if (this.open) this.fade(true, 0.05)
   }
@@ -219,12 +239,13 @@ export class Desk {
     this.master.gain.setTargetAtTime(open ? this.volume : 0, this.now, glide)
   }
 
-  /** The music steps back while somebody speaks. */
+  /** The music steps back until then, because somebody speaks; a time that has passed brings it back at once. */
   lean(until: number): void {
+    const { now } = this
     const g = this.duck.gain
-    g.cancelScheduledValues(this.now)
-    g.setTargetAtTime(0.6, this.now, 0.18)
-    g.setTargetAtTime(1, until, 0.7)
+    g.cancelScheduledValues(now)
+    if (until > now) g.setTargetAtTime(0.6, now, 0.18)
+    g.setTargetAtTime(1, Math.max(now, until), 0.7)
   }
 
   setListener(x: number, y: number, z: number, yaw: number): void {
@@ -244,10 +265,16 @@ export class Desk {
     const right = dx * Math.cos(ear.yaw) + dz * Math.sin(ear.yaw)
     const ahead = dx * Math.sin(ear.yaw) - dz * Math.cos(ear.yaw)
     const behind = far > 0.01 ? 0.5 - (0.5 * ahead) / far : 0
-    heard.gain = (1 / (1 + (far / reach) ** 1.5)) * (1 - ease(reach * 9, reach * 16, far))
-    heard.pan = (right / Math.max(1, far)) * Math.min(1, far / 2.5) * 0.85
-    heard.cutoff = Math.max(600, 19000 * Math.exp(-far / (reach * 9)) * (1 - 0.35 * behind))
+    heard.gain = limit((1 / (1 + (far / reach) ** 1.5)) * (1 - ease(reach * 9, reach * 16, far)), 0, 1)
+    heard.pan = limit((right / Math.max(1, far)) * Math.min(1, far / 2.5) * 0.85, -1, 1)
+    heard.cutoff = limit(19000 * Math.exp(-far / (reach * 9)) * (1 - 0.35 * behind), 600, 19000)
     return heard
+  }
+
+  /** Forgets every sound that waits for the machine to start. */
+  clear(): void {
+    for (const voice of this.voices) voice.drop()
+    this.voices.length = 0
   }
 
   /** Plays a finished sound. */
@@ -256,7 +283,8 @@ export class Desk {
     const at = Math.max(cue.at ?? 0, this.now)
     const source = c.createBufferSource()
     source.buffer = buffer
-    source.playbackRate.value = cue.speed ?? 1
+    const speed = cue.speed ?? 1
+    source.playbackRate.value = speed
     const level = c.createGain()
     level.gain.value = cue.gain
     let tone: AudioNode = source
@@ -268,15 +296,16 @@ export class Desk {
       tone = source.connect(dull)
     }
     tone.connect(level)
-    pan(c, level, cue.pan ?? 0).connect(cue.through?.dry ?? this.bus[cue.bus])
+    const placed = cue.pan === undefined ? level : pan(c, level, cue.pan)
+    placed.connect(cue.through?.dry ?? this.bus[cue.bus])
     let wet: GainNode | null = null
     if (cue.room) {
       wet = c.createGain()
       wet.gain.value = cue.gain * cue.room
       tone.connect(wet)
-      wet.connect(cue.through?.wet ?? this.room)
+      wet.connect(cue.through?.wet ?? this.echo[cue.bus])
     }
-    const playing = new Playing(source, level, wet, cue.gain)
+    const playing = new Playing(source, level, wet, cue.gain, at, buffer.duration / speed)
     this.voices.push(playing)
     source.onended = () => {
       const i = this.voices.indexOf(playing)
@@ -289,18 +318,18 @@ export class Desk {
     return playing
   }
 
-  /** Something has to give: the quietest of the older half. */
   private makeRoom(): void {
+    const { now } = this
     let weakest = 0
-    for (let i = 1; i < VOICES / 2; i++) if ((this.voices[i] as Playing).loudness < (this.voices[weakest] as Playing).loudness) weakest = i
+    for (let i = 1; i < this.voices.length; i++) if ((this.voices[i] as Playing).remains(now) < (this.voices[weakest] as Playing).remains(now)) weakest = i
     const [gone] = this.voices.splice(weakest, 1)
-    gone?.stop(this.now, 0.03)
+    gone?.stop(now, 0.08)
   }
 }
 
 /** Places a sound between left and right; on old browsers it stays in the middle. */
 export function pan(context: BaseAudioContext, from: AudioNode, side: number): AudioNode {
-  if (!('createStereoPanner' in context) || Math.abs(side) < 0.01) return from
+  if (!('createStereoPanner' in context)) return from
   const panner = context.createStereoPanner()
   panner.pan.value = side
   return from.connect(panner)

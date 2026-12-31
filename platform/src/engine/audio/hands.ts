@@ -1,12 +1,12 @@
 import type { Rng } from '@/core/rng'
-import { BRIGHT, bubble, bump, contour, ease, Filter, finish, grains, hertz, lay, mix, resonate, shape, strike, swell, take, tape, type Mode, type Take } from './dsp'
+import { balance, BRIGHT, bubble, bump, contour, ease, Filter, finish, grains, hertz, lay, mix, resonate, shape, strike, swell, take, tape, type Mode, type Take } from './dsp'
 import { body, doubled, MATTER } from './matter'
 import { breeze } from './steps'
 
 const R = BRIGHT
 
 /** Stick and slip: a chain of tiny jerks, `pace` of them per second, that makes old things groan. */
-export function jerks(rng: Rng, rate: number, seconds: number, pace: (t: number) => number, force: (t: number) => number): Float32Array {
+function jerks(rng: Rng, rate: number, seconds: number, pace: (t: number) => number, force: (t: number) => number): Float32Array {
   const out = tape(rate, seconds)
   let t = 0.002
   while (t < seconds) {
@@ -31,6 +31,8 @@ function throat(rng: Rng, hz: number, ring: number): Mode[] {
 /** A groaning stretch, scaled so its loudest jerk is `peak`. */
 function groan(rng: Rng, seconds: number, pace: (t: number) => number, force: (t: number) => number, hz: number, ring: number): Float32Array {
   const sung = resonate(jerks(rng, R, seconds, pace, force), R, throat(rng, hz, ring))
+  // Dry fibre and old hinges have no glitter.
+  new Filter('low', R, 4600, 0.6).over(sung)
   let top = 0
   for (const v of sung) top = Math.max(top, Math.abs(v))
   if (top > 0) for (let i = 0; i < sung.length; i++) sung[i] = (sung[i] as number) / top
@@ -42,9 +44,10 @@ export function notch(_: object, rng: Rng): Take {
   const out = tape(R, 0.34)
   const at = 0.045
   lay(out, R, 0, groan(rng, 0.1, () => rng.range(120, 150), (t) => bump(t, 0.035, 0.018), 320, 0.02), 0.26)
-  strike(out, R, at, body(MATTER.bronze, rng.range(505, 560), rng, 0.05, 0.07), 0.0007, 0.6)
-  strike(out, R, at, body(MATTER.iron, rng.range(186, 214), rng, 0.05, 0.3), 0.0012, 0.55)
-  strike(out, R, at + rng.range(0.012, 0.018), body(MATTER.bronze, rng.range(610, 680), rng, 0.05, 0.05), 0.0005, 0.22)
+  strike(out, R, at, body(MATTER.bronze, rng.range(505, 560), rng, 0.05, 0.07), 0.00022, 0.6)
+  strike(out, R, at, body(MATTER.iron, rng.range(186, 214), rng, 0.05, 0.3), 0.0007, 0.55)
+  strike(out, R, at + rng.range(0.012, 0.018), body(MATTER.bronze, rng.range(610, 680), rng, 0.05, 0.05), 0.00018, 0.22)
+  strike(out, R, at, body(MATTER.edge, rng.range(2100, 2500), rng, 0.08), 0.0001, 0.34)
   lay(out, R, 0, breeze(rng, 0.3, 1700, 0.8, (t) => 0.5 * bump(t, 0.03, 0.014) + 0.3 * swell(t - at, 0.002, 0.02), 5000), 0.4)
   return take(R, finish(out, R, 1, 0.003, 0.08))
 }
@@ -56,8 +59,9 @@ export function clunk({ weight }: { weight: number }, rng: Rng): Take {
   lay(out, R, 0, breeze(rng, 0.12, 1250, 0.9, (t) => bump(t, 0.045, 0.02), 4200), 0.45)
   lay(out, R, 0, groan(rng, 0.12, (t) => mix(70, 150, t / 0.1), (t) => bump(t, 0.05, 0.024), 260, 0.025), 0.2)
   const land = (at: number, force: number): void => {
-    strike(out, R, at, body(MATTER.wood, mix(168, 104, weight) * rng.range(0.96, 1.04), rng, 0.05, 1.15), 0.0012, 0.9 * force)
-    strike(out, R, at + 0.001, body(MATTER.iron, mix(520, 330, weight) * rng.range(0.96, 1.04), rng, 0.05, 0.34), 0.0006, 0.42 * force)
+    strike(out, R, at, body(MATTER.wood, mix(168, 104, weight) * rng.range(0.96, 1.04), rng, 0.05, 1.15), 0.0008, 0.9 * force)
+    strike(out, R, at + 0.001, body(MATTER.iron, mix(520, 330, weight) * rng.range(0.96, 1.04), rng, 0.05, 0.34), 0.00022, 0.42 * force)
+    strike(out, R, at + 0.001, body(MATTER.edge, rng.range(1700, 2000), rng, 0.08), 0.00012, 0.3 * force)
     lay(out, R, at, breeze(rng, 0.09, 420, 0.7, (t) => swell(t, 0.001, 0.014), 2600), 1.1 * force)
   }
   land(home, 1)
@@ -70,8 +74,9 @@ export function clunk({ weight }: { weight: number }, rng: Rng): Take {
 export function pawl(_: object, rng: Rng): Take {
   const out = tape(R, 0.24)
   const click = (at: number, force: number, hz: number): void => {
-    strike(out, R, at, body(MATTER.iron, hz, rng, 0.05, 0.13), 0.0004, 0.5 * force)
-    strike(out, R, at, body(MATTER.wood, rng.range(215, 250), rng, 0.05, 0.6), 0.001, 0.62 * force)
+    strike(out, R, at, body(MATTER.iron, hz, rng, 0.05, 0.13), 0.00015, 0.5 * force)
+    strike(out, R, at, body(MATTER.wood, rng.range(215, 250), rng, 0.05, 0.6), 0.0007, 0.62 * force)
+    strike(out, R, at, body(MATTER.edge, hz * 2.6, rng, 0.08), 0.0001, 0.16 * force)
     lay(out, R, at - 0.002, breeze(rng, 0.03, 2600, 0.8, (t) => swell(t - 0.002, 0.0006, 0.004), 7000), 0.4 * force)
   }
   click(0.012, 0.5, rng.range(1020, 1120))
@@ -79,7 +84,20 @@ export function pawl(_: object, rng: Rng): Take {
   return take(R, finish(out, R, 1, 0.003, 0.05))
 }
 
-export type Stuff = 'stone' | 'wood' | 'metal'
+/** A load of sand let go: it rushes away, thins out, and the last grains trickle after it. */
+export function sandfall(_: object, rng: Rng): Take {
+  const seconds = rng.range(1.75, 1.95)
+  const out = tape(R, seconds)
+  const full = rng.range(0.36, 0.48)
+  const rush = contour([[0, 0], [0.14, 0.7], [full, 1], [full + 0.5, 0.36], [full + 0.95, 0.06], [seconds, 0]])
+  grains(out, R, rng, (t) => 6200 * rush(t) + 130 * ease(0, 0.3, t) * (1 - ease(full + 0.9, seconds, t)), 6400, { low: 700, high: 5200, short: 0.0003, long: 0.0016, gain: 0.3, spread: 2.6 })
+  lay(out, R, 0, breeze(rng, seconds, 1150, 0.5, rush, 5200), 0.7)
+  // What slides below the surface is heard as weight.
+  lay(out, R, 0, breeze(rng, seconds, 260, 0.7, (t) => rush(t) ** 1.6, 900), 0.8)
+  return take(R, balance(finish(out, R, 1, 0.02, 0.3), R, 0.2))
+}
+
+type Stuff = 'stone' | 'wood' | 'metal'
 
 /** Something heavy set down: it touches, rocks, and settles. */
 export function setDown({ stuff }: { stuff: Stuff }, rng: Rng): Take {
@@ -92,14 +110,15 @@ export function setDown({ stuff }: { stuff: Stuff }, rng: Rng): Take {
     lay(out, R, 0, breeze(rng, 0.4, 900, 0.6, (t) => 0.5 * swell(t - 0.02, 0.001, 0.02) + 0.5 * bump(t, again + 0.03, 0.026), 4500), 0.75)
     grains(out, R, rng, (t) => 900 * bump(t, again + 0.02, 0.035), 900, { low: 900, high: 5200, short: 0.0005, long: 0.0024, gain: 0.26, spread: 2.2 })
   } else if (stuff === 'wood') {
-    strike(out, R, 0.02, body(MATTER.wood, rng.range(162, 194), rng, 0.06, 1.2), 0.0008, 0.9)
-    strike(out, R, again, body(MATTER.wood, rng.range(205, 235), rng, 0.06), 0.0008, 0.36)
+    strike(out, R, 0.02, body(MATTER.wood, rng.range(162, 194), rng, 0.06, 1.2), 0.0004, 0.9)
+    strike(out, R, again, body(MATTER.wood, rng.range(205, 235), rng, 0.06), 0.0004, 0.36)
     lay(out, R, 0, breeze(rng, 0.3, 1100, 0.7, (t) => 0.5 * swell(t - 0.02, 0.001, 0.009) + 0.2 * swell(t - again, 0.001, 0.012), 4200), 0.7)
     strike(out, R, 0.02, [{ hz: 84, ring: 0.1, gain: 1 }], 0.007, 0.35)
   } else {
-    strike(out, R, 0.02, doubled(body(MATTER.iron, rng.range(268, 312), rng, 0.06, 1.7), rng, 1, 7), 0.0007, 0.75)
-    strike(out, R, again, body(MATTER.iron, rng.range(330, 380), rng, 0.06, 1), 0.0005, 0.3)
-    strike(out, R, again + rng.range(0.03, 0.045), body(MATTER.iron, rng.range(330, 380), rng, 0.06, 0.8), 0.0005, 0.14)
+    strike(out, R, 0.02, doubled(body(MATTER.iron, rng.range(268, 312), rng, 0.06, 1.7), rng, 1, 7), 0.00022, 0.75)
+    strike(out, R, 0.02, body(MATTER.edge, rng.range(2200, 2700), rng, 0.08), 0.0001, 0.2)
+    strike(out, R, again, body(MATTER.iron, rng.range(330, 380), rng, 0.06, 1), 0.00018, 0.3)
+    strike(out, R, again + rng.range(0.03, 0.045), body(MATTER.iron, rng.range(330, 380), rng, 0.06, 0.8), 0.00018, 0.14)
     lay(out, R, 0, breeze(rng, 0.2, 2400, 0.8, (t) => 0.4 * swell(t - 0.02, 0.0006, 0.007), 6500), 0.6)
     strike(out, R, 0.02, [{ hz: 92, ring: 0.12, gain: 1 }], 0.006, 0.4)
   }
@@ -135,7 +154,7 @@ export function rustle({ big }: { big: boolean }, rng: Rng): Take {
   lay(out, R, 0, breeze(rng, seconds, 620, 0.8, (t) => 0.8 * bump(t, middle, seconds * 0.035) + bump(t, seconds * 0.7, seconds * 0.028), 1600), 0.75)
   const folds = Array.from({ length: big ? 9 : 5 }, () => ({ at: rng.range(0.12, 0.8) * seconds, width: rng.range(0.006, 0.02), level: rng.range(0.3, 1) }))
   grains(out, R, rng, (t) => 160 * slide(t) + 2100 * folds.reduce((s, f) => s + f.level * bump(t, f.at, f.width), 0), 3000, { low: 1100, high: 6200, short: 0.0003, long: 0.0016, gain: 0.5, spread: 3.2 })
-  return take(R, finish(out, R, 1, 0.006, seconds * 0.22))
+  return take(R, balance(finish(out, R, 1, 0.006, seconds * 0.22), R, 0.2))
 }
 
 /** A brass lens slides out (or home) in two tubes and the glass answers softly. */
@@ -167,16 +186,17 @@ export function sparkle({ notes }: { notes: readonly number[] }, rng: Rng): Take
     strike(out, R, at, doubled([{ hz, ring, gain: 1 }, { hz: hz * 2.01, ring: ring * 0.4, gain: 0.12 }, { hz: hz * 2.76, ring: ring * 0.42, gain: 0.3 }, { hz: hz * 5.4, ring: ring * 0.16, gain: 0.12 }], rng, 1.2, 3.4), 0.0011, level)
     at += rng.range(0.062, 0.078) * (1 + i * 0.22)
   })
-  grains(out, R, rng, (t) => 240 * swell(t - 0.03, 0.05, 0.22), 200, { low: 4200, high: 9800, short: 0.004, long: 0.02, gain: 0.06, spread: 2 })
+  grains(out, R, rng, (t) => 240 * swell(t - 0.03, 0.05, 0.22) * (1 - ease(0.4, 0.8, t)), 200, { low: 4200, high: 9800, short: 0.004, long: 0.02, gain: 0.06, spread: 2 })
   return take(R, finish(out, R, 1, 0.002, 0.5))
 }
 
 /** A heavy door: latch, groaning hinge, and the frame it comes to rest against. */
 export function hinge({ open }: { open: boolean }, rng: Rng): Take {
   const latch = (out: Float32Array, at: number, force: number): void => {
-    strike(out, R, at, body(MATTER.iron, rng.range(410, 460), rng, 0.05, 0.3), 0.0006, 0.5 * force)
-    strike(out, R, at + rng.range(0.028, 0.036), body(MATTER.iron, rng.range(520, 580), rng, 0.05, 0.22), 0.0005, 0.34 * force)
-    strike(out, R, at, body(MATTER.wood, 210, rng, 0.05, 0.8), 0.001, 0.4 * force)
+    strike(out, R, at, body(MATTER.iron, rng.range(410, 460), rng, 0.05, 0.3), 0.00022, 0.5 * force)
+    strike(out, R, at + rng.range(0.028, 0.036), body(MATTER.iron, rng.range(520, 580), rng, 0.05, 0.22), 0.00018, 0.34 * force)
+    strike(out, R, at, body(MATTER.edge, rng.range(1900, 2300), rng, 0.08), 0.0001, 0.24 * force)
+    strike(out, R, at, body(MATTER.wood, 210, rng, 0.05, 0.8), 0.0007, 0.4 * force)
   }
   if (open) {
     const out = tape(R, 2)
@@ -217,8 +237,8 @@ export function slats(_: object, rng: Rng): Take {
   const out = tape(R, 0.42)
   let at = 0.01
   for (let k = 0; k < 6; k++) {
-    strike(out, R, at, body(MATTER.wood, 385 * 1.07 ** k, rng, 0.05, 0.34), 0.0006, 0.5)
-    strike(out, R, at, body(MATTER.iron, 1250 * 1.05 ** k, rng, 0.05, 0.06), 0.0004, 0.2)
+    strike(out, R, at, body(MATTER.wood, 385 * 1.07 ** k, rng, 0.05, 0.34), 0.0004, 0.5)
+    strike(out, R, at, body(MATTER.iron, 1250 * 1.05 ** k, rng, 0.05, 0.06), 0.00018, 0.2)
     lay(out, R, at - 0.002, breeze(rng, 0.03, 2300, 0.8, (t) => swell(t - 0.002, 0.0005, 0.004), 6500), 0.26)
     at += rng.range(0.0125, 0.0165) * (1 - k * 0.05)
   }

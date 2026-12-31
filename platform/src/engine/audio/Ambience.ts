@@ -18,8 +18,8 @@ export interface Air {
 }
 
 const SEED = 4711
-/** Hollow notes of a great stone room: E2 and B2. */
-const HOLLOW = [82.4, 123.5] as const
+/** Hollow notes of a great stone room and their loudness: E2, B2, and E4 for loudspeakers too small for those. */
+const HOLLOW = [[82.4, 0.62], [123.5, 0.62], [329.6, 0.42]] as const
 /** How far apart in time a gust reaches the two ears. */
 const PASSING = 0.55
 
@@ -50,10 +50,14 @@ class Ear {
     this.dark = new Endless(desk, foundry, order('air', { bright: false }), rng.fork('dark'))
     this.bright = new Endless(desk, foundry, order('air', { bright: true }), rng.fork('bright'))
     this.body = new Layer(desk, this.dark.out, 'lowpass', 0.35)
-    this.whoosh = new Layer(desk, this.dark.out, 'bandpass', 0.3)
-    this.roar = new Layer(desk, this.dark.out, 'lowpass', 0.12)
+    // Body and whoosh are cut from the same air and would cancel out where they meet, unless one is turned over.
+    const turned = c.createGain()
+    turned.gain.value = -1
+    this.dark.out.connect(turned)
+    this.whoosh = new Layer(desk, turned, 'bandpass', 0.3)
+    this.roar = new Layer(desk, this.dark.out, 'lowpass', 0.09)
     this.whistle = new Layer(desk, this.bright.out, 'bandpass', 0.5)
-    this.rush = new Layer(desk, this.bright.out, 'bandpass', 0.16)
+    this.rush = new Layer(desk, this.bright.out, 'bandpass', 0.07)
     const out = c.createGain()
     for (const layer of [this.body, this.whoosh, this.roar, this.whistle, this.rush]) layer.out.connect(out)
     pan(c, out, side * 0.72).connect(outdoors)
@@ -68,13 +72,17 @@ class Ear {
     const gust = gustAt(t, this.side * 0.35, still)
     // Between two gusts there is almost nothing: that is what makes a desert large.
     const blow = wind * (1 - 0.2 * night) * mix(0.2, 1.45, gust ** 1.3)
-    const shake = 0.5 + 0.5 * noise2(t * 4.3, this.side * 3, SEED + 7)
-    this.body.set(now, 0.05 + 0.5 * blow * (1 - 0.35 * height), 190 + 300 * blow + 140 * height - 40 * night, -2)
-    this.whoosh.set(now, 0.92 * blow ** 1.35 * (0.8 + 0.4 * height), 330 + 520 * blow + 300 * height, 0.9 + 0.9 * wind)
+    // Buffeting: what makes moving air sound like air and not like a waterfall.
+    const shake = limit(0.5 + 0.55 * noise2(t * 1.7, this.side * 3, SEED + 7) + 0.4 * noise2(t * 5.1, this.side * 3, SEED + 8), 0, 1)
+    this.body.set(now, (0.05 + 0.53 * blow ** 0.78) * (1 - 0.3 * height), 190 + 300 * blow + 140 * height - 40 * night, -2)
+    this.whoosh.set(now, blow ** 0.85 * (0.8 + 0.4 * height), 400 + 760 * blow + 300 * height, 0.8 + 0.8 * wind)
     this.whistle.set(now, 0.3 * ease(0.5, 1.2, blow) * (0.6 + 0.4 * height), 1050 + 900 * noise2(t * 0.31, 5 + this.side, SEED) + 600 * blow, 12)
-    this.roar.set(now, 0.62 * storm * (0.3 + 1.1 * gust * shake), 150 + 330 * storm * shake, 1)
-    this.rush.set(now, 0.5 * speed ** 1.6 * (0.7 + 0.45 * shake), 420 + 1300 * speed, 0.6)
-    this.hollows.forEach((h, i) => h.set(now, 0.62 * room * (0.7 + 0.5 * (1 - still) * noise2(t * 0.09, i * 9 + this.side, SEED)), HOLLOW[i] as number, 11))
+    this.roar.set(now, 0.5 * storm * (0.3 + 1.1 * gust * shake), 150 + 330 * storm * shake, 1)
+    this.rush.set(now, 0.62 * speed ** 1.6 * (0.25 + shake), 380 + 1000 * speed + 500 * shake * speed, 0.8)
+    this.hollows.forEach((h, i) => {
+      const [hz, loudness] = HOLLOW[i] as (typeof HOLLOW)[number]
+      h.set(now, loudness * room * (0.7 + 0.5 * (1 - still) * noise2(t * 0.09, i * 9 + this.side, SEED)), hz, 11)
+    })
     this.dark.tick(now, true)
     this.bright.tick(now, this.whistle.loudness > 0.001 || this.rush.loudness > 0.001)
   }
@@ -144,7 +152,7 @@ export class Ambience {
       layer.out.connect(this.outdoors)
       return { source, layer }
     }
-    this.sand = texture(order('drift', {}), 'bandpass', 0.3)
+    this.sand = texture(order('drift', { heavy: false }), 'bandpass', 0.3)
     this.leaves = texture(order('foliage', {}), 'lowpass', 0.45)
     this.day = texture(order('insects', { night: false }), 'highpass', 1.2)
     this.dark = texture(order('insects', { night: true }), 'highpass', 1.2)
@@ -159,7 +167,7 @@ export class Ambience {
     this.stillness += ((this.still ? 1 : 0) - this.stillness) * (1 - Math.exp(-dt / 1.6))
     const s = this.stillness
     const slow = 1 - Math.exp(-dt / 0.5)
-    shown.wind += (mix(air.wind, 0.16, s) - shown.wind) * slow
+    shown.wind += (mix(air.wind, 0.21, s) - shown.wind) * slow
     shown.height += (air.height * (1 - s) - shown.height) * slow
     shown.speed += (air.speed * (1 - s) - shown.speed) * (1 - Math.exp(-dt / 0.2))
     shown.storm += (air.storm * (1 - s) - shown.storm) * slow
@@ -169,7 +177,7 @@ export class Ambience {
     const { wind, height, storm, night } = shown
 
     this.muffle.turn(18000 * (260 / 18000) ** ease(0, 0.85, this.room), now)
-    this.level.turn(0.62 * mix(1, 0.4, this.room) * this.presence, now)
+    this.level.turn(0.74 * mix(1, 0.4, this.room) * (1 - 0.3 * storm) * this.presence, now)
     for (const ear of this.ears) ear.tick(now, shown, this.room, s)
 
     const gust = gustAt(now, 0, s)
@@ -178,7 +186,7 @@ export class Ambience {
     this.follow(this.leaves, now, low * ease(0.05, 0.8, life) * (0.03 + 0.7 * wind * (0.1 + 1.2 * gust ** 1.3)), 3800 + 4200 * wind, -3)
     const calm = 1 - 0.75 * ease(0.35, 0.9, wind + storm)
     this.follow(this.day, now, low * ease(0.12, 0.85, life) * (1 - ease(0.25, 0.6, night)) * calm * 0.42, 1800, -3)
-    this.follow(this.dark, now, low * ease(0.02, 0.6, life) * ease(0.35, 0.8, night) * calm * 0.1, 1500, -3)
+    this.follow(this.dark, now, low * ease(0.02, 0.6, life) * ease(0.35, 0.8, night) * calm * 0.13, 1500, -3)
 
     if (s > 0.05) {
       this.nextSong = Math.max(this.nextSong, now + 5)
@@ -218,11 +226,11 @@ export class Ambience {
     const song = order('birdsong', { bird: singer.bird }, rng.int(0, 5))
     const { bird, side, far, songs } = singer
     this.foundry.want(song, now, {
-      then: () => {
+      whenReady: () => {
         const buffer = this.foundry.ready(song, this.desk.context)
         if (!buffer || this.still) return
         const soft = bird === 'swift' || bird === 'warbler' ? 0.6 : 1
-        this.desk.play(buffer, { bus: 'ambience', gain: soft * mix(0.1, 0.022, far), pan: side, cutoff: mix(12000, 3400, far), room: 0.5 + far, speed: 0.97 + 0.06 * ((songs * 0.37) % 1), through: { dry: this.outdoors, wet: this.desk.room } })
+        this.desk.play(buffer, { bus: 'ambience', gain: soft * mix(0.1, 0.022, far), pan: side, cutoff: mix(12000, 3400, far), room: 0.5 + far, speed: 0.97 + 0.06 * ((songs * 0.37) % 1), through: { dry: this.outdoors, wet: this.desk.echo.ambience } })
       },
     })
     const patience = dark ? 16 : mix(17, 3.2, lively)
@@ -232,10 +240,10 @@ export class Ambience {
   private happen(what: Order, gain: number): void {
     const side = this.rng.range(-0.6, 0.6)
     this.foundry.want(what, this.desk.now, {
-      then: () => {
+      whenReady: () => {
         const buffer = this.foundry.ready(what, this.desk.context)
         if (!buffer || this.still) return
-        this.event = this.desk.play(buffer, { bus: 'ambience', gain, pan: side, through: { dry: this.outdoors, wet: this.desk.room } })
+        this.event = this.desk.play(buffer, { bus: 'ambience', gain, pan: side, through: { dry: this.outdoors, wet: this.desk.echo.ambience } })
       },
     })
   }

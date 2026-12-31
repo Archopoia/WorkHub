@@ -4,6 +4,7 @@ import type { LocalSolid } from '@/engine/kit/prop'
 import { archGeometry, creased, rockGeometry, type RockOptions } from '@/engine/kit/rocks'
 import { paint } from '@/engine/render/palette'
 import { lerp, noise2, smoothstep } from '@/world/noise'
+import { footing, type Footing } from './footing'
 import { Sculpt } from './Sculpt'
 
 /**
@@ -18,19 +19,19 @@ export interface Formation {
   strata: number
   /** What blocks the way, in its own coordinates. */
   solids: readonly LocalSolid[]
+  /** Outline of its foot, for shapes no circle would fit; it blocks the way besides `solids`. */
+  footing?: Footing
   /** Radius of ground it covers. */
   reach: number
-  /** Metres it continues below ground. */
-  root: number
 }
 
 const TAU = Math.PI * 2
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z)
 
 /** Neutral values that take the colour of the region: sunlit tops, walls and darker layers. */
-export const TOP = '#fcf8f4'
-export const WALL = '#ece2e4'
-export const LAYER = '#d3c3cd'
+const TOP = '#fcf8f4'
+const WALL = '#ece2e4'
+const LAYER = '#d3c3cd'
 
 /**
  * Colours a finished rock four corners at a time, so every layer gets one clean tone:
@@ -143,14 +144,14 @@ const layered = (height: number, seed: number) => {
 
 function rock(options: RockOptions, strata: number, solids: readonly LocalSolid[], reach: number): Formation {
   const { height, seed } = options
-  return { geometry: painted(rockGeometry(options), layered(height, seed)), strata, solids, reach, root: Math.min(6, height * 0.3 + 1.5) }
+  return { geometry: painted(rockGeometry(options), layered(height, seed)), strata, solids, reach }
 }
 
-/** Two overlapping circles fit an oval foot better than one. */
-const oval = (radius: number, height: number, stretch: number): LocalSolid[] => {
-  const long = radius * Math.sqrt(stretch)
-  const wide = radius / Math.sqrt(stretch)
-  return [-1, 1].map((s) => ({ x: s * (long - wide) * 0.98, z: 0, radius: wide * 1.08, top: height }))
+/** The same with its way blocked along its own foot; `sides` walls, up to `top`. */
+function rooted(options: RockOptions, strata: number, reach: number, sides: number, top: number, solids: readonly LocalSolid[] = []): Formation {
+  const shape = rock(options, strata, solids, reach)
+  const { height } = options
+  return { ...shape, footing: footing(shape.geometry, sides, [0, 0.03, 0.07, 0.12, 0.2, 0.3].map((share) => share * height), top) }
 }
 
 /** Layers of a cliff from its skirt of rubble to its rim: height and radius as shares, and the tone of what lies below. */
@@ -200,9 +201,9 @@ function cliff(seed: number, radius: number, height: number, sides: number, root
   return {
     geometry: join(main, crown),
     strata,
-    solids: oval(radius * 1.02, height * 0.84, 1.26),
+    solids: [],
+    footing: footing(main, sides, CLIFF.slice(0, 5).map(([y]) => y * height * 0.86), height * 0.84),
     reach: radius * 1.5,
-    root,
   }
 }
 
@@ -211,7 +212,7 @@ function boulder(seed: number, radius: number, sides: number, rows: number): For
   const s = new Sculpt()
   const height = radius * 0.76
   s.add(stone(seed, radius * 1.1, height, radius * 0.9, sides, rows), WALL, 0, new THREE.Matrix4().makeTranslation(0, height * 0.55, 0))
-  return { geometry: s.build(), strata: radius * 0.3, solids: [{ x: 0, z: 0, radius: radius * 0.98, top: height * 1.45 }], reach: radius * 1.2, root: height * 0.45 }
+  return { geometry: s.build(), strata: radius * 0.3, solids: [{ x: 0, z: 0, radius: radius * 0.98, top: height * 1.45 }], reach: radius * 1.2 }
 }
 
 /** Boulders that have no business standing on top of each other. */
@@ -227,7 +228,7 @@ function balanced(seed: number): Formation {
     const m = new THREE.Matrix4().compose(V(b.x, b.y, b.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(b.tilt, i * 1.3, -b.tilt)), V(1, 1, 1))
     s.add(stone(seed + i, b.r[0] as number, b.r[1] as number, b.r[2] as number, 14, 9), b.tint, i + 1, m)
   })
-  return { geometry: s.build(), strata: 1.5, solids: [{ x: 0, z: 0, radius: 5.2, top: 20 }], reach: 7, root: 1.2 }
+  return { geometry: s.build(), strata: 1.5, solids: [{ x: 0, z: 0, radius: 5.2, top: 20 }], reach: 7 }
 }
 
 /** One pillar with a broad flat hat, as wind and rain leave them; `tilt` tips the hat towards +z and +x. */
@@ -259,7 +260,7 @@ function grove(seed: number): Formation {
     pillar(s, rng, x, z, radius, height, i * 2, { stem: WALL, band: LAYER, hat: TOP }, lean)
     solids.push({ x, z, radius: radius * 1.3, top: height })
   }
-  return { geometry: s.build(), strata: 1.9, solids, reach: 18, root: 4 }
+  return { geometry: s.build(), strata: 1.9, solids, reach: 18 }
 }
 
 /** Ribs of something that swam here when there was water. */
@@ -289,10 +290,10 @@ function ribs(seed: number): Formation {
       const path = [p, V(p.x + 0.5, p.y * 1.0, p.z + side * w * 0.72), V(x, p.y * 0.55, p.z + side * w * 1.02)]
       if (!broken) path.push(V(x - 0.8, p.y * 0.08, p.z + side * w * 0.8), V(x - 1.2, -2, p.z + side * w * 0.6))
       s.tube(path, (t) => 0.62 - 0.26 * t, { color: rng.chance(0.3) ? WALL : TOP, part: 2 + i * 2 + (side > 0 ? 1 : 0), sides: 7, steps: broken ? 6 : 10, cap: true })
-      if (!broken) solids.push({ x: x - 0.8, z: p.z + side * w * 0.8, radius: 0.8, top: p.y })
+      if (!broken) solids.push({ x: x - 0.7, z: p.z + side * w * 0.86, radius: 0.95, top: p.y })
     }
   }
-  return { geometry: s.build(), strata: 1.4, solids, reach: 17, root: 1.4 }
+  return { geometry: s.build(), strata: 1.4, solids, reach: 17 }
 }
 
 /** A natural arch, painted like the rocks around it. */
@@ -301,8 +302,8 @@ function arch(seed: number): Formation {
   const height = 34
   const thickness = 5
   const g = painted(archGeometry(seed, span, height, thickness), () => WALL)
-  const solids: LocalSolid[] = [-1, 1].map((s) => ({ x: (s * span) / 2, z: 0, radius: thickness * 2, top: height * 0.7 }))
-  return { geometry: g, strata: 2.8, solids, reach: span / 2 + 9, root: 3.5 }
+  const solids: LocalSolid[] = [-1, 1].map((s) => ({ x: (s * span) / 2, z: 0, radius: thickness * 1.8, top: height * 0.7 }))
+  return { geometry: g, strata: 2.8, solids, reach: span / 2 + 9 }
 }
 
 /** Names of the shared rocks. */
@@ -326,18 +327,15 @@ export type FormationName =
 
 /** Builds the sixteen shared shapes; every one is drawn many times. */
 export function formations(seed: number): Record<FormationName, Formation> {
-  const cap = (radius: number, height: number): LocalSolid[] => [
-    { x: 0, z: 0, radius: radius * 0.86, top: height * 0.62 },
-    { x: 0, z: 0, radius: radius * 1.12, bottom: height * 0.6, top: height },
-  ]
+  const cap = (radius: number, height: number): LocalSolid[] => [{ x: 0, z: 0, radius: radius * 1.12, bottom: height * 0.6, top: height }]
   return {
     mesa: cliff(seed + 1, 32, 52, 30, 12, 4.4),
     butte: cliff(seed + 2, 17, 44, 24, 10, 3.6),
-    needle: rock({ seed: seed + 3, radius: 9.5, height: 66, style: 'needle', segments: 20 }, 4.4, [{ x: 0, z: 0, radius: 11.5, top: 60 }], 13),
-    spike: rock({ seed: seed + 4, radius: 6.4, height: 38, style: 'needle', segments: 16 }, 2.8, [{ x: 0, z: 0, radius: 7.8, top: 34 }], 9),
-    mushroom: rock({ seed: seed + 5, radius: 11, height: 25, style: 'mushroom', segments: 22 }, 2.2, cap(11, 25), 15),
-    toadstool: rock({ seed: seed + 6, radius: 6.5, height: 13, style: 'mushroom', segments: 18 }, 1.4, cap(6.5, 13), 9),
-    fin: rock({ seed: seed + 7, radius: 12, height: 40, style: 'fin', segments: 26 }, 3.2, [{ x: 0, z: 0, half: [19.5, 6.6], top: 36 }], 22),
+    needle: rooted({ seed: seed + 3, radius: 9.5, height: 66, style: 'needle', segments: 20 }, 4.4, 13, 20, 60),
+    spike: rooted({ seed: seed + 4, radius: 6.4, height: 38, style: 'needle', segments: 16 }, 2.8, 9, 16, 34),
+    mushroom: rooted({ seed: seed + 5, radius: 11, height: 25, style: 'mushroom', segments: 22 }, 2.2, 15, 11, 15.5, cap(11, 25)),
+    toadstool: rooted({ seed: seed + 6, radius: 6.5, height: 13, style: 'mushroom', segments: 18 }, 1.4, 9, 9, 8, cap(6.5, 13)),
+    fin: rooted({ seed: seed + 7, radius: 12, height: 40, style: 'fin', segments: 26 }, 3.2, 22, 26, 36),
     boulder: boulder(seed + 8, 4.6, 14, 9),
     pebble: boulder(seed + 9, 2.1, 10, 6),
     slab: rock({ seed: seed + 10, radius: 6.8, height: 3, style: 'slab', segments: 14 }, 0.9, [{ x: 0, z: 0, half: [8, 4.8], top: 2.9, walkable: true }], 9),

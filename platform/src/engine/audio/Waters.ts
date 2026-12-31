@@ -1,6 +1,6 @@
 import type { Rng } from '@/core/rng'
 import { Knob, type Desk } from './Desk'
-import { mix } from './dsp'
+import { limit, mix } from './dsp'
 import { Endless, Layer } from './Endless'
 import type { Foundry } from './Foundry'
 import { order } from './recipes'
@@ -55,7 +55,7 @@ class Spring {
     const send = c.createGain()
     send.gain.value = 0
     this.wet = new Knob(send.gain, 0.3)
-    this.layer.out.connect(send).connect(desk.room)
+    this.layer.out.connect(send).connect(desk.echo.ambience)
   }
 
   /** `present` is false once another water has taken its place; `still` holds back single drops. */
@@ -110,7 +110,7 @@ export class Waters {
       this.known[i * 4] = w.x
       this.known[i * 4 + 1] = w.y
       this.known[i * 4 + 2] = w.z
-      this.known[i * 4 + 3] = w.size
+      this.known[i * 4 + 3] = limit(w.size, 0, 1)
       this.kinds[i] = w.kind
     }
   }

@@ -18,6 +18,7 @@ export function onArm(k: number, out: number, aside: number, y: number): Point {
   return [x + sx, y, z + sz]
 }
 
+/** Colour of a compass arm; a list shorter than eight starts again. */
 export const armColor = (colors: readonly string[], k: number): string => colors[k % Math.max(1, colors.length)] ?? (COMPASS_COLORS[k % 8] as string)
 
 /** A compass needle laid on arm `k` from one radius to another: a low ridge with a light and a dark flank. */

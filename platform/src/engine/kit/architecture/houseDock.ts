@@ -2,7 +2,7 @@ import { PAINT } from '@/engine/kit/paint'
 import { turned } from '@/engine/kit/shapes'
 import { dropDoor, dropLamp, dropWindow } from './fittings'
 import { blend, boat, boatPoint, limb, loaf, Skin, stretchOf, type Point } from './forms'
-import { FINISH, type Mason } from './Mason'
+import { FINISH, underside, type Mason } from './Mason'
 import type { StyleColors } from './motifs'
 
 /** Middle of the hall. */
@@ -59,7 +59,7 @@ export function dockHouse(m: Mason, colors: StyleColors, seed: number): Point {
   const foot: Point = [9.6, 0, Z + 7.6]
   const head: Point = [10.6, 22, Z + 6.6]
   m.set(limb([[foot[0], -1.5, foot[2]], [(foot[0] + head[0]) / 2, 11, (foot[2] + head[2]) / 2], head], [0.46, 0.34, 0.16], { sides: 12, steps: 14 }), main)
-  m.set(turned([[0.7, -0.6], [0.66, 0.5], [0.5, 0.7]], 16), accent, FINISH.plain, { at: foot })
+  m.set(turned([[0.7, -0.6], [0.66, 0.5], [0.5, 0.7], [0, 0.72]], 16), accent, FINISH.plain, { at: foot })
   m.set(turned([[0.18, 0], [0.34, 0.2], [0.2, 0.5], [0, 0.95]], 12), accent, FINISH.plain, { at: [head[0], head[1] - 0.1, head[2]] })
   m.post(foot[0], foot[2], 0.6, 20)
   const low: Point = [1.6, 7.6, Z + 8.2]
@@ -78,19 +78,21 @@ export function dockHouse(m: Mason, colors: StyleColors, seed: number): Point {
   }
   cloth.loft(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: panels * 2 + 1 }, (_, i) => at(i, j))), { partOf: (i) => Math.floor(i / 2), tints: [blend(accent, PAINT.bone, 0.62), accent] })
   m.set(cloth.build(0.9), '#ffffff', FINISH.cloth)
-  m.set(limb([sheet, [13.2, DECK, Z + 5]], [0.04, 0.04], { sides: 5, steps: 2 }), PAINT.bark)
-  m.set(limb([head, [13.4, DECK, Z - 1]], [0.04, 0.04], { sides: 5, steps: 2 }), PAINT.bark)
+  /** A taut rope, too thin for a shadow. */
+  const rope = (from: Point, to: Point): void => m.set(limb([from, to], [0.04, 0.04], { sides: 5, steps: 2 }), PAINT.bark, FINISH.inlay, { flat: true })
+  rope(sheet, [13.2, DECK, Z + 5])
+  rope(head, [13.4, DECK, Z - 1])
 
-  // A skiff hangs from a bent davit, a hand above the sand.
+  // A skiff hangs from a bent davit, high enough to walk under.
   const davit: Point = [-13.4, 0, Z + 7.4]
   const arm: Point[] = [[davit[0], -1.2, davit[2]], [davit[0] - 0.35, 3.4, davit[2]], [davit[0] + 0.6, 5.7, davit[2]], [davit[0] + 2.8, 6.3, davit[2]], [davit[0] + 4.2, 5.7, davit[2]]]
   m.set(limb(arm, [0.42, 0.33, 0.27, 0.2, 0.13], { sides: 10, steps: 22, side: [0, 0, 1], flat: 1.1 }), main)
   m.set(limb(stretchOf(arm, 0.2, 0.24), [0.5], { sides: 10, steps: 2, side: [0, 0, 1], flat: 1.1 }), accent)
   m.post(davit[0] - 0.1, davit[2], 0.5, 5.4)
-  const skiff: Point = [davit[0] + 4.1, 2.75, davit[2]]
+  const skiff: Point = [davit[0] + 4.1, 3.2, davit[2]]
   const swing = 0.32
   m.set(boat({ length: 5.4, beam: 1.7, depth: 0.85, sheer: 0.6, strakes: 3, tints: [accent, blend(accent, PAINT.bone, 0.45)], lining: main, thickness: 0.09 }), '#ffffff', FINISH.plain, { at: skiff, yaw: swing, roll: 0.04 })
-  for (const s of [1, -1]) m.set(limb([[davit[0] + 4.15, 5.72, davit[2]], [skiff[0] + Math.cos(swing) * s * 1.8, 2.95, skiff[2] - Math.sin(swing) * s * 1.8]], [0.035, 0.035], { sides: 5, steps: 2 }), PAINT.bark)
-  m.crate(skiff[0], skiff[2], [2.6, 0.8], 3.3, { bottom: 1.85, yaw: swing })
+  for (const s of [1, -1]) rope([davit[0] + 4.15, 5.72, davit[2]], [skiff[0] + Math.cos(swing) * s * 1.8, skiff[1] + 0.2, skiff[2] - Math.sin(swing) * s * 1.8])
+  m.crate(skiff[0], skiff[2], [2.6, 0.8], skiff[1] + 0.55, { bottom: underside(skiff[1] - 0.85), yaw: swing })
   return [0, DECK, front + 1.1]
 }

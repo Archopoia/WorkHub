@@ -34,6 +34,7 @@ function whistle(out: Float32Array, rate: number, rng: Rng, s: Syllable, husk = 
   }
 }
 
+/** Who sings where the land is green; only the owl does so at night. */
 export const BIRDS = ['fluter', 'warbler', 'dove', 'hoopoe', 'swift', 'owl'] as const
 export type Bird = (typeof BIRDS)[number]
 

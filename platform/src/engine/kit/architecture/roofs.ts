@@ -1,17 +1,26 @@
 import { PAINT } from '@/engine/kit/paint'
 import { turned } from '@/engine/kit/shapes'
 import { collar, dropLamp, eyeWindow, finial } from './fittings'
-import { blend, limb, polar, revolve, ring, Skin, smoothProfile, TAU, type Point, type Profile } from './forms'
+import { blend, limb, polar, revolve, Skin, smoothProfile, TAU, type Point, type Profile } from './forms'
 import { FINISH, type Mason } from './Mason'
 
 /** Heads that towers, pavilions and houses can wear. */
 export type RoofKind = 'dome' | 'onion' | 'cone' | 'crown' | 'shell'
 
-export interface RoofPaint {
+interface RoofPaint {
   color: string
   trim: string
   /** Colour of the building underneath, for ribs and edges. */
   body: string
+}
+
+/** What every head fills, as cylinders for a round room of radius 1: radius, from, to. */
+const BULK: Record<RoofKind, ReadonlyArray<readonly [number, number, number]>> = {
+  dome: [[1.05, 0, 0.6], [0.75, 0.6, 1.1]],
+  onion: [[1.2, 0, 1], [0.6, 1, 1.6]],
+  cone: [[1.4, 0.1, 0.5], [0.75, 1.4, 1.75]],
+  crown: [[1.2, 0, 2]],
+  shell: [[1.2, 0, 1.1], [0.85, 1.1, 1.9], [0.5, 1.9, 2.8]],
 }
 
 const curve = (rows: number, f: (t: number) => readonly [number, number]): Profile => Array.from({ length: rows + 1 }, (_, i) => f(i / rows))
@@ -21,6 +30,9 @@ const curve = (rows: number, f: (t: number) => readonly [number, number]): Profi
  * its one-sided details. Returns the height of the tip.
  */
 export function raiseRoof(m: Mason, kind: RoofKind, y: number, r: number, paint: RoofPaint, facing = 0): number {
+  // A painted ceiling for whoever stands below; the parasols bring their own. It keeps its distance from the wall, or sunlight would seem to leak through the joint.
+  if (kind !== 'cone') m.set(revolve([[0, r * 0.3], [r * 0.55, r * 0.2], [r * 1.02, -0.02]], { sides: 32, gores: 16, tints: [paint.body, blend(paint.body, paint.color, 0.3)] }), '#ffffff', FINISH.plain, { at: [0, y, 0] })
+  for (const [radius, from, to] of BULK[kind]) m.post(0, 0, radius * r, y + to * r, { bottom: y + Math.max(0.35, from * r) })
   switch (kind) {
     case 'dome':
       return eyeDome(m, y, r, paint, facing)
@@ -45,7 +57,7 @@ function eyeDome(m: Mason, y: number, r: number, { color, trim }: RoofPaint, fac
   const at: Point = [Math.sin(facing) * Math.cos(tilt) * reach, y + 0.1 + Math.sin(tilt) * reach, Math.cos(facing) * Math.cos(tilt) * reach]
   const barrel = turned(
     [
-      [r * 0.46, -r * 0.3],
+      [r * 0.46, -r * 0.1],
       [r * 0.42, r * 0.28],
       [r * 0.52, r * 0.34],
       [r * 0.52, r * 0.46],
@@ -62,11 +74,11 @@ function eyeDome(m: Mason, y: number, r: number, { color, trim }: RoofPaint, fac
 /** A drop of water the size of a house, drawn out to a needle. */
 function waterDrop(m: Mason, y: number, r: number, { color, trim }: RoofPaint): number {
   const h = r * 2.7
-  const keys: Profile = [[0.86, 0], [1.12, 0.05], [1.3, 0.14], [1.32, 0.24], [1.18, 0.35], [0.92, 0.46], [0.62, 0.57], [0.38, 0.68], [0.2, 0.8], [0.09, 0.91], [0.03, 1]]
+  const keys: Profile = [[0.98, 0], [1.16, 0.05], [1.31, 0.14], [1.32, 0.24], [1.18, 0.35], [0.92, 0.46], [0.62, 0.57], [0.38, 0.68], [0.2, 0.8], [0.09, 0.91], [0.03, 1]]
   const bulb = smoothProfile(keys.map(([a, b]) => [a * r, b * h]), 20)
   m.set(revolve(bulb, { sides: 36, gores: 12, twist: 1.1, tints: [color, color, blend(color, PAINT.bone, 0.45)], angle: 1 }), '#ffffff', FINISH.plain, { at: [0, y, 0] })
-  m.set(collar(r * 0.9, 0.2, 0.4), trim, FINISH.plain, { at: [0, y, 0] })
-  m.set(collar(r * 0.24, 0.12, 0.26, 16), trim, FINISH.plain, { at: [0, y + h * 0.79, 0] })
+  m.set(collar(r * 0.98, 0.2, 0.4), trim, FINISH.plain, { at: [0, y, 0] })
+  m.set(collar(r * 0.18, r * 0.06 + 0.12, 0.26, 16), trim, FINISH.plain, { at: [0, y + h * 0.79, 0] })
   m.set(turned([[r * 0.05, 0], [0.03, r * 0.5], [0, r]], 8, 1), trim, FINISH.plain, { at: [0, y + h * 0.96, 0] })
   return y + h * 0.96 + r
 }
@@ -102,7 +114,7 @@ function parasols(m: Mason, y: number, r: number, { color, trim, body }: RoofPai
       { at: [0, y0, 0] },
     )
   }
-  m.set(turned([[r * 0.3, -0.3], [r * 0.12, r * 0.6], [r * 0.09, r * 2.4], [0.05, mast]], 10, 1), body, FINISH.plain, { at: [0, y, 0] })
+  m.set(turned([[0, -0.36], [r * 0.2, -0.3], [r * 0.24, -0.12], [r * 0.12, r * 0.6], [r * 0.09, r * 2.4], [0.05, mast]], 20, 0.8), body, FINISH.plain, { at: [0, y, 0] })
   dropLamp(m, [0, y + mast - 0.1, 0], Math.max(0.45, r * 0.2), trim)
   return y + mast + 0.6
 }
@@ -110,20 +122,21 @@ function parasols(m: Mason, y: number, r: number, { color, trim, body }: RoofPai
 /** Ribs like cupped fingers around a globe of light. */
 function crownOfRibs(m: Mason, y: number, r: number, { color, trim, body }: RoofPaint): number {
   const h = r * 2.25
+  const lid = Math.max(0.28, r * 0.09)
   const ribs = 9
   for (let i = 0; i < ribs; i++) {
     const a = (i / ribs) * TAU
     const at = (rr: number, yy: number): Point => polar(rr, a, y + yy)
     const long = i % 3 === 0 ? 1.16 : 1
     m.set(
-      limb([at(r * 0.84, -0.3), at(r * 1.3, h * 0.3), at(r * 1.2, h * 0.66 * long), at(r * 0.66, h * long)], [r * 0.12, r * 0.17, r * 0.13, r * 0.03], { sides: 8, steps: 12, side: [Math.cos(a), 0, -Math.sin(a)], flat: 1.6 }),
+      limb([at(r * 0.84, lid + r * 0.04), at(r * 1.3, h * 0.3), at(r * 1.2, h * 0.66 * long), at(r * 0.66, h * long)], [r * 0.1, r * 0.17, r * 0.13, r * 0.03], { sides: 8, steps: 12, side: [Math.cos(a), 0, -Math.sin(a)], flat: 1.6 }),
       i % 3 === 0 ? trim : body,
     )
   }
   const globe = r * 0.74
   m.set(turned(curve(10, (t) => [globe * Math.sin(Math.PI * t), globe * (1 - Math.cos(Math.PI * t))]), 24, 1), PAINT.lemon, FINISH.lamp, { at: [0, y + 0.1, 0], flat: true })
   m.set(collar(globe, 0.1, 0.24, 24), color, FINISH.plain, { at: [0, y + 0.1 + globe, 0] })
-  m.set(ring({ inner: 0, outer: r * 1.02, bottom: -0.3, top: 0.16, sides: 28 }), color, FINISH.plain, { at: [0, y, 0] })
+  m.set(revolve([[r * 0.95, 0], [r * 1.04, 0], [r * 1.04, lid], [0, lid]], { sides: 32 }), color, FINISH.plain, { at: [0, y, 0] })
   return y + h * 1.16
 }
 
@@ -151,15 +164,16 @@ function whelk(m: Mason, y: number, r: number, { color, trim }: RoofPaint, facin
   }
   skin.part = 900
   skin.tint(color)
-  skin.fan([...Array.from({ length: lap + 1 }, (_, i) => at(0, i)), [0, h * (1 - decay), 0], [0, 0, 0]])
+  skin.fan([...Array.from({ length: lap + 1 }, (_, i) => at(0, i)), polar(r * 1.02, facing, 0)])
+  skin.fan([...Array.from({ length: perTurn + 1 }, (_, k) => at(count - perTurn + k, lap)), ...Array.from({ length: lap - 1 }, (_, i) => at(count, lap - 1 - i))])
   m.set(skin.build(0.7), '#ffffff', FINISH.plain, { at: [0, y, 0] })
   // The first turn climbs, so a drum closes what it leaves open underneath.
   const drum = Array.from({ length: perTurn + 1 }, (_, k) => k)
   const under = new Skin()
-  under.loft([drum.map((k) => polar(r * 1.02, facing + (k / perTurn) * TAU, 0)), drum.map((k) => at(k, 0))])
+  under.loft([drum.map((k) => polar(r * 1.02, facing + (k / perTurn) * TAU, 0)), drum.map((k) => at(k, 0))], { partOf: (c) => Math.floor(c / 3) })
   m.set(under.build(0.7), blend(color, PAINT.navy, 0.25), FINISH.plain, { at: [0, y, 0] })
   m.set(collar(r * 1.0, 0.24, 0.42), trim, FINISH.plain, { at: [0, y, 0] })
-  const window = polar(r * 1.18, facing + 0.7, y + h * 0.17)
-  eyeWindow(m, window, facing + 0.7, { radius: r * 0.24, trim, lit: true, depth: r * 0.16, pitch: -0.2 })
+  const window = polar(r * 1.1, facing + 0.7, y + h * 0.17)
+  eyeWindow(m, window, facing + 0.7, { radius: r * 0.24, trim, lit: true, depth: r * 0.2, pitch: -0.31 })
   return finial(m, [0, y + h * 0.88, 0], Math.max(0.5, r * 0.2), trim, 1)
 }

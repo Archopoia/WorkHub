@@ -18,7 +18,7 @@ export function spireHouse(m: Mason, colors: StyleColors, seed: number): Point {
 
   // The hall is a bud: three rows of leaves around a round room.
   const wall = 4.2
-  m.set(revolve([[wall, -1.4], [wall, 4.4], [wall - 0.6, 6.2]], { sides: 32 }), deep, FINISH.vault, { at: [0, 0, Z] })
+  m.set(revolve([[wall, -1.4], [wall, 4.4], [wall - 0.6, 6.2]], { sides: 32 }), deep, FINISH.plain, { at: [0, 0, Z] })
   const outer = smoothProfile([[4.75, -1.2], [5.35, 0.6], [5.75, 2.4], [5.5, 4.4], [4.9, 6.1]], 9)
   const middle = smoothProfile([[4.2, 1], [4.8, 3], [4.9, 5], [4.35, 7], [3.35, 9]], 8)
   const inner = smoothProfile([[3.4, 4], [3.6, 6], [3.3, 8.4], [2.6, 10.4], [1.7, 12.2]], 8)
@@ -33,7 +33,8 @@ export function spireHouse(m: Mason, colors: StyleColors, seed: number): Point {
   const porch: Opening = { at: 0, width: 2.5, spring: 2.1, rise: 2.4 }
   m.set(surround(porch, { border: 0.5, depth: 1.7, off: -1.3, detail: 14, tints: [accent, blend(accent, PAINT.bone, 0.4)] }), '#ffffff', FINISH.plain, { at: [0, 0, Z + wall + 1.1] })
   dropDoor(m, door, 0, { width: 1.4, height: 2.7, trim: pale, leaf: PAINT.crimson, depth: 0.3 })
-  m.post(0, Z, 5.2, 9)
+  m.post(0, Z, wall + 0.3, 9)
+  m.curb(5.4, 0.8, 0.3, TAU - 0.3, 5, { at: [0, Z] })
 
   // The great needle: a gallery at half height, an eye near the top.
   const top = 31
@@ -61,7 +62,7 @@ export function spireHouse(m: Mason, colors: StyleColors, seed: number): Point {
     FINISH.plain,
     { at: [0, 0, Z] },
   )
-  m.set(revolve([[2.1, gallery + 2.4], [2.62, gallery + 2.5], [2.6, gallery + 2.72], [1.6, gallery + 2.95], [0.95, gallery + 3.5]], { sides: 28 }), second, FINISH.plain, { at: [0, 0, Z] })
+  m.set(revolve([[0.9, gallery + 2.4], [2.62, gallery + 2.5], [2.6, gallery + 2.72], [1.6, gallery + 2.95], [0.95, gallery + 3.5]], { sides: 28 }), second, FINISH.plain, { at: [0, 0, Z] })
 
   // Its companions lean outwards like reeds.
   const reeds = [

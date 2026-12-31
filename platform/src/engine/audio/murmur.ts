@@ -1,20 +1,24 @@
 import { createRng, type Rng } from '@/core/rng'
-import { balance, bump, contour, DARK, Filter, finish, hertz, mix, readWave, take, tape, wander, wave, white, type Take } from './dsp'
+import { balance, bump, contour, DARK, Filter, finish, limit, mix, readWave, take, tape, wander, wave, white, type Take } from './dsp'
 
-/**
+/*
  * People talking in the next room: melody, rhythm and a different throat for everyone,
  * but no words. Built like a real voice (vocal folds, then a mouth that changes shape),
  * then heard through a wall.
  */
+
+/** How something is said. */
 export const MOODS = ['calm', 'warm', 'asking', 'worried', 'stern', 'sad', 'urgent'] as const
 export type Mood = (typeof MOODS)[number]
 
 /** Something said: who, how long in syllables, in what mood; the seed makes the sentence repeatable. */
-export interface Speech {
+interface Speech {
   speaker: string
   syllables: number
   mood: Mood
   seed: number
+  /** 0 deep, 1 high; left out, it follows from the name like the rest of the voice. */
+  register?: number
 }
 
 interface Manner {
@@ -39,7 +43,7 @@ const MANNERS: Record<Mood, Manner> = {
   urgent: { lift: 2.6, span: 5, pace: 1.3, force: 1, breath: 0.9, end: -1.5 },
 }
 
-/** What makes one voice different from another; it follows from the name alone. */
+/** What makes one voice different from another. */
 interface Throat {
   hz: number
   /** Length of the mouth: above 1 is small and bright. */
@@ -69,12 +73,13 @@ const ONSETS: ReadonlyArray<{ mouth: Vowel; voice: number; air: number; length: 
   { mouth: [340, 1320, 1700], voice: 0.55, air: 0, length: 0.04 }, // r
 ]
 
-function throatOf(speaker: string): Throat {
+function throatOf({ speaker, register }: Speech): Throat {
   const rng = createRng(`throat:${speaker}`)
-  const register = rng.next()
+  const own = rng.next()
+  const high = register === undefined ? own : limit(register, 0, 1)
   return {
-    hz: 92 * (228 / 92) ** register,
-    size: mix(0.87, 1.17, register) * rng.range(0.965, 1.035),
+    hz: 92 * (228 / 92) ** high,
+    size: mix(0.87, 1.17, high) * rng.range(0.965, 1.035),
     breath: rng.range(0.05, 0.2),
     rough: rng.range(0.1, 0.34),
     pace: rng.range(4, 5.1),
@@ -95,11 +100,12 @@ interface Beat {
 }
 
 /** When each syllable falls. Cheap enough to ask before anything is baked. */
-export function rhythm({ speaker, syllables, mood, seed }: Speech): { seconds: number; beats: Beat[] } {
-  const throat = throatOf(speaker)
+export function rhythm(speech: Speech): { seconds: number; beats: Beat[] } {
+  const { speaker, syllables, mood, seed } = speech
+  const throat = throatOf(speech)
   const manner = MANNERS[mood]
   const rng = createRng(`${speaker}:${mood}:${seed}`)
-  const count = Math.max(1, Math.min(60, Math.round(syllables)))
+  const count = limit(Math.round(syllables), 1, 60)
   const beats: Beat[] = []
   let at = 0.03
   let left = rng.int(5, 9)
@@ -144,7 +150,7 @@ class Cavity {
 /** Speaks a whole balloon. */
 export function murmur(speech: Speech, rng: Rng): Take {
   const rate = DARK
-  const throat = throatOf(speech.speaker)
+  const throat = throatOf(speech)
   const manner = MANNERS[speech.mood]
   const { seconds, beats } = rhythm(speech)
   const out = tape(rate, seconds)
@@ -210,9 +216,4 @@ export function murmur(speech: Speech, rng: Rng): Take {
   new Filter('peak', rate, 290, 0.9, 3).over(out)
   finish(out, rate, 1, 0.01, 0.12, 80)
   return take(rate, balance(out, rate, 0.2))
-}
-
-/** Middle pitch of a speaker, as a MIDI note, for choosing who stands next to whom. */
-export function pitchOf(speaker: string): number {
-  return 69 + 12 * Math.log2(throatOf(speaker).hz / hertz(69))
 }

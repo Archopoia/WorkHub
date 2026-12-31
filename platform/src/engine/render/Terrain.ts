@@ -106,36 +106,39 @@ void main(){
   col = mix(col, uGrass, lawn);
   col = mix(col, uGrassAlt, deep * .85);
   float rim = 1. - smoothstep(.7, 1.7, abs(gr - .35) / max(fwidth(gr), 1e-4));
-  ink = max(ink, rim * .75 * mid * step(.02, life.r));
-  vec2 gt = p * 1.25;
+  /* no rim round patches that are only a few pixels wide */
+  ink = max(ink, rim * .75 * mid * step(.02, life.r) * (1. - smoothstep(.04, .20, fwidth(gr))));
+  /* tufts: three long strokes from one foot, wide apart */
+  vec2 gt = p * .55;
   vec2 ct = floor(gt);
   vec2 ft = fract(gt) - (hash22(ct + 2.) * .5 + .25);
   float tuft = 0.;
   for(int i = 0; i < 3; i++){
     float a = (float(i) - 1.) * .55 + (hash12(ct + float(i)) - .5) * .3;
     vec2 q = ft + vec2(0., .10);
-    float len = .20 + .10 * hash12(ct + 9. + float(i));
+    float len = .24 + .12 * hash12(ct + 9. + float(i));
     vec2 dirv = vec2(sin(a), -cos(a));
     float t = clamp(dot(q, dirv), 0., len);
-    tuft = max(tuft, 1. - smoothstep(.012, .012 + fwidth(gt.x) * 1.4, length(q - dirv * t)));
+    tuft = max(tuft, 1. - smoothstep(.010, .010 + fwidth(gt.x) * 1.4, length(q - dirv * t)));
   }
-  float clump = smoothstep(.48, .62, vnoise(p / 6.));
-  /* near the viewer real plants stand on the lawn, so the drawn ones only begin where those thin out */
-  float beyond = smoothstep(20., 34., dist);
-  ink = max(ink, tuft * lawn * step(.95 - .30 * clump, hash12(ct + 40.)) * beyond * (1. - smoothstep(60., 110., dist)) * .8);
+  /* near the viewer real clumps stand where vnoise closes the grass (nature/turf.ts); the drawn ones begin where those thin out */
+  float clump = smoothstep(.56, .66, vnoise(p / 8. + 3.));
+  float beyond = smoothstep(22., 36., dist);
+  ink = max(ink, tuft * lawn * step(1. - .55 * clump, hash12(ct + 40.)) * beyond * (1. - smoothstep(60., 105., dist)) * .6);
 
-  /* flowers: large quiet carpets with an inked rim, a few loose heads around them in the distance */
+  /* flowers: large quiet carpets with an inked rim, strewn with paler heads; nature/turf.ts plants the tall ones in them */
   float drift = life.b * .62 + (fbm(p / 9. + 40.) - .5) * .95;
   float carpet = smoothstep(.49, .50, drift) * lawn * step(.05, life.b);
   float rosy = step(.5, vnoise(p / 46. + 9.));
-  vec3 petal = mix(vec3(.97, .91, .62), vec3(.96, .77, .71), rosy);
+  vec3 petal = mix(vec3(.97, .91, .62), vec3(.86, .74, .88), rosy);
   col = mix(col, petal, carpet * mix(.62, .84, rosy));
   float hem = 1. - smoothstep(.6, 1.5, abs(drift - .495) / max(fwidth(drift), 1e-4));
-  ink = max(ink, hem * .5 * mid * lawn * step(.05, life.b));
+  ink = max(ink, hem * .5 * mid * lawn * step(.05, life.b) * (1. - smoothstep(.04, .20, fwidth(drift))));
   vec2 gf = p * 1.1;
   vec2 cf = floor(gf);
-  float fl = (1. - smoothstep(.13, .13 + fwidth(gf.x), length(fract(gf) - hash22(cf + 11.) * .6 - .2))) * step(1. - life.b * .16, hash12(cf + 61.));
-  col = mix(col, mix(petal, vec3(1.), .35), fl * lawn * beyond * (1. - smoothstep(70., 130., dist)));
+  float head = .07 + .07 * hash12(cf + 17.);
+  float fl = (1. - smoothstep(head, head + fwidth(gf.x), length(fract(gf) - hash22(cf + 11.) * .6 - .2))) * step(1. - .30 * smoothstep(.42, .56, drift), hash12(cf + 61.)) * step(.05, life.b);
+  col = mix(col, mix(petal, vec3(1.), .55), fl * lawn * smoothstep(9., 16., dist) * (1. - smoothstep(55., 100., dist)));
 
   /* tracks: paler, flatter, with two loose edges */
   float tr = land.b + (vnoise(p / 2.2) - .5) * .18;

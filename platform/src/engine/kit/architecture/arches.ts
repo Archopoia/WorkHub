@@ -9,6 +9,7 @@ import { Skin, type Point } from './forms'
 /** Turns a position along a wall and in front of it into x, z. */
 export type Course = (along: number, off: number) => readonly [number, number]
 
+/** A wall that runs straight along x. */
 export const straight: Course = (u, off) => [u, off]
 
 /** A full circle seen from outside; `along` 0 faces the front. */
@@ -29,6 +30,7 @@ export const bow = (length: number, angle: number): Course => {
   }
 }
 
+/** A doorway or window cut into a wall. */
 export interface Opening {
   /** Middle of the opening along the wall. */
   at: number
@@ -52,7 +54,7 @@ export const topOf = (o: Opening, u: number): number => o.spring + o.rise * crow
 /** The same opening a hand narrower: for mouldings that line the wall they stand in. */
 export const lined = (o: Opening, by = 0.05): Opening => ({ ...o, width: o.width - by * 2, rise: o.rise - by })
 
-export interface ArcadeOptions {
+interface ArcadeOptions {
   length: number
   /** Top of the wall, possibly changing along it. */
   height: number | ((along: number) => number)
@@ -75,7 +77,7 @@ export interface ArcadeOptions {
 export function arcade(options: ArcadeOptions): THREE.BufferGeometry {
   const { length, height, foot = -1.5, thickness, batter = 0, openings = [], course = straight, closed = false, step = Number.POSITIVE_INFINITY, detail = 10 } = options
   const heightAt = typeof height === 'number' ? () => height : height
-  const crest = typeof height === 'number' ? height : heightAt(0)
+  const crest = Math.max(...[-0.5, -0.25, 0, 0.25, 0.5].map((f) => heightAt(f * length)))
   const stops = new Set<number>([-length / 2, length / 2])
   for (const o of openings) for (let k = 0; k <= detail; k++) stops.add(o.at - (Math.cos((k / detail) * Math.PI) * o.width) / 2)
   const sorted = [...stops].filter((u) => u >= -length / 2 - 1e-6 && u <= length / 2 + 1e-6).sort((a, b) => a - b)
@@ -176,6 +178,36 @@ export function arcade(options: ArcadeOptions): THREE.BufferGeometry {
   return skin.build(0.55)
 }
 
+interface BeamOptions {
+  length: number
+  course?: Course
+  /** Longest stretch built as one straight piece. */
+  step?: number
+  /** Height of the course along the beam: bridges, waves. */
+  lift?: (along: number) => number
+}
+
+/**
+ * A beam, coping or gutter drawn along a course. Its section is given as [off, height]
+ * pairs that run counter-clockwise when seen from the right-hand end.
+ */
+export function beam(section: ReadonlyArray<readonly [number, number]>, options: BeamOptions): THREE.BufferGeometry {
+  const { length, course = straight, step = length, lift = () => 0 } = options
+  const count = Math.max(1, Math.ceil(length / step - 1e-6))
+  const skin = new Skin()
+  skin.loft(
+    [...section, ...section.slice(0, 1)].map(([off, y]) =>
+      Array.from({ length: count + 1 }, (_, i) => {
+        const u = length * (i / count - 0.5)
+        const [x, z] = course(u, off)
+        return [x, y + lift(u), z] as Point
+      }),
+    ),
+    { ends: true },
+  )
+  return skin.build(0.45)
+}
+
 /** Points along the edge of an opening: up the left side, over the crown, down the right. */
 function outline(o: Opening, detail: number): Array<readonly [number, number]> {
   const low = o.sill ?? -0.4
@@ -188,7 +220,7 @@ function outline(o: Opening, detail: number): Array<readonly [number, number]> {
   return out
 }
 
-export interface SurroundOptions {
+interface SurroundOptions {
   /** Width of the moulding on the wall. */
   border: number
   /** How far it stands proud. */
@@ -240,6 +272,10 @@ export function moulding(edge: ReadonlyArray<readonly [number, number]>, options
     rows.push([put(ou, oy, off), put(ou, oy, off + depth), put(u, y, off + depth), put(u, y, off)])
   }
   skin.loft(rows, { closed: free, partOf: tints ? (_, j) => j : undefined, tints })
+  if (free && !closed) {
+    skin.fan((rows[0] as Point[]).slice().reverse())
+    skin.fan(rows[n - 1] as Point[])
+  }
   return skin.build(0.5)
 }
 
@@ -253,24 +289,21 @@ export function dropSlab(width: number, height: number, thickness: number, detai
   const skin = new Skin()
   skin.fan(front.slice().reverse())
   skin.fan(back)
-  skin.loft([front, back])
+  skin.loft([front, back], { closed: true })
   return skin.build(0.5)
 }
 
-/** The filling of an opening: a door leaf, a blind or simply the dark behind a window. */
-export function pane(o: Opening, options: { off?: number; course?: Course; detail?: number } = {}): THREE.BufferGeometry {
-  const { off = 0, course = straight, detail = 12 } = options
+/** The filling of an opening: a door leaf made of upright boards, a blind or simply the dark behind a window. */
+export function pane(o: Opening, options: { detail?: number; boards?: number } = {}): THREE.BufferGeometry {
+  const { detail = 12, boards = 1 } = options
   const edge = outline(o, detail)
   const low = o.sill ?? -0.4
-  const put = (u: number, y: number): Point => {
-    const [x, z] = course(u, off)
-    return [x, y, z]
-  }
   const skin = new Skin()
   for (let k = 1; k + 2 < edge.length; k++) {
     const [a, ya] = edge[k] as readonly [number, number]
     const [b, yb] = edge[k + 1] as readonly [number, number]
-    skin.quad(put(a, low), put(b, low), put(b, yb), put(a, ya))
+    skin.part = Math.floor((((a + b) / 2 - o.at) / o.width + 0.5) * boards)
+    skin.quad([a, low, 0], [b, low, 0], [b, yb, 0], [a, ya, 0])
   }
   return skin.build(0.4)
 }

@@ -15,7 +15,7 @@ export function green(k: number): string {
 
 /** A round shrub sitting on its foot. */
 export function shrub(m: Mason, at: Point, size: number, color: string, seed: number): void {
-  m.set(lump([size, size * 0.86, size], seed, { sides: 16, rows: 7, bumps: 0.05, flatFoot: true, puffs: 6 }), color, LEAVES, { at: [at[0], at[1] + size * 0.3, at[2]], yaw: seed })
+  m.set(lump([size, size * 0.86, size], seed, { sides: 14, rows: 7, bumps: 0.05, flatFoot: true, puffs: 6 }), color, LEAVES, { at: [at[0], at[1] + size * 0.3, at[2]], yaw: seed })
 }
 
 /** A leaning tree whose crown floats in flat cushions. */
@@ -32,6 +32,9 @@ export function tree(m: Mason, at: Point, height: number, color: string, seed: n
     const at2: Point = [x + Math.sin(turn + seed) * d, y, z + Math.cos(turn + seed) * d]
     if (i) m.set(limb([off(t - 0.2, height * 0.07), at2], [thick * 0.6, thick * 0.4], { sides: 5, steps: 4 }), PAINT.bark)
     m.set(lump([r * height, r * height * 0.42, r * height], seed + i, { sides: 18, rows: 7, bumps: 0.05, puffs: 6 }), i === 1 ? blend(color, PAINT.leaf, 0.5) : color, LEAVES, { at: at2, yaw: seed + i })
+    // People pass under a crown, the view goes around it.
+    const [low, top] = [Math.max(y - r * height * 0.36, at[1] + 2.95), y + r * height * 0.36]
+    if (top - low > 0.25) m.post(at2[0], at2[2], r * height * 0.88, top, { bottom: low })
   }
 }
 
@@ -52,8 +55,8 @@ export function vine(m: Mason, at: Point, length: number, color: string, seed: n
     const [root, tip, left, right] = [put(0, 0, 0), put(1.5, -1.5, 0), put(0.75, -0.5, -0.5), put(0.75, -0.5, 0.5)]
     skin.part = k
     skin.tint(k % 3 ? '#ffffff' : blend('#ffffff', PAINT.lemon, 0.35))
-    skin.quad(root, left, tip, right)
-    skin.quad(right, tip, left, root)
+    skin.quad(root, right, tip, left)
+    skin.quad(left, tip, right, root)
   }
   m.set(skin.build(0.2), color, LEAVES)
 }

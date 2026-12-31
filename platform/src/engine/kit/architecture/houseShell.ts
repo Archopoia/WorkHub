@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { PAINT } from '@/engine/kit/paint'
-import { turned } from '@/engine/kit/shapes'
 import { dropDoor, dropLamp, eyeWindow, finial, onWall } from './fittings'
-import { blend, coil, loaf, polar, revolve, scallop, TAU, type Point } from './forms'
-import { FINISH, type Mason } from './Mason'
+import { blend, coil, loaf, polar, revolve, scallop, Skin, TAU, type Point } from './forms'
+import { FINISH, Mason } from './Mason'
 import type { StyleColors } from './motifs'
 import { YARD } from './yard'
 
@@ -40,16 +39,22 @@ export function shellHouse(m: Mason, colors: StyleColors, seed: number): Point {
   const ringTurn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out), 'YXZ')
   m.set(revolve(lip, { sides: 40, angle: 1 }), accent, FINISH.plain, { at: [mouth.x, mouth.y, mouth.z], yaw: ringTurn.y, pitch: ringTurn.x, roll: ringTurn.z })
 
+  /** A place on the snail: `theta` winds in from the mouth, `around` goes round the tube, `share` is 1 on its skin. */
+  const whorl = (theta: number, around: number, share: number): THREE.Vector3 => {
+    const s = Math.pow(shell.decay, theta / TAU)
+    const far = (shell.reach + Math.cos(around) * shell.mouth * share) * s
+    return centre
+      .clone()
+      .addScaledVector(out, -Math.sin(theta) * far)
+      .addScaledVector(down, Math.cos(theta) * far)
+      .addScaledVector(axis, shell.spire * (1 - s) + Math.sin(around) * shell.mouth * share * s)
+  }
+
   // Lit windows follow the spiral.
   const look = { yaw: Math.atan2(axis.x, axis.z), pitch: -TILT }
   for (let theta = 2.1, k = 0; theta < 10.6; k++) {
-    const s = Math.pow(shell.decay, theta / TAU)
-    const p = centre
-      .clone()
-      .addScaledVector(out, -Math.sin(theta) * shell.reach * s)
-      .addScaledVector(down, Math.cos(theta) * shell.reach * s)
-      .addScaledVector(axis, shell.spire * (1 - s) + shell.mouth * s * 0.985)
-    if (p.y > 1.4) eyeWindow(m, [p.x, p.y, p.z], look.yaw, { radius: 0.62 * s, trim: warm, lit: (k + seed) % 4 !== 0, depth: 0.24, pitch: look.pitch })
+    const p = whorl(theta, Math.PI / 2, 0.985)
+    if (p.y > 1.4) eyeWindow(m, [p.x, p.y, p.z], look.yaw, { radius: 0.62 * Math.pow(shell.decay, theta / TAU), trim: warm, lit: (k + seed) % 4 !== 0, depth: 0.24, pitch: look.pitch })
     theta += 0.6 + theta * 0.018
   }
 
@@ -57,7 +62,21 @@ export function shellHouse(m: Mason, colors: StyleColors, seed: number): Point {
   const yaw = Math.atan2(level.x, level.z)
   const deep = 2.7
   const sill: Point = [mouth.x - level.x * deep, YARD.level, mouth.z - level.z * deep]
-  m.set(turned([[3.5, 0], [0.001, 0]], 28), blend(second, PAINT.plum, 0.35), FINISH.vault, { at: [sill[0], 2.5, sill[2]], yaw, pitch: Math.PI / 2 })
+  const hall = new Skin()
+  hall.fan(
+    Array.from({ length: 28 }, (_, i): Point => {
+      const around = (i / 28) * TAU
+      const before = (theta: number): number => whorl(theta, around, 0.94).sub(mouth).dot(level) + deep
+      let [near, far] = [0, 1.5]
+      for (let k = 0; k < 18; k++) {
+        const half = (near + far) / 2
+        if (before(half) > 0) near = half
+        else far = half
+      }
+      return whorl(near, around, 0.94).toArray()
+    }),
+  )
+  m.set(hall.build(0.3), blend(second, PAINT.plum, 0.35))
   dropDoor(m, sill, yaw, { width: 1.5, height: 2.7, trim: accent, leaf: PAINT.jade, depth: 0.45 })
   for (const s of [1, -1]) dropLamp(m, onWall(sill, yaw, [s * 1.65, 2.0, 0.6]), 0.42, accent)
   m.set(loaf(1.9, 5.2, 1.7, [[-0.12, -1], [0, YARD.level - 0.05], [0.06, YARD.level - 0.02]]), pale, FINISH.inlay, { at: onWall(sill, yaw, [0, -YARD.level, 4.9]), yaw, flat: true })
@@ -88,15 +107,25 @@ export function shellHouse(m: Mason, colors: StyleColors, seed: number): Point {
   for (const f of fans) {
     m.set(scallop({ radius: f.r, hinge: f.r * 0.13, spread: 2.75, ribs: f.ribs, cup: f.r * 0.3, fold: f.r * 0.045, thickness: 0.22, tints: f.tints }), '#ffffff', FINISH.plain, { at: [f.x, -0.35, f.z], yaw: f.yaw })
     m.set(revolve([[f.r * 0.3, -1], [f.r * 0.27, 0.35], [f.r * 0.15, 0.7], [0, 0.8]], { sides: 20 }), pale, FINISH.earth, { at: [f.x, 0, f.z] })
-    m.crate(f.x + Math.sin(f.yaw) * f.r * 0.06, f.z + Math.cos(f.yaw) * f.r * 0.06, [f.r * 0.8, f.r * 0.12], f.r * 0.7, { yaw: f.yaw })
+    // The fan bends forward at its ends, so its solid is a bow of six pieces.
+    const bow = new Mason()
+    const bend = (x: number): number => f.r * 0.3 * Math.pow((Math.hypot(x, 1.4) - f.r * 0.13) / (f.r * 0.87), 2) - f.r * 0.03
+    const long = f.r * 0.325
+    for (let k = -3; k < 3; k++) {
+      const [z0, z1] = [bend(k * long), bend((k + 1) * long)]
+      const x = (k + 0.5) * long
+      bow.crate(x, (z0 + z1) / 2, [Math.hypot(long, z1 - z0) / 2 + 0.1, 0.32], Math.sqrt(f.r * f.r - x * x) - 0.4, { yaw: Math.atan2(z0 - z1, long) })
+    }
+    bow.post(0, 0, f.r * 0.25, 0.8)
+    m.annex(bow, [f.x, 0, f.z], f.yaw)
   }
 
   // A slim whelk rises behind them, a light on its tip.
   const whelk = { mouth: 2, reach: 1.35, spire: 14.6, turns: 7, decay: 0.72, tall: 1.5 }
   const [wx, wz] = [-3.4, -9.2]
   const tip = 1.4 + whelk.spire * (1 - Math.pow(whelk.decay, whelk.turns))
-  m.set(coil({ ...whelk, ribs: 7, groove: 0.03, sides: 14, tints: [pale, warm] }), '#ffffff', FINISH.plain, { at: [wx, 1.4, wz], yaw: 2.4 })
+  m.set(coil({ ...whelk, ribs: 7, groove: 0.03, sides: 14, flare: 0.15, tints: [pale, warm], lining: inside }), '#ffffff', FINISH.plain, { at: [wx, 1.4, wz], yaw: 2.4 })
   finial(m, [wx, tip + 0.1, wz], 0.8, accent, 1)
   m.post(wx, wz, 3, 8)
-  return sill
+  return onWall(sill, yaw, [0, 0, 1.3])
 }
