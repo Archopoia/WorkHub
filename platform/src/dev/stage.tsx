@@ -16,7 +16,7 @@ import { station as stationById } from '@/stations'
 import type { Band, Deal, Station } from '@/stations/contract'
 import { PlayHud } from '@/ui/play/PlayHud'
 import '@/ui/base.css'
-import type { Hour } from '@/world/atmosphere'
+import { atmosphereOf, facing, type Hour } from '@/world/atmosphere'
 import { bakeWorld } from '@/world/bake'
 import { yard } from './yard'
 
@@ -45,7 +45,8 @@ const baked = await bakeWorld({
   tracks: [{ width: 3.4, points: [road(0), road(60), road(200), road(420)] }],
 })
 const world = new World(baked, DOMAINS.map((d) => d.color))
-const game = new Game({ canvas, world, look: { figure: TRAVELLER, mount: FIRST_MOUNT }, keepPicture: true, hour: (q.get('hour') as Hour | null) ?? 'noon' })
+const game = new Game({ canvas, world, look: { figure: TRAVELLER, mount: FIRST_MOUNT }, keepPicture: true })
+game.setAir(facing(atmosphereOf((q.get('hour') as Hour | null) ?? 'noon', null), angle), 0)
 const fit = (): void => game.resize(window.innerWidth, window.innerHeight)
 window.addEventListener('resize', fit)
 fit()

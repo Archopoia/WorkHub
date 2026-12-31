@@ -27,6 +27,10 @@ export class Guide {
   private lastZ = Number.NaN
   private detour = 0
   private detourSide = 1
+  /** How often it came to a stop around the same spot, and where that is. */
+  private stops = 0
+  private stopX = Number.NaN
+  private stopZ = Number.NaN
 
   constructor(
     points: readonly Waypoint[],
@@ -34,6 +38,11 @@ export class Guide {
     private readonly arrive = 1.2,
   ) {
     this.points = points.slice()
+  }
+
+  /** Out of a corner one first has to step back: every second try turns further away. */
+  private get wide(): number {
+    return Math.min(2, this.stops >> 1)
   }
 
   get end(): Waypoint {
@@ -70,12 +79,14 @@ export class Guide {
     this.stuckTime = moved < 0.7 ? this.stuckTime + dt : Math.max(0, this.stuckTime - dt * 2)
     if (this.stuckTime > 0.45) {
       this.stuckTime = 0
-      this.detour = 0.9
+      this.stops = Math.hypot(x - this.stopX, z - this.stopZ) < 2.5 ? this.stops + 1 : 0
+      if (this.stops === 0) [this.stopX, this.stopZ] = [x, z]
+      this.detour = 0.9 + this.wide * 0.5
       this.detourSide = -this.detourSide
     }
     if (this.detour > 0) {
       this.detour -= dt
-      const a = this.detourSide * 1.25
+      const a = this.detourSide * (1.25 + this.wide * 0.6)
       const c = Math.cos(a)
       const s = Math.sin(a)
       const rx = dx * c - dz * s

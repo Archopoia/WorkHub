@@ -1,424 +1,588 @@
 import * as THREE from 'three'
 import { createRng } from '@/core/rng'
 import { strangerLook } from '@/engine/figure/look'
-import { bellPost, bench, bookStack, jar, lanternPost, scrollRack } from '@/engine/kit/furnishing'
+import { stairs } from '@/engine/kit/architecture'
 import { PAINT } from '@/engine/kit/paint'
-import { basin, channel, valve } from '@/engine/kit/works'
+import { steppedPool, type SteppedPool } from '@/engine/kit/terraces/pool'
+import { gardenTerrace, type GardenTerrace } from '@/engine/kit/terraces/terrace'
+import { basin, channel, sluice, type Basin, type Channel, type Sluice } from '@/engine/kit/works'
+import { Ropes } from '@/engine/kit/works/stream'
+import type { HandsOn } from '@/engine/player/stance'
 import type { Actor } from '@/game/Actor'
-import type { ConsoleHandle, SheetHandle, StageBuilder } from '@/game/stage'
+import { Beats } from '@/game/Beats'
+import type { Haul } from '@/game/hands/Haul'
+import type { Fold } from '@/game/herd/Herd'
+import type { Stage, StageBuilder } from '@/game/stage'
 import { trBoth } from '@/i18n/text'
-import { Bay, DEPTH } from './Bay'
-import type { NotebookProps } from './Notebook'
-import { blankPlan, flow, NOTCHES, reached, STEER_ROUNDS, truePlan, TRY_ROUNDS, type Action, type Form, type Own, type Plan, type Round, type State } from './rules'
-import { BASINS, KEEPERS, LEVERS, PURPOSES, SAY } from './story'
+import { lerp, smoothstep } from '@/world/noise'
+import { PRACTICE_GOES } from '../common'
+import { Crew } from './crew'
+import { Greens } from './garden'
+import { around, BACK, BAR, BEDS, COIL, CROWN, FRONT, HALF, ID, layOf, PORCH, poursInto, PULLEY, RIM_Z, RISE, RUNNER, SAND, STAIRS, upstairs, WALL_Z, YOKE, type Lay, type Spot } from './layout'
+import { beds, cliffs, curtains, handle, scaled, wicket, witheredBeds } from './masonry'
+import { actOn, arrive, comparePlans, reached, type Action, type Form, type State, type Terrace } from './rules'
+import { gardensOf, lessonPools } from './scene'
+import { bigOnlyFrench, gateName, KEEPERS, poolName, SAY, type Garden } from './story'
+import { TerraceWorks, TRICKLE, type Brain, type Ctx } from './TerraceWorks'
 
-const RING = 8.4
-const COLORS = [PAINT.lavender, PAINT.coral, PAINT.jade, PAINT.gold, PAINT.azure]
+/** Stone of a terrace, by what grows there. */
+const TRIMS: Record<Garden['id'], string> = { figs: PAINT.coral, reeds: PAINT.jade, herbs: PAINT.lavender, vines: PAINT.terracotta, palms: PAINT.gold, night: PAINT.mauve }
 
-/** The hall of engines: one small bay to learn on, the others to bring back to life. */
-export const build: StageBuilder<Form, State, Action> = (ctx) => {
-  const { form, story, tale, sound } = ctx
-  const keeperStory = KEEPERS[tale.seed % KEEPERS.length]!
-  const purposes = createRng(tale.seed).fork('purposes').shuffle(PURPOSES).slice(0, form.engines.length)
+/** Seconds during which the crew can still be called back. */
+const SECOND_THOUGHTS = 1.5
+/** Where two pairs of hands take the great rope, from the middle of its bar. */
+const TOGETHER = 0.62
 
-  // The place ---------------------------------------------------------------------------
-  const count = form.engines.length + 1
-  const span = Math.min(68, 236 / (count - 1)) * (count - 1)
-  const bays = [form.lesson, ...form.engines].map((e, i) => {
-    const a = THREE.MathUtils.degToRad(span / 2 - (i * span) / (count - 1))
-    return new Bay(ctx, e, Math.sin(a) * RING, -Math.cos(a) * RING, -a, COLORS[i % COLORS.length]!)
-  })
-  const pool = ctx.put(basin({ radius: 1.9 }), 0, 0)
-  const wheel = ctx.put(valve({ radius: 0.62, color: PAINT.crimson }), 0, 2.9)
-  const away = [0, 1, 2].map((k) => ctx.put(channel({ length: 6, width: 1, seed: 20 + k }), 2.3, 5 + k * 6))
-  const bell = ctx.put(bellPost(), -2.6, 2.6, 0.5)
-  // Furniture stands against the wall on both sides of the entrance, out of every bay's view.
-  const against = (degrees: number, r: number): [number, number, number] => {
-    const a = THREE.MathUtils.degToRad(degrees)
-    return [Math.sin(a) * r, -Math.cos(a) * r, -a]
-  }
-  ctx.put(scrollRack({ seed: 3 }), ...against(122, 11.1))
-  ctx.put(bookStack({ seed: 5 }), ...against(133, 10.4))
-  ctx.put(bench(), ...against(-124, 10.6))
-  ctx.put(jar({ shape: 'round', color: PAINT.azure }), ...against(-136, 10.9))
-  for (const side of [-1, 1]) ctx.put(lanternPost({ on: true }), side * 3.9, 10.4)
+export const build: StageBuilder<Form, State, Action> = (ctx) => new HangingGarden(ctx)
 
-  let filled = 0
-  let poolWanted = 0
-  let turned = 0
-  let out = 0
-  let outWanted = 0
-  ctx.onFrame((dt) => {
-    filled += (poolWanted - filled) * (1 - Math.exp(-0.9 * dt))
-    pool.prop.setLevel(filled)
-    out += (outWanted - out) * (1 - Math.exp(-0.7 * dt))
-    away.forEach((c, k) => c.prop.setFlow(Math.max(0, Math.min(1, out * 1.6 - k * 0.28))))
-    wheel.prop.setAngle(turned)
-  })
+/** A flight of terraces that dried up forty years ago, and the people who still sweep it. */
+class HangingGarden implements Stage {
+  private readonly list: readonly Terrace[]
+  private readonly lays: readonly Lay[]
+  private readonly gardens: readonly Garden[]
+  private readonly works: readonly TerraceWorks[]
+  /** The terraces' stone, with the crown behind the last one. */
+  private readonly decks: readonly GardenTerrace[]
+  /** The wicket at the head of the stairs of every terrace: opens it within so many seconds. */
+  private readonly doors: ReadonlyArray<(seconds: number) => void>
+  private readonly greens: Greens
+  private readonly leaves: readonly THREE.Object3D[]
+  private readonly stumps: readonly THREE.Object3D[]
+  private readonly crew: Crew
+  private readonly keeper: Actor
+  private readonly words: (typeof KEEPERS)[number]
+  private readonly beats = new Beats()
+  private readonly frog: Sluice
+  private readonly race: Channel
+  private readonly troughs: readonly Basin[]
+  private readonly drinking: Fold
+  private readonly resting: Fold
+  private readonly great: Haul
+  /** Hands of the one who helps at the great rope. */
+  private readonly helping: readonly THREE.Object3D[]
+  /** Where the keeper is, in local coordinates of the place. */
+  private keeperAt: Spot
+  /** Terrace on which work goes on; the one after the last is the crown. */
+  private k = 0
+  /** When the crew begins, once it has been beckoned. */
+  private called: number | null = null
+  private refused = 0
+  /** A place that is next for reasons of the story; while there is work, what is next follows from the work. */
+  private point: { x: number; z: number; y: number } | null = null
 
-  const keeper = ctx.cast({ id: keeperStory.id, name: keeperStory.name, look: strangerLook(createRng(keeperStory.id)), x: -1.9, z: 4.4, face: [0, 12] })
+  constructor(private readonly ctx: Ctx) {
+    const { form, tale } = ctx
+    const seed = tale.seed
+    const rng = createRng(seed).fork('hanging garden')
+    this.list = [form.lesson, ...form.terraces]
+    this.lays = this.list.map((t, k) => layOf(k, t.pools, t.gates))
+    const [grown, last] = [gardensOf(seed, this.list.length), this.list.length - 1]
+    this.gardens = [grown[last] as Garden, ...grown.slice(0, last)]
 
-  // Helpers -----------------------------------------------------------------------------
-  const leverName = (j: number): { lever: (typeof LEVERS)[number]['name'] } => ({ lever: LEVERS[j]!.name })
-  const basinName = (o: number): { basin: (typeof BASINS)[number]['name'] } => ({ basin: BASINS[o]!.name })
-
-  const ring = async (bay: Bay, before: readonly number[], after: readonly number[]): Promise<void> => {
-    bell.prop.ring()
-    sound.play('bell', { x: bell.object.position.x, z: bell.object.position.z })
-    keeper.gesture('work')
-    bay.hideChange()
-    await story.wait(0.45)
-    bay.setLevel(after, 1.5)
-    sound.play('pour', { x: ctx.at(bay.x, bay.z).x, z: ctx.at(bay.x, bay.z).z, strength: 0.7 })
-    await story.wait(1.55)
-    bay.showChange(before, after)
-  }
-
-  const shotOf = (bay: Bay): { from: [number, number, number]; to: [number, number, number]; fov: number; ease: number } => {
-    const [fx, fz] = bay.spot(1.15, 5.7)
-    const [tx, tz] = bay.spot(0, -0.9)
-    return { from: [fx, 4.15, fz], to: [tx, 1.42, tz], fov: 43, ease: 1 }
-  }
-  const standAt = (bay: Bay, j: number): { x: number; z: number; face: [number, number] } => {
-    const [x, z] = bay.spot(bay.leverX(j) - 0.16, DEPTH.person)
-    const [fx, fz] = bay.spot(bay.leverX(j) - 0.16, DEPTH.columns)
-    return { x, z, face: [fx, fz] }
-  }
-  const besides = async (bay: Bay): Promise<void> => {
-    const [x, z] = bay.spot(-2.55, 1.5)
-    const [fx, fz] = bay.spot(0, -1)
-    const w = ctx.at(x, z)
-    await keeper.walkTo({ x: w.x, z: w.z })
-    keeper.face(ctx.at(fx, fz))
-  }
-
-  /** Hands on one engine: keeps levers, notebook and buttons in step with one another. */
-  const open = (bay: Bay, plan: () => Plan, rounds: () => Round[], edit: NotebookProps['edit'], start?: number[]): Hands => new Hands(ctx, bay, plan, rounds, edit, shotOf(bay), (j) => standAt(bay, j), start)
-
-  // The lesson --------------------------------------------------------------------------
-  const learnTogether = async (bay: Bay): Promise<void> => {
-    const e = bay.engine
-    let level = e.start.slice()
-    let plan = blankPlan(e)
-    const rounds: Round[] = []
-    const desk = open(bay, () => plan, () => rounds, {
-      pipe: (o, j, sign) => {
-        plan = { ...plan, pipe: plan.pipe.map((row, i) => (i === o ? row.map((v, k) => (k === j ? sign : v)) : row)) }
-        desk.refresh()
-      },
-      own: (o, own) => {
-        plan = { ...plan, own: plan.own.map((v, i) => (i === o ? own : v)) }
-        desk.refresh()
-      },
-      join: () => {},
+    // Stone, from the road upwards.
+    const pools = this.list.map((t) => t.rest.map(() => steppedPool()))
+    const decks = this.lays.map((lay, k) => this.deck(lay, pools[k] as SteppedPool[], this.lays[k - 1], TRIMS[(this.gardens[k] as Garden).id]))
+    const top = this.lays[last] as Lay
+    const crown = gardenTerrace({
+      half: HALF, front: CROWN.front, back: CROWN.back, foot: CROWN.top, drop: RISE, pools: [], sand: CROWN.back - 0.6,
+      gaps: [[STAIRS.x * top.up, STAIRS.gap]], taps: top.gates, pours: poursInto(top), trim: PAINT.gold,
     })
-    const stroke = async (wanted: readonly number[], hint: () => Promise<void>): Promise<void> => {
-      for (;;) {
-        await desk.pressed('ring')
-        if (desk.levers.every((u, j) => Math.abs(u) === Math.abs(wanted[j] as number))) break
-        await hint()
-      }
-      const after = flow(e, level, desk.levers)
-      rounds.push({ levers: desk.levers.slice(), before: level, after })
-      await ring(bay, level, after)
-      level = after
-      desk.refresh()
-    }
-    const truth = truePlan(e)
-    const order = [0, 1].map((o) => ({ o, j: (truth.pipe[o] as number[]).findIndex((v) => v !== 0) })).sort((a, b) => a.o - b.o)
-    for (const [n, { o, j }] of order.entries()) {
-      story.bark(keeper, trBoth(n === 0 ? SAY.lessonOne : SAY.lessonOther, leverName(j)), 60)
-      await stroke([0, 1].map((k) => (k === j ? NOTCHES : 0)), async () => story.bark(keeper, trBoth(SAY.notYet, leverName(j)), 6))
-      story.bark(keeper, trBoth(SAY.lessonDraw, basinName(o)), 60)
-      await story.until(() => plan.pipe[o]?.[j] === truth.pipe[o]?.[j])
-      sound.play('chalk')
-    }
-    story.bark(keeper, SAY.lessonWait, 60)
-    await stroke([0, 0], async () => story.bark(keeper, SAY.notStill, 6))
-    const leaking = truth.own.indexOf('leaks')
-    story.bark(keeper, trBoth(SAY.lessonLeak, basinName(leaking)), 60)
-    await story.until(() => plan.own[leaking] === 'leaks')
-    sound.play('chalk')
-    desk.close()
-    bay.hideChange()
-    bay.reveal()
-    await story.say(keeper, SAY.lessonDone, { gesture: 'point' })
-    bay.release(0.5)
+    ctx.put(crown, 0, CROWN.z, 0, CROWN.top)
+    this.decks = [...decks, crown]
+    ctx.put(cliffs(seed), 0, 0)
+    const first = this.lays[0] as Lay
+    ctx.put(stairs({ width: PORCH.width, height: first.top }), 0, first.z + FRONT)
+    for (const lay of this.lays) ctx.put(stairs({ width: STAIRS.width, height: RISE, trim: PAINT.gold }), STAIRS.x * lay.up, lay.z + WALL_Z, 0, lay.top)
+    this.doors = this.lays.map((lay) => this.door(lay))
+
+    // What grew here, and what will.
+    this.stumps = this.lays.map((lay, k) => {
+      const spots = [-1, 1].flatMap((s) => Array.from({ length: 6 }, (_, i): Spot => [s * (HALF - 1.02 + rng.range(-0.3, 0.3)), BEDS[0] + 1 + i * 1.75 + rng.range(-0.5, 0.5)]))
+      const dead = witheredBeds(seed + k, spots)
+      ctx.add(dead, 0, lay.z, lay.top)
+      ctx.put(beds(BEDS[0], BEDS[1]), 0, lay.z, 0, lay.top)
+      return dead
+    })
+    this.leaves = this.decks.map((_, k) => {
+      const lay = this.lays[k]
+      const xs = k === 0 ? [-16.4, -13.4, -10.4, 10.4, 13.4, 16.4] : [-12.4, -9.9, 9.9, 12.4]
+      const hanging = curtains(xs, RISE - 0.2, seed + k, k)
+      ctx.add(hanging, 0, lay ? lay.z + FRONT + 0.1 : CROWN.z + CROWN.front + 0.1, lay ? lay.top : CROWN.top)
+      return hanging
+    })
+    this.greens = new Greens(seed, this.lays.map((lay, k) => ({ lay, garden: (this.gardens[k] as Garden).id, wish: (this.list[k] as Terrace).wish })))
+    ctx.add(this.greens.object, 0, 0)
+    for (let k = 0; k <= this.lays.length; k++) this.green(k, 0)
+
+    // The water at the top, and where it arrives at the bottom.
+    this.frog = ctx.put(scaled(sluice({ color: PAINT.crimson }), 3), 0, CROWN.z + CROWN.frog, 0, CROWN.top).prop
+    const [from, to] = [CROWN.frog + 1, CROWN.front - 1.2]
+    this.race = ctx.put(channel({ length: to - from, width: 3.2, seed }), 0, CROWN.z + (from + to) / 2, 0, CROWN.top).prop
+    const shore = first.z + FRONT
+    this.troughs = [-7.2, 7.2].map((x) => ctx.put(basin({ radius: 2, height: 0.5 }), x, shore + 1.9).prop)
+    this.drinking = ctx.fold({ id: 'cistern.trough', x: 7.2, z: shore + 1.9, radius: 2.65, manner: 'drink', open: () => false })
+    this.resting = ctx.fold({ id: 'cistern.shade', x: 12.5, z: shore + 3.4, radius: 1.7, manner: 'rest' })
+
+    // Everything that moves on the terraces. The practice is played by the same rules, but nobody keeps its record.
+    let lesson = arrive([form.lesson])
+    this.works = this.lays.map((lay, k) => {
+      const t = this.list[k] as Terrace
+      const brain: Brain = k === 0
+        ? { t, state: () => lesson, act: (a) => void (lesson = actOn([form.lesson], lesson, a, 0)) }
+        : { t, state: () => ctx.state(), act: (a) => void ctx.act(a) }
+      ctx.vista({ x: 0, z: lay.z + 7.8, half: [18.5, 3.8], y: lay.top, to: [0, lay.z - 1], back: 9, rise: 2.4, pitch: -0.38 })
+      for (const x of lay.pumps) ctx.perch(x, lay.z + PULLEY.z, lay.top + PULLEY.high + 0.24)
+      return new TerraceWorks(ctx, brain, decks[k] as GardenTerrace, pools[k] as SteppedPool[], lay, this.decks[k + 1] as GardenTerrace, { siphons: form.siphons, pours: poursInto(lay), seed: seed + k })
+    })
+    const rope = this.rope()
+    this.great = rope.grip
+    this.helping = rope.helping
+
+    // The people.
+    this.words = KEEPERS[seed % KEEPERS.length] as (typeof KEEPERS)[number]
+    this.keeperAt = [1.4, shore - 1.9]
+    this.keeper = ctx.cast({
+      id: this.words.id, name: this.words.name,
+      look: { ...strangerLook(rng), headwear: 'brim', headColor: PAINT.lemon, headTrim: PAINT.crimson, garment: 'coat', garmentColor: PAINT.jade, garmentTrim: PAINT.gold, scarf: PAINT.coral, cape: null, pack: 'satchel' },
+      x: this.keeperAt[0], z: this.keeperAt[1], lift: first.top + 0.2, face: [0, shore + 20],
+    })
+    this.crew = new Crew(ctx, seed, this.lays, this.lays[ctx.known ? 1 : 0] as Lay)
+    ctx.ask(this.crew.foreman, { willing: () => this.trying(), asked: () => this.asked() })
+    ctx.onTick((dt) => this.beats.tick(dt))
+    ctx.onFrame(() => this.lead())
   }
 
-  // One engine --------------------------------------------------------------------------
-  const work = async (bay: Bay, index: number): Promise<void> => {
-    const e = bay.engine
-    const log = (): State['logs'][number] => ctx.state().logs[index]!
-    await story.say(keeper, purposes[index]!.intro)
-    const desk = open(bay, () => log().plan, () => log().tries, {
-      pipe: (o, j, sign) => {
-        ctx.act({ do: 'pipe', basin: o, lever: j, sign })
-        sound.play('chalk')
-        desk.refresh()
+  private get current(): TerraceWorks {
+    return this.works[Math.min(this.k, this.works.length - 1)] as TerraceWorks
+  }
+
+  /** The player may still find out things here. */
+  private trying(): boolean {
+    const w = this.current
+    return this.k < this.works.length && w.open && w.calm && w.brain.state().phase === 'try'
+  }
+
+  // The story -------------------------------------------------------------------------------
+
+  async play(): Promise<void> {
+    const { ctx, keeper } = this
+    const { herd, story } = ctx
+    const [, z] = this.keeperAt
+    ctx.mood('calm')
+    if (ctx.known) this.wake(0)
+    // The animals lie down in the shade of the wall and wait for water.
+    for (const b of herd.beasts) herd.send(b, this.resting)
+    this.point = { x: 0, z, y: 1.2 + RISE }
+    await story.until(() => ctx.near(0, z, 24))
+    void story.say(keeper, this.words.hail, { gesture: 'wave', tone: 'shout' })
+    await story.until(() => this.works[0]?.here() !== null)
+    if (ctx.known) this.lets(() => this.goAhead(0))
+    else await this.practise()
+    for (let k = 1; k < this.list.length; k++) await this.terrace(k)
+    await this.release()
+  }
+
+  awake(): void {
+    this.works.forEach((_, k) => this.wake(k))
+    this.flood(1)
+    this.green(this.lays.length, 1)
+    this.crew.seatAt(this.lays[1] as Lay)
+  }
+
+  /** The lowest terrace: the keeper shows every gesture once, then steps aside. Nothing here is recorded. */
+  private async practise(): Promise<void> {
+    const { ctx, keeper, words } = this
+    const { story, form } = ctx
+    const w = this.current
+    const { lay } = w
+    const { lesson, siphons } = form
+    const { a, b, c } = lessonPools(lesson)
+    const pool = (o: number) => (): THREE.Vector3 => w.world(lay.pools[o] as number, 0, -0.4)
+    this.point = null
+    ctx.mood('work')
+    await story.say(keeper, words.opening[0], { gesture: 'sweep', to: pool(1) })
+
+    // First a stroke with every gate shut.
+    void story.say(keeper, words.opening[1])
+    await this.strokes(w, [0, 0])
+    void story.say(keeper, trBoth(SAY.quiet, { a: poolName(lesson, a), b: poolName(lesson, b) }), { gesture: 'point', to: pool(a) })
+    await story.wait(1.6)
+    if (siphons) {
+      // What one loses, the other gains.
+      await story.say(keeper, SAY.runs, { gesture: 'point', to: pool(b) })
+      await this.tie(w, ID.runner(0, a), b, (lay.pools[a] as number) + RUNNER, RIM_Z)
+    } else {
+      const telling = async (): Promise<void> => {
+        await story.say(keeper, SAY.damp, { gesture: 'here', to: pool(a) })
+        await story.wait(1.2)
+        await story.say(keeper, SAY.fresh, { gesture: 'point', to: pool(b) })
+      }
+      await Promise.all([this.crew.plant(w, 'tree', a), this.crew.plant(w, 'jar', b), telling()])
+    }
+
+    // Then one gate alone, wide open, and a rope along the pipe this shows.
+    await this.strokes(w, [2, 0])
+    void story.say(keeper, trBoth(SAY.alone, { gate: gateName(lesson, 0), c: bigOnlyFrench(poolName(lesson, c)) }), { gesture: 'point', to: pool(c) })
+    await story.wait(1.4)
+    await this.tie(w, ID.coil(0, 0), c, (lay.gates[0] as number) + COIL.beside, COIL.z)
+
+    // The other gate is the player's.
+    const gate = lay.gates[1] as number
+    const bar = (): THREE.Vector3 => w.world(gate, BAR.z, BAR.high)
+    void story.say(keeper, SAY.yours, { gesture: 'point', to: bar })
+    await story.wait(1)
+    w.open = true
+    this.lets(() => this.walk([-lay.up * 9.2, lay.z - 6.6]))
+    const proven = await this.proof(w, bar, a)
+    ctx.proven(proven)
+    await this.dig()
+    void story.say(keeper, SAY.steer, { gesture: 'sweep', to: pool(1) })
+    await this.steer()
+    void story.say(keeper, reached(lesson, w.brain.state().level) ? SAY.there : SAY.close, { gesture: 'clap', tone: 'joy', to: pool(1) })
+    await story.wait(2.4)
+    void story.say(keeper, SAY.upwards, { gesture: 'point', to: () => w.world(lay.up * STAIRS.x, WALL_Z, RISE + 1) })
+    await story.wait(0.8)
+    this.lets(() => this.goAhead(0))
+  }
+
+  /** The diggers of the practice know where its pipes run, and only dig once the ropes say so too. After a few goes the keeper lends a hand; then this place measures nobody. */
+  private async proof(w: TerraceWorks, bar: () => THREE.Vector3, pool: number): Promise<boolean> {
+    const { ctx, keeper } = this
+    const { story, form } = ctx
+    for (let go = 1; go < PRACTICE_GOES; go++) {
+      await story.until(() => this.called !== null || this.refused >= go)
+      if (this.called !== null) return true
+      void story.say(keeper, SAY.notYet, { gesture: 'point', tone: 'refusal', to: bar })
+    }
+    await story.until(() => this.called !== null || this.refused >= PRACTICE_GOES)
+    if (this.called !== null) return true
+    w.open = false
+    void story.say(keeper, trBoth(SAY.letMe, { gate: bigOnlyFrench(gateName(form.lesson, 1)), a: poolName(form.lesson, pool) }))
+    if (!w.coils[1]?.tied.includes(ID.post(0, pool))) await this.tie(w, ID.coil(0, 1), pool, (w.lay.gates[1] as number) + COIL.beside, COIL.z)
+    this.crew.ready(true)
+    this.called = ctx.clock()
+    return false
+  }
+
+  /** One terrace that counts. The keeper says the same whatever comes out of it. */
+  private async terrace(k: number): Promise<void> {
+    const { ctx, keeper } = this
+    const { story } = ctx
+    const w = this.works[k] as TerraceWorks
+    const garden = this.gardens[k] as Garden
+    await story.until(() => w.here() !== null)
+    this.k = k
+    this.point = null
+    if (k > 1) ctx.act({ do: 'climb' })
+    ctx.mood('work')
+    w.open = true
+    void story.say(keeper, garden.dry, { gesture: 'sweep', to: () => w.world(-w.lay.up * HALF, 2, 0.5) })
+    await story.until(() => this.called !== null)
+    await this.dig()
+    await this.steer()
+    void story.say(keeper, garden.green, { gesture: 'clap', tone: 'joy', to: () => w.world(0, 0) })
+    await story.wait(1.8)
+    this.lets(() => this.goAhead(k))
+  }
+
+  /** The crew has been beckoned and gets up. While it can still be called back, nothing is settled. */
+  private async dig(): Promise<void> {
+    const { ctx } = this
+    const { story } = ctx
+    const w = this.current
+    await story.until(() => this.called !== null && ctx.clock() >= this.called)
+    this.called = null
+    w.open = false
+    w.brain.act({ do: 'dig' })
+    // The keeper steps out of the sand and to the foot of the stairs, whatever becomes of the water.
+    this.lets(() => this.walk([w.lay.up * 13.2, w.lay.z - 6.2]))
+    await this.crew.dig(w)
+    w.open = true
+  }
+
+  /** Until the strokes are spent or the water stands where it should; then the terrace turns green in any case. */
+  private async steer(): Promise<void> {
+    const { ctx } = this
+    const { story } = ctx
+    const w = this.current
+    const { lay } = w
+    await story.until(() => w.log?.ended !== null)
+    w.open = false
+    await story.until(() => w.calm)
+    await story.wait(0.9)
+    w.finish()
+    ctx.mood('wonder')
+    const { k } = this
+    this.beats.over(5.5, (u) => this.green(k, u), 0.7)
+    ctx.bloom(0, lay.z, 34, 0.5)
+    ctx.pigment(-lay.up * 15.5, lay.z + 1, lay.top + 0.9)
+  }
+
+  /** The great rope at the top, too heavy for one; then all the water comes down through the garden and out into the desert. */
+  private async release(): Promise<void> {
+    const { ctx, keeper, words, great } = this
+    const { story, herd } = ctx
+    const deck = (x: number, z: number, y = 0): THREE.Vector3 => ctx.at(x, CROWN.z + z, CROWN.top + y)
+    this.k = this.lays.length
+    this.point = { x: CROWN.rope, z: CROWN.z + 1.5, y: CROWN.top + 1 }
+    await story.until(() => Math.abs(ctx.me()[1] - CROWN.z) < 8 && ctx.player.position.y > deck(0, 0, -0.5).y)
+    ctx.mood('tension')
+    void story.say(keeper, words.closing[0], { to: () => deck(0, 14, -2) })
+    // One pair of hands is not enough, and the keeper shows it.
+    await this.walk([CROWN.rope - TOGETHER, CROWN.z + haulFrom(0)])
+    const helper: HandsOn = {
+      pose: ({ figure }) => {
+        for (const [i, side] of (['right', 'left'] as const).entries()) figure.reach[side] = (this.helping[i] as THREE.Object3D).getWorldPosition(new THREE.Vector3())
+        figure.motion.strain = -1
       },
-      own: (o, own: Own) => {
-        ctx.act({ do: 'own', basin: o, own })
-        sound.play('chalk')
-        desk.refresh()
-      },
-      join: (from, to, on) => {
-        ctx.act({ do: 'join', from, to, on })
-        sound.play('chalk')
-        desk.refresh()
+    }
+    keeper.busy = helper
+    const drop = ctx.onTick(() => {
+      const p = ctx.at(CROWN.rope - TOGETHER, CROWN.z + haulFrom(great.value))
+      keeper.hold = { x: p.x, z: p.z, yaw: -ctx.turn(0) }
+    })
+    await story.wait(1.6)
+    void story.say(keeper, words.closing[1], { gesture: 'nod', tone: 'question' })
+    await story.until(() => great.value > 0.995)
+    drop()
+    keeper.hold = null
+    keeper.busy = null
+    ctx.contact(deck(0, CROWN.frog + 1, 1), { weight: 1, stuff: 'water', lands: true })
+    ctx.mood('wonder')
+    // Once, the whole garden from above, with the desert behind it.
+    story.picture({ from: [-13, CROWN.top + 15, CROWN.z - 7], to: [1, 3, 14], fov: 56, ease: 3 })
+    this.beats.over(7, (u) => this.flood(u), 0.4)
+    this.beats.over(4, (u) => this.green(this.lays.length, u), 1)
+    for (const b of herd.beasts) herd.send(b, this.drinking)
+    ctx.bloom(0, 0, 90, 1)
+    keeper.gesture('cheer')
+    await story.wait(9)
+    story.picture(null)
+    keeper.gesture('bow')
+    ctx.pigment(0, CROWN.z + 5, CROWN.top + 1)
+    this.point = null
+    await story.wait(1.5)
+  }
+
+  // What the hands ask for ------------------------------------------------------------------
+
+  /** The player beckons the foreman: up they get, or down again within a moment. */
+  private asked(): 'nod' | 'refuse' | 'shrug' {
+    const { crew } = this
+    const w = this.current
+    if (this.called !== null) {
+      this.called = null
+      crew.ready(false)
+      return 'shrug'
+    }
+    const plan = w.log?.plan
+    // Without a rope nobody knows where to dig.
+    if (!plan?.pipe.some((row) => row.some(Boolean))) return 'shrug'
+    if (this.k === 0 && !comparePlans(w.brain.t, plan).exact) {
+      this.refused++
+      return 'refuse'
+    }
+    this.called = this.ctx.clock() + SECOND_THOUGHTS
+    crew.ready(true)
+    return 'nod'
+  }
+
+  /** Where Plume goes when somebody seems lost: never to a solution, only to what one can do next. */
+  private lead(): void {
+    const { ctx } = this
+    const w = this.current
+    if (this.point || this.k >= this.works.length || !w.open) {
+      ctx.lead(this.point)
+      return
+    }
+    const { lay, log } = w
+    const on = (x: number, z: number, y: number): void => ctx.lead({ x, z: lay.z + z, y: lay.top + y })
+    if (!log || w.brain.state().phase === 'steer') on(lay.pumps[0] as number, YOKE.z, YOKE.high)
+    else if (this.k === 0 && log.tries.length < 3) on(lay.gates[1] as number, BAR.z, BAR.high)
+    else if (log.tries.length === 0) on(lay.pumps[0] as number, YOKE.z, YOKE.high)
+    else if (!log.plan.pipe.some((row) => row.some(Boolean))) on((lay.gates[1] as number) + COIL.beside, COIL.z, 0.8)
+    else ctx.lead({ at: () => this.crew.foreman.position })
+  }
+
+  // The keeper ------------------------------------------------------------------------------
+
+  /** Something that goes on beside the story, and ends with it. */
+  private lets(play: () => Promise<void>): void {
+    this.ctx.story.aside(play)
+  }
+
+  /** Walks somewhere on the terrace the keeper is on, around its pools; x and z of the place. */
+  private async walk(to: Spot, pace = 2.4): Promise<void> {
+    const from = this.keeperAt
+    this.keeperAt = to
+    const lay = this.lays.find((l) => from[1] < l.z + FRONT && from[1] > l.z - BACK)
+    const way = lay ? around(lay, [from[0], from[1] - lay.z], [to[0], to[1] - lay.z]).map(([x, z]): Spot => [x, z + lay.z]) : [to]
+    await this.keeper.walkTo(way.map(([x, z]) => this.flat(x, z)), pace)
+  }
+
+  /** Opens every gate as told, then works the pump. */
+  private async strokes(w: TerraceWorks, gates: readonly number[]): Promise<void> {
+    const { keeper } = this
+    const { lay } = w
+    for (const [j, u] of gates.entries()) {
+      if (u === 0) continue
+      const x = lay.gates[j] as number
+      await this.walk([x, lay.z + BAR.z + BAR.stand])
+      await keeper.haul(w.bars[j] as Haul, u)
+      this.keeperAt = [x, lay.z + BAR.z + BAR.stand + BAR.notch * u]
+    }
+    const x = lay.pumps[0] as number
+    await this.walk([x, lay.z + YOKE.z + YOKE.stand + 0.4])
+    await keeper.haul(w.yokes[0] as Haul, 1)
+    this.keeperAt = [x, lay.z + YOKE.z + YOKE.stand + YOKE.pull]
+    await this.ctx.story.until(() => w.calm)
+  }
+
+  /** Leads a rope from a coil to the post of a pool. */
+  private async tie(w: TerraceWorks, id: string, pool: number, x: number, z: number): Promise<void> {
+    const { lay } = w
+    const coil = [...w.coils, ...w.runners].find((c) => c.id === id)
+    if (!coil) return
+    await this.walk([x + 0.4, lay.z + z - 0.7])
+    await this.keeper.tie(coil, w.posts[pool] as TerraceWorks['posts'][number], 2.4)
+    this.keeperAt = [(lay.pools[pool] as number) + 0.3, lay.z + RIM_Z - 0.7]
+  }
+
+  /** Up the stairs, through the wicket, and to a place beside the arrival from where the next terrace is in view. The crew follows. */
+  private async goAhead(k: number): Promise<void> {
+    const { ctx, keeper } = this
+    const lay = this.lays[k] as Lay
+    const next = this.lays[k + 1]
+    const [foot] = upstairs(lay) as [Spot]
+    // On a later visit the crew is already waiting on the first terrace that counts.
+    if (next && (k > 0 || !ctx.known)) this.beats.after(3, () => this.crew.climb(next))
+    await this.walk([foot[0], foot[1] + lay.z], 2.8)
+    await keeper.walkTo(this.flat(foot[0], lay.z + WALL_Z + 0.35), 2.6)
+    keeper.gesture('sweep')
+    this.doors[k]?.(0.9)
+    await ctx.story.wait(0.6)
+    this.point = { x: foot[0], z: lay.z + WALL_Z - 1.4, y: lay.top + RISE + 1 }
+    const at: Spot = next ? [-next.up * 12.6, next.z + 9.7] : [CROWN.rope - TOGETHER - 1, CROWN.z + 4.6]
+    await keeper.walkTo([this.flat(foot[0], lay.z + WALL_Z - 2.1), this.flat(...at)], 2.4)
+    this.keeperAt = at
+    keeper.face(() => ctx.player.position)
+  }
+
+  // Doors, leaves, water ----------------------------------------------------------------------
+
+  /** A terrace as it is on a later visit. */
+  private wake(k: number): void {
+    this.works[k]?.awaken()
+    this.green(k, 1)
+    this.doors[k]?.(0)
+  }
+
+  private green(k: number, value: number): void {
+    this.greens.grow(k, value)
+    const hanging = this.leaves[k]
+    if (hanging) {
+      hanging.visible = value > 0.02
+      hanging.scale.y = Math.max(0.02, smoothstep(0.1, 0.95, value))
+    }
+    const dead = this.stumps[k]
+    if (dead) dead.visible = value < 0.22
+  }
+
+  /** The great sluice open, 0 to 1: the wave reaches one terrace after the other and arrives in the troughs below. */
+  private flood(u: number): void {
+    const n = this.decks.length
+    const wave = (i: number): number => smoothstep(i / (n + 2), (i + 1.6) / (n + 2), u)
+    this.frog.setOpen(1, Math.min(1, u * 5))
+    this.race.setFlow(wave(0))
+    this.decks.forEach((d, k) => {
+      // What already trickles over the walls swells when the wave comes by.
+      const i = n - 1 - k
+      d.setChannel(1)
+      d.setPour(i === 0 ? wave(0.6) : lerp(TRICKLE, 1, wave(i)))
+    })
+    for (const t of this.troughs) t.setLevel(0.9 * wave(n))
+  }
+
+  private rope(): { grip: Haul; helping: readonly THREE.Object3D[] } {
+    const { ctx } = this
+    const bar = handle(PAINT.gold, 2.7, 1.7)
+    const line = new Ropes(1, 0.05, 60, PAINT.crimson)
+    const hand = (x: number): THREE.Object3D => {
+      const o = new THREE.Object3D()
+      o.position.set(x, 0, 0)
+      bar.object.add(o)
+      return o
+    }
+    const yard = new THREE.Group()
+    yard.add(bar.object, line.mesh)
+    ctx.add(yard, 0, CROWN.z, CROWN.top)
+    // The rope runs into the brow of the frog.
+    const brow = new THREE.Vector3(1.9, 5.7, CROWN.frog + 1.2)
+    const end = new THREE.Vector3()
+    const grip = ctx.grip({
+      id: ID.great,
+      stance: (v) => ({ x: CROWN.rope + TOGETHER, z: CROWN.z + haulFrom(v), yaw: 0 }),
+      right: hand(TOGETHER + 0.2),
+      left: hand(TOGETHER - 0.2),
+      effort: 'pull',
+      value: 0,
+      min: 0,
+      max: 1,
+      speed: 0.3,
+      reach: 2,
+      stuff: 'wood',
+      weight: 0.9,
+      enabled: () => this.k >= this.works.length,
+      moved: (v) => {
+        bar.object.position.set(CROWN.rope, 1.02, haulFrom(v) - 0.56)
+        line.span(0, end.copy(bar.object.position).setY(1.1), brow, 0.16 * (1 - v))
+        this.frog.setOpen(v, smoothstep(0.35, 1, v) * 0.5)
       },
     })
-    desk.offer('try')
-    for (;;) {
-      const action = await desk.pressed('ring', 'settle', 'plan')
-      if (action === 'settle') {
-        const s = ctx.act({ do: 'settle' })
-        bay.hideChange()
-        bay.setLevel(s.level, 0.9)
-        sound.play('pour', { strength: 0.4 })
-        continue
+    return { grip, helping: [hand(-TOGETHER + 0.2), hand(-TOGETHER - 0.2)] }
+  }
+
+  /** The wicket at the head of the stairs that lead up from a terrace. */
+  private door(lay: Lay): (seconds: number) => void {
+    const { ctx } = this
+    const [x, z, y] = [STAIRS.x * lay.up, lay.z + WALL_Z - 0.55, lay.top + RISE]
+    const { prop } = ctx.put(wicket(STAIRS.gap - 0.5), x, z, 0, y)
+    const free = ctx.block({ x, z, half: [STAIRS.gap / 2, 0.12], bottom: y - 0.4, top: y + 1.1 })
+    let shut = true
+    return (seconds) => {
+      if (!shut) return
+      shut = false
+      free()
+      const turn = (u: number): void => prop.setOpen(smoothstep(0, 1, u))
+      if (seconds === 0) {
+        turn(1)
+        return
       }
-      if (action === 'plan') {
-        const seals = await story.seal(SAY.sure)
-        ctx.act({ do: 'plan', seals })
-        break
-      }
-      if (log().tries.length >= TRY_ROUNDS) {
-        story.bark(keeper, SAY.empty)
-        continue
-      }
-      const before = ctx.state().level
-      const s = ctx.act({ do: 'ring', levers: desk.levers.slice() })
-      desk.busy(true)
-      await ring(bay, before, s.level)
-      desk.busy(false)
-      if (log().tries.length === TRY_ROUNDS - 2) story.bark(keeper, SAY.low)
-      if (log().tries.length === TRY_ROUNDS) story.bark(keeper, SAY.empty)
+      this.beats.over(seconds, turn)
+      ctx.hear('wicket', ctx.at(x, z, y + 0.6), 0.6)
     }
-
-    bay.hideChange()
-    story.bark(keeper, SAY.reveal)
-    keeper.gesture('work')
-    desk.rest()
-    bay.setLevel(ctx.state().level, 1.2)
-    await story.wait(0.7)
-    bay.reveal()
-    sound.play('sand')
-    await story.wait(1.7)
-    desk.truth(truePlan(e))
-    bay.ribbons(true)
-    story.bark(keeper, index === 0 ? SAY.steer : SAY.steerAgain, 9)
-    desk.offer('steer', STEER_ROUNDS)
-    while (log().ended === null) {
-      await desk.pressed('ring')
-      const before = ctx.state().level
-      const s = ctx.act({ do: 'ring', levers: desk.levers.slice() })
-      desk.busy(true)
-      await ring(bay, before, s.level)
-      desk.offer('steer', STEER_ROUNDS - log().steering.length)
-      desk.busy(false)
-    }
-    const { level } = ctx.state()
-    const there = reached(e, level)
-    await story.wait(0.5)
-    desk.close()
-    bay.hideChange()
-    if (!there) bay.setLevel(e.target, 1.6)
-    sound.play(there ? 'confirm' : 'valve')
-    await story.say(keeper, there ? SAY.there : SAY.near, { gesture: there ? 'cheer' : 'work' })
-    bay.release(1)
-    poolWanted = (index + 1) / form.engines.length
-    ctx.bloom(bay.x, bay.z, 4.5, 0.6)
-    ctx.pigment(...bay.spot(2.1, 2.4))
-    ctx.act({ do: 'next' })
-    await story.say(keeper, purposes[index]!.thanks)
   }
 
-  // The whole visit ---------------------------------------------------------------------
-  const greet = async (k: Actor): Promise<void> => {
-    let greeted = false
-    ctx.interact({ id: 'keeper', x: -1.9, z: 4.4, y: 1.5, label: SAY.talk, kind: 'talk', reach: 3.2, enabled: () => !greeted, use: () => (greeted = true), priority: 2 })
-    await story.until(() => ctx.player.shown.distanceTo(k.position) < 17)
-    story.bark(k, keeperStory.hail)
-    k.gesture('wave')
-    await story.until(() => greeted)
-    story.frame(k)
-    await story.say(k, keeperStory.opening[0])
-    await story.say(k, keeperStory.opening[1])
-    await story.say(k, keeperStory.opening[2], { gesture: 'point' })
-    story.look(null)
+  private deck(lay: Lay, pools: readonly SteppedPool[], below: Lay | undefined, trim: string): GardenTerrace {
+    const deck = gardenTerrace({
+      half: HALF, front: FRONT, back: BACK, foot: lay.top, drop: RISE, sand: SAND, trim,
+      pools: lay.pools.map((x, o) => ({ x, pool: pools[o] as SteppedPool })),
+      gaps: [below ? [STAIRS.x * below.up, STAIRS.gap] : [0, PORCH.gap]],
+      taps: below?.gates ?? [],
+      pours: below ? poursInto(below) : [-7.2, 7.2],
+      stones: lay.gates.map((x) => [x + COIL.beside, COIL.z]),
+    })
+    this.ctx.put(deck, 0, lay.z, 0, lay.top)
+    return deck
   }
 
-  const stepUp = async (bay: Bay): Promise<void> => {
-    const [x, z] = bay.spot(0, DEPTH.person)
-    let ready = false
-    const gone = ctx.interact({ id: `bay${bays.indexOf(bay)}`, x, z, y: 1.5, label: SAY.stepUp, kind: 'hand', reach: 2.4, enabled: () => !ready, use: () => (ready = true), priority: 1 })
-    const walking = besides(bay)
-    const tag = ctx.tag(() => ctx.at(x, z, 2.3), SAY.stepUp, 'goal')
-    await story.until(() => ready)
-    tag.remove()
-    gone()
-    await walking
-  }
-
-  return {
-    play: async () => {
-      await greet(keeper)
-      sound.mood('work')
-      await stepUp(bays[0]!)
-      await learnTogether(bays[0]!)
-      for (let i = 0; i < form.engines.length; i++) {
-        const bay = bays[i + 1]!
-        if (i > 0) story.bark(keeper, SAY.next)
-        await stepUp(bay)
-        await work(bay, i)
-      }
-      const w = ctx.at(-1.6, 4.4)
-      await keeper.walkTo({ x: w.x, z: w.z })
-      keeper.face(() => ctx.player.shown)
-      keeper.curious = true
-      await story.say(keeper, keeperStory.closing[0], { gesture: 'think' })
-      await story.say(keeper, keeperStory.closing[1], { gesture: 'point' })
-      let pulled = false
-      const gone = ctx.interact({ id: 'wheel', x: 0, z: 3.1, y: 1.4, label: SAY.wheel, kind: 'hand', reach: 2.6, enabled: () => !pulled, stand: [0, 3.75], use: () => (pulled = true), priority: 3 })
-      await story.until(() => pulled)
-      gone()
-      sound.mood('wonder')
-      story.look({ from: [-4.2, 4.6, 13.5], to: [1.2, 0.8, 3], fov: 52, ease: 1.4 })
-      ctx.stand(0, 3.72, [0, 0])
-      ctx.hands(wheel.prop.grips.right, wheel.prop.grips.left)
-      sound.play('valve')
-      const stop = ctx.onFrame((dt) => (turned = Math.min(Math.PI * 1.5, turned + dt * 1.5)))
-      await story.wait(1.4)
-      outWanted = 1
-      sound.play('water', { strength: 1 })
-      ctx.bloom(2.3, 12, 11, 0.85)
-      ctx.bloom(0, 0, 9, 0.6)
-      await story.wait(3.4)
-      stop()
-      ctx.hands(null)
-      story.look(null)
-    },
-    awake: () => {
-      for (const b of bays) {
-        b.reveal()
-        b.release(1)
-      }
-      poolWanted = 1
-      outWanted = 1
-      turned = Math.PI * 1.5
-    },
+  private flat(x: number, z: number): { x: number; z: number } {
+    const p = this.ctx.at(x, z)
+    return { x: p.x, z: p.z }
   }
 }
 
-/** The player's hands on one engine. */
-class Hands {
-  readonly levers: number[]
-  private readonly handle: ConsoleHandle
-  private readonly page: SheetHandle
-  private selected = 0
-  private mode: 'lesson' | 'try' | 'steer' = 'lesson'
-  private laid: Plan | null = null
-  private left = 0
-  private working = false
-
-  constructor(
-    private readonly ctx: Parameters<StageBuilder<Form, State, Action>>[0],
-    private readonly bay: Bay,
-    private readonly plan: () => Plan,
-    private readonly rounds: () => Round[],
-    private edit: NotebookProps['edit'],
-    shot: { from: [number, number, number]; to: [number, number, number]; fov: number; ease: number },
-    private readonly stand: (j: number) => { x: number; z: number; face: [number, number] },
-    start?: number[],
-  ) {
-    this.levers = start ?? Array.from({ length: bay.engine.levers }, () => 0)
-    this.page = ctx.story.sheet({ id: 'cistern', kind: 'cistern-notebook', title: SAY.notebook, dock: 'side', closable: false, props: this.pageProps() as unknown as Record<string, unknown> })
-    this.handle = ctx.console({ ...this.controls(), actions: this.actions(), hint: SAY.hintTry, shot, stand: stand(0) })
-    this.grab(0)
-  }
-
-  /** Waits for one of the buttons; moves levers meanwhile. */
-  async pressed(...ids: string[]): Promise<string> {
-    for (;;) {
-      const event = await this.handle.next()
-      if (event.kind === 'control') {
-        const j = Number(event.id.slice(5))
-        if (this.levers[j] !== event.value) this.ctx.sound.play('lever', { strength: 0.6 })
-        this.levers[j] = event.value
-        this.bay.setLever(j, event.value)
-        this.grab(j)
-      } else if (event.kind === 'action' && !this.working && ids.includes(event.id)) return event.id
-    }
-  }
-
-  offer(mode: 'try' | 'steer', left = 0): void {
-    this.mode = mode
-    this.left = left
-    if (mode === 'steer') this.edit = null
-    this.refresh()
-  }
-
-  busy(on: boolean): void {
-    this.working = on
-    this.refresh()
-  }
-
-  /** Puts every lever back in the middle. */
-  rest(): void {
-    this.levers.fill(0)
-    this.levers.forEach((_, j) => this.bay.setLever(j, 0))
-    this.handle.update(this.controls())
-  }
-
-  /** Shows the builders' plan next to the player's own. */
-  truth(truth: Plan): void {
-    this.laid = truth
-    this.refresh()
-  }
-
-  refresh(): void {
-    this.page.update(this.pageProps() as unknown as Record<string, unknown>)
-    this.handle.update({ ...this.controls(), actions: this.actions(), hint: this.mode === 'steer' ? trBoth({ en: '{hint} {n} left.', fr: '{hint} Encore {n}.' }, { hint: SAY.hintSteer, n: this.left }) : SAY.hintTry })
-  }
-
-  close(): void {
-    this.handle.close()
-    this.page.close()
-  }
-
-  private grab(j: number): void {
-    if (j !== this.selected) {
-      this.selected = j
-      this.handle.update({ stand: this.stand(j) })
-    }
-    this.ctx.hands(this.bay.levers[j]!.prop.grips.right, this.bay.levers[j]!.prop.grips.left)
-  }
-
-  private controls(): Pick<Parameters<ConsoleHandle['update']>[0], 'controls'> {
-    return {
-      controls: this.levers.map((value, j) => ({
-        id: `lever${j}`,
-        at: this.bay.leverPoint(j),
-        label: LEVERS[j]!.name,
-        emblem: LEVERS[j]!.emblem,
-        value,
-        min: -NOTCHES,
-        max: NOTCHES,
-        step: 1,
-        show: (v: number) => ({ en: v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0', fr: v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0' }),
-      })),
-    }
-  }
-
-  private actions(): NonNullable<Parameters<ConsoleHandle['update']>[0]['actions']> {
-    const ring = { id: 'ring', label: SAY.ring, primary: true, disabled: this.working }
-    if (this.mode !== 'try') return [ring]
-    return [ring, { id: 'settle', label: SAY.settle, key: 'mark' as const, disabled: this.working }, { id: 'plan', label: SAY.planDone, disabled: this.working }]
-  }
-
-  private pageProps(): NotebookProps {
-    const { levers, basins } = this.bay.engine
-    return { engine: { levers, basins }, plan: this.plan(), truth: this.laid, rounds: this.rounds(), edit: this.edit }
-  }
+/** How far from the middle of the crown one stands to pull the great rope. */
+function haulFrom(value: number): number {
+  return 1.4 + 2.5 * value
 }

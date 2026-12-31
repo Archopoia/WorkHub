@@ -4,12 +4,18 @@ import { Figure, type Gesture } from '@/engine/figure/Figure'
 import type { FigureLook } from '@/engine/figure/look'
 import { Guide, type Waypoint } from '@/engine/player/Guide'
 import { floorUnder, MOVEMENT, pushOut, turnTowards, wrap } from '@/engine/player/Mover'
+import { skirt } from '@/engine/player/skirt'
 import { freeHands, goesBackwards, stepInto, type HandsOn, type Stance, type Worker } from '@/engine/player/stance'
 import type { Text } from '@/i18n/text'
 import { clamp } from '@/world/noise'
 import { Haul } from './hands/Haul'
 import { Item, type Socket } from './hands/Item'
 import { Rope, type Coil, type Post } from './hands/Rope'
+
+/** Radius of somebody's body, metres. */
+const BODY = 0.3
+/** Seconds without headway before somebody pushes through whatever holds them up. */
+const PATIENCE = 3
 
 export interface ActorSpec {
   id: string
@@ -56,6 +62,11 @@ export class Actor implements Worker {
   private readonly velocity = new THREE.Vector3()
   private fall = 0
   private stuck = 0
+  /** Least way that was left so far on this walk, and for how long it has not become less. */
+  private closest = Infinity
+  private held = 0
+  /** Seconds during which nothing stops them. */
+  private through = 0
 
   constructor(
     private readonly world: World,
@@ -97,9 +108,12 @@ export class Actor implements Worker {
   walkTo(points: Waypoint | readonly Waypoint[], pace = 1.6, arrive = 0.3): Promise<void> {
     this.stand()
     this.leader = null
-    this.pace = this.laden ? Math.min(pace, 1.5) : pace
+    this.pace = this.laden ? Math.min(pace, 2.3) : pace
     this.guide = new Guide('x' in (points as Waypoint) ? [points as Waypoint] : (points as readonly Waypoint[]), arrive)
     this.arrived?.()
+    this.closest = Infinity
+    this.held = 0
+    this.through = 0
     return new Promise((resolve) => {
       this.arrived = resolve
     })
@@ -225,7 +239,8 @@ export class Actor implements Worker {
       const step = this.guide.step(this.position.x, this.position.z, this.speed, dt)
       if (step.done) this.stop()
       else {
-        this.go(step.x, step.z, this.pace, dt)
+        this.squeeze(step.left, dt)
+        this.go(step.x, step.z, this.pace, step.left, dt)
         return
       }
     }
@@ -282,8 +297,22 @@ export class Actor implements Worker {
     return { x: p.x + (dx / d) * gap, z: p.z + (dz / d) * gap }
   }
 
-  private go(x: number, z: number, pace: number, dt: number): void {
+  /** A story must never wait for somebody who cannot get through: after a while they simply do. */
+  private squeeze(left: number, dt: number): void {
+    if (left < this.closest - 0.25) {
+      this.closest = left
+      this.held = 0
+    } else this.held += dt
+    if (this.held > PATIENCE) {
+      this.through = 1.2
+      this.held = 0
+    }
+    this.through -= dt
+  }
+
+  private go(wishX: number, wishZ: number, pace: number, left: number, dt: number): void {
     this.free()
+    const [x, z] = this.through > 0 ? [wishX, wishZ] : skirt(this.world.solids, this.position, wishX, wishZ, BODY, left)
     this.speed += (pace * Math.hypot(x, z) - this.speed) * Math.min(1, dt * 6)
     const want = Math.atan2(x, -z)
     this.yaw = turnTowards(this.yaw, want, 7 * dt)
@@ -292,7 +321,7 @@ export class Actor implements Worker {
     this.velocity.set(Math.sin(this.yaw) * speed, 0, -Math.cos(this.yaw) * speed)
     this.position.x += this.velocity.x * dt
     this.position.z += this.velocity.z * dt
-    pushOut(this.world.solids, this.position, 0.3, MOVEMENT.height, MOVEMENT.stepUp)
+    if (this.through <= 0) pushOut(this.world.solids, this.position, BODY, MOVEMENT.height, MOVEMENT.stepUp)
     this.land(dt)
   }
 
@@ -310,7 +339,7 @@ export class Actor implements Worker {
       return false
     }
     const before = this.position.clone()
-    this.go(dx / d, dz / d, clamp(d * 1.7, 1, MOVEMENT.run * 1.06), dt)
+    this.go(dx / d, dz / d, clamp(d * 1.7, 1, MOVEMENT.run * 1.06), d, dt)
     this.stuck = Math.hypot(this.position.x - before.x, this.position.z - before.z) < 0.25 * dt ? this.stuck + dt : 0
     // Companions are never lost behind a wall.
     if (d > 45 || this.stuck > 3) {
@@ -344,6 +373,6 @@ export class Actor implements Worker {
   private block(): void {
     this.free()
     const { x, y, z } = this.position
-    this.unblock = this.world.block({ x, z, radius: 0.3, bottom: y - 0.4, top: y + 1.7 })
+    this.unblock = this.world.block({ x, z, radius: BODY, bottom: y - 0.4, top: y + 1.7 })
   }
 }

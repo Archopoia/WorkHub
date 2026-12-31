@@ -301,6 +301,7 @@ export class Mover {
     this.position.x = nx
     this.position.z = nz
     this.position.y += this.velocity.y * dt
+    if (this.velocity.y > 0) this.bump(this.position.y - this.velocity.y * dt + M.height)
     if (this.position.y <= floor) {
       this.landed = -this.velocity.y
       this.position.y = floor
@@ -308,6 +309,16 @@ export class Mover {
       this.grounded = true
       this.mode = 'foot'
     }
+  }
+
+  /** Under a balcony or a leaning wall a jump ends at the head, instead of being pushed out sideways. `head` is where it was a step ago. */
+  private bump(head: number): void {
+    const { position, velocity } = this
+    this.solids.near(position.x, position.z, (s) => {
+      if (s.bottom < head - 0.05 || position.y + MOVEMENT.height < s.bottom || !covers(s, position.x, position.z, MOVEMENT.radius)) return
+      position.y = s.bottom - MOVEMENT.height - 0.001
+      velocity.y = 0
+    })
   }
 
   private stepSkiff(intent: MoveIntent, dt: number): void {

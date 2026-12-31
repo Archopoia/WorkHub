@@ -33,6 +33,11 @@ function height(level: number): number {
   return Math.max(0, (level - 0.3) * POOL.rise)
 }
 
+/** Height of the water against the coping (0) when so many steps lie under it; far below when there is none. */
+export function waterline(level: number): number {
+  return level > 0.31 ? height(level) - DEPTH : -Infinity
+}
+
 /** Half width of the water at a height above the floor: right above a tread it runs out over the stone. */
 function spread(h: number): number {
   const k = Math.floor(h / POOL.rise)
@@ -55,6 +60,8 @@ export interface SteppedPool extends Prop {
   spill(on: boolean): void
   /** The stone eel at the brim drinks. */
   drink(on: boolean): void
+  /** Fresh water bubbles up from the floor all the time. */
+  bubble(on: boolean): void
   /** Told whenever the water has reached another step. */
   stepped: ((level: number, up: boolean) => void) | null
   /** Where feet find hold at a point counted from the middle, below 0: on stone, or carried by the water. */
@@ -88,6 +95,7 @@ export function steppedPool({ light = PAINT.bone, dark = blend(PAINT.sand, PAINT
   let spilling = false
   let over = 0
   let drinking = false
+  let bubbling = false
   const at = new THREE.Vector3()
   const side = new THREE.Vector3(0, 0, 1)
 
@@ -129,6 +137,9 @@ export function steppedPool({ light = PAINT.bone, dark = blend(PAINT.sand, PAINT
     drink(on) {
       drinking = on
     },
+    bubble(on) {
+      bubbling = on
+    },
     footing(x, z) {
       return Math.max(-sunk(x, z), height(level) - DEPTH - WADE)
     },
@@ -148,9 +159,9 @@ export function steppedPool({ light = PAINT.bone, dark = blend(PAINT.sand, PAINT
       }
       const moving = goal > level ? 1 : goal < level ? -1 : 0
       welling += (moving - welling) * (1 - Math.exp(-(moving === 0 ? 3 : 9) * dt))
-      const w = Math.abs(welling)
+      const w = Math.max(Math.abs(welling), bubbling ? 0.45 : 0)
       const y = height(level) - DEPTH
-      heap.mesh.visible = welling > 0.03 && level > 0
+      heap.mesh.visible = (bubbling || welling > 0.03) && level > 0
       if (heap.mesh.visible) {
         for (let i = 0; i < heap.count; i++) {
           const a = i * 2.4
@@ -159,7 +170,7 @@ export function steppedPool({ light = PAINT.bone, dark = blend(PAINT.sand, PAINT
           heap.put(i, at, w * (i === 0 ? 0.34 : 0.2) * (0.85 + 0.25 * Math.sin(time * 9 + i * 1.7)))
         }
       }
-      rings.turn(dt, moving, w, spread(height(level)), y, level > 0.31)
+      rings.turn(dt, moving, Math.abs(welling), spread(height(level)), y, level > 0.31)
       over += ((spilling ? 1 : 0) - over) * (1 - Math.exp(-(spilling ? 5 : 2.2) * dt))
       film.visible = over > 0.02
       if (film.visible) {

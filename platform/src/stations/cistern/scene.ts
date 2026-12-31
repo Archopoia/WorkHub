@@ -1,5 +1,5 @@
 import { createRng } from '@/core/rng'
-import { actOn, arrive, shut, type Action, type Form, type State } from './rules'
+import { actOn, arrive, shut, type Action, type Form, type State, type Terrace } from './rules'
 import { GARDENS, type Garden } from './story'
 
 /** What the garden and the page without a world share: who grows where, and what the keeper shows first. */
@@ -7,6 +7,11 @@ import { GARDENS, type Garden } from './story'
 /** What grows on the terraces of this tale, each another garden. */
 export function gardensOf(seed: number, count: number): Garden[] {
   return createRng(seed).fork('gardens').shuffle([...GARDENS]).slice(0, count)
+}
+
+/** The three pools of the practice: `a` loses water by itself, `b` gains it, `c` does only what the first gate tells it. */
+export function lessonPools({ own, siphon, pipe }: Terrace): { a: number; b: number; c: number } {
+  return { a: siphon ? siphon.from : own.indexOf(-1), b: siphon ? siphon.to : own.indexOf(1), c: pipe.findIndex((row) => row[0]) }
 }
 
 /** What the keeper does before stepping aside: one stroke with nothing open, what it shows, and one gate alone. */

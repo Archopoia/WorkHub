@@ -393,12 +393,10 @@ export class StageRunner<F, S, A> {
         return socket
       },
       coil: ({ x, z, y, ...spec }) => {
-        const turns: THREE.Object3D[] = []
-        if (y === undefined) {
+        const turns = y === undefined ? coiled(spec.color, spec.count * 2 + 1) : null
+        if (turns) {
           add(stake(), x, z)
-          const rope = coiled(spec.color, spec.count * 2 + 1)
-          add(rope, x, z)
-          turns.push(...rope.children)
+          add(turns.object, x, z)
         }
         const coil = new Coil(
           {
@@ -412,12 +410,7 @@ export class StageRunner<F, S, A> {
           (end) => hands.offer(end),
         )
         // What is left around the stake shows how many ropes there still are.
-        listed(this.frames, () => {
-          const left = (spec.count - coil.ropes.length) * 2 + 1
-          turns.forEach((t, i) => {
-            t.visible = i < left
-          })
-        })
+        if (turns) listed(this.frames, () => turns.show((spec.count - coil.ropes.length) * 2 + 1))
         this.coils.push(coil)
         offer(coil)
         return coil

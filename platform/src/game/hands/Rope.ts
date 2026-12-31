@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PAINT } from '@/engine/kit/paint'
 import type { Worker } from '@/engine/player/stance'
 import { ink } from '@/engine/render/InkMaterial'
@@ -386,15 +387,17 @@ export function stake(color: string = PAINT.bark, ring: string = PAINT.bone): TH
 export const STAKE_TOP = 0.815
 
 /** Turns of rope lying around the foot of a stake: how many ropes are still in the coil shows in its height. */
-export function coiled(color: string, turns = 5): THREE.Object3D {
-  const object = new THREE.Group()
-  const material = ink({ color, hatch: 0.3 })
-  for (let i = 0; i < turns; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.235 - (i % 2) * 0.03, 0.045, 7, 18).rotateX(Math.PI / 2), material)
-    ring.position.y = 0.045 + i * 0.075
-    ring.castShadow = true
-    ring.receiveShadow = true
-    object.add(ring)
-  }
-  return object
+export interface Coiled {
+  readonly object: THREE.Mesh
+  /** Shows that many turns, from the ground up. */
+  show(turns: number): void
+}
+
+export function coiled(color: string, turns = 5): Coiled {
+  const rings = Array.from({ length: turns }, (_, i) => new THREE.TorusGeometry(0.235 - (i % 2) * 0.03, 0.045, 7, 18).rotateX(Math.PI / 2).translate(0, 0.045 + i * 0.075, 0))
+  const each = (rings[0]?.getIndex()?.count ?? 0)
+  const object = new THREE.Mesh(mergeGeometries(rings), ink({ color, hatch: 0.3 }))
+  object.castShadow = true
+  object.receiveShadow = true
+  return { object, show: (n) => object.geometry.setDrawRange(0, Math.max(0, Math.min(turns, n)) * each) }
 }

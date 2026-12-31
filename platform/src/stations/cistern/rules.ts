@@ -23,7 +23,7 @@ export const STEER_STROKES = 4
 /** Strokes the tower holds for trying things out. */
 export const TRY_STROKES = 14
 
-export type TerraceKind = 'plain' | 'leak' | 'dense' | 'spring' | 'siphon' | 'twin'
+export type TerraceKind = 'plain' | 'leak' | 'dense' | 'spring' | 'siphon' | 'knot'
 
 export interface Terrace {
   kind: TerraceKind
@@ -100,7 +100,7 @@ const SHAPES: Record<TerraceKind, { pools: number; links: number }> = {
   dense: { pools: 3, links: 5 },
   spring: { pools: 3, links: 4 },
   siphon: { pools: 3, links: 4 },
-  twin: { pools: 3, links: 4 },
+  knot: { pools: 3, links: 5 },
 }
 const GATES = 3
 
@@ -110,11 +110,11 @@ const GATES = 3
  */
 export const PROGRAMME: ReadonlyArray<Record<Band, readonly TerraceKind[]>> = [
   { 1: ['plain', 'leak', 'dense'], 2: ['leak', 'dense', 'spring'], 3: ['leak', 'spring', 'spring'] },
-  { 1: ['plain', 'dense', 'siphon'], 2: ['dense', 'siphon', 'siphon'], 3: ['siphon', 'siphon', 'twin'] },
+  { 1: ['plain', 'dense', 'siphon'], 2: ['dense', 'siphon', 'siphon'], 3: ['siphon', 'siphon', 'knot'] },
 ]
 
 /** Terraces that free play never shows, and what stands there instead. */
-const KEPT: Partial<Record<TerraceKind, TerraceKind>> = { spring: 'leak', twin: 'siphon' }
+const KEPT: Partial<Record<TerraceKind, TerraceKind>> = { spring: 'leak', knot: 'siphon' }
 
 /** The terraces of one visit, in order. */
 export function programme({ band, family, free }: Pick<Deal, 'band' | 'family' | 'free'>): TerraceKind[] {
@@ -123,7 +123,7 @@ export function programme({ band, family, free }: Pick<Deal, 'band' | 'family' |
 }
 
 /** Rungs of difficulty, by kind. */
-export const RUNG: Record<TerraceKind, number> = { plain: 1, leak: 2, dense: 3, spring: 4, siphon: 5, twin: 6 }
+export const RUNG: Record<TerraceKind, number> = { plain: 1, leak: 2, dense: 3, spring: 4, siphon: 5, knot: 6 }
 
 /** Water after one stroke, before anything spills over the brim. */
 export function pour(t: Terrace, level: readonly number[], gates: readonly number[]): number[] {
@@ -241,9 +241,9 @@ export function drawTerrace(rng: Rng, kind: TerraceKind): Terrace {
     const pipe = wire(rng, GATES, pools, links)
     const own = Array.from({ length: pools }, () => 0)
     const order = rng.shuffle(own.map((_, i) => i))
-    if (kind === 'leak' || kind === 'twin') own[order[0] as number] = -1
+    if (kind === 'leak') own[order[0] as number] = -1
     if (kind === 'spring') own[order[0] as number] = 1
-    const siphon = kind === 'siphon' ? { from: order[0] as number, to: order[1] as number } : kind === 'twin' ? { from: order[1] as number, to: order[2] as number } : null
+    const siphon = kind === 'siphon' || kind === 'knot' ? { from: order[0] as number, to: order[1] as number } : null
     const rest = own.map((a, o) => (a < 0 || siphon?.from === o ? rng.int(4, 5) : a > 0 || siphon?.to === o ? rng.int(1, 2) : rng.int(2, 3)))
     const bare: Terrace = { kind, gates: GATES, pools, pipe, own, siphon, rest, wish: rest, proof: [] }
     const ways = rng.shuffle([...reachable(bare, 3).values()].filter(({ level, way }) => way.length >= 2 && level.every((v) => v >= 1 && v < STEPS)))
@@ -407,9 +407,12 @@ function readRecord(form: Form, record: readonly Timed<Action>[]): Reading {
   const sum: Tally = { pipes: 0, found: 0, invented: 0, hidden: 0, hiddenFound: 0, steered: 0, exact: 0, clean: 0, dug: 0 }
   let lucky = 0
   let rushed = 0
+  // The clock already runs during the practice, of which nothing is recorded.
+  const first = record[0]?.t ?? 0
 
   s.logs.forEach((log, i) => {
     const t = form.terraces[i] as Terrace
+    const began = Math.max(log.began, first)
     const key = `terrace${i + 1}`
     const kept = t.kind in KEPT
     const level = RUNG[t.kind]
@@ -434,7 +437,7 @@ function readRecord(form: Form, record: readonly Timed<Action>[]): Reading {
     }
     measures[`${key}.plan`] = quality
     measures[`${key}.exact`] = c.exact ? 1 : 0
-    measures[`${key}.trySeconds`] = Math.round(log.dug - log.began)
+    measures[`${key}.trySeconds`] = Math.round(log.dug - began)
     sum.pipes += c.pipes
     sum.found += c.found
     sum.invented += c.invented + c.hiddenInvented
@@ -442,7 +445,7 @@ function readRecord(form: Form, record: readonly Timed<Action>[]): Reading {
     sum.hiddenFound += c.hiddenFound
     if (known.size === t.gates) sum.clean++
     if (c.exact && known.size < 2 && t.kind !== 'plain') lucky++
-    if (log.tries.length < 3 && log.dug - log.began < 25) rushed++
+    if (log.tries.length < 3 && log.dug - began < 25) rushed++
     if (log.ended === null) return
     sum.steered++
     const end = log.steering.at(-1)?.after ?? t.rest

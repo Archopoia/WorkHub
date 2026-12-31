@@ -5,7 +5,7 @@ import { cistern } from '@/stations/cistern'
 import { actOn, arrive, blankPlan, comparePlans, drawTerrace, gap, near, pour, reached, rules, settings, shut, steered, STEER_STROKES, STEPS, tried, truePlan, type Action, type Form, type Terrace, type TerraceKind } from '@/stations/cistern/rules'
 import type { Timed } from '@/stations/contract'
 
-const KINDS: TerraceKind[] = ['plain', 'leak', 'dense', 'spring', 'siphon', 'twin']
+const KINDS: TerraceKind[] = ['plain', 'leak', 'dense', 'spring', 'siphon', 'knot']
 
 describe('cistern terraces', () => {
   it('can always be brought to the turtles, but never by waiting or by a single stroke', () => {
@@ -30,7 +30,7 @@ describe('cistern terraces', () => {
   })
 
   it('shows its own movement by a whole step in one stroke with every gate shut', () => {
-    for (const kind of ['leak', 'spring', 'siphon', 'twin'] as const) {
+    for (const kind of ['leak', 'spring', 'siphon', 'knot'] as const) {
       for (let seed = 0; seed < 40; seed++) {
         const t = drawTerrace(createRng(seed), kind)
         const quiet = tried(t, t.rest, shut(t.gates))
@@ -102,7 +102,7 @@ function explorer(form: Form, style: 'isolates and waits' | 'isolates' | 'opens 
       const to = alone.indexOf(1)
       if (form.siphons && from >= 0 && to >= 0) act({ do: 'join', from: e.siphon?.from ?? from, to, on: true })
       if (!form.siphons && to >= 0) act({ do: 'mark', what: 'wells', pool: to })
-      alone.forEach((d, o) => d < 0 && o !== e.siphon?.from && act({ do: 'mark', what: 'seeps', pool: o }))
+      if (!form.siphons && from >= 0) act({ do: 'mark', what: 'seeps', pool: from })
     }
     for (let j = 0; j < e.gates; j++) {
       const rose = stroke(shut(e.gates).map((_, k) => (style === 'opens everything' ? (j + k) % 3 : k === j ? 2 : 0)))

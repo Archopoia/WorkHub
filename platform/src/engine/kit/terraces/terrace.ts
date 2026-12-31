@@ -31,7 +31,7 @@ export interface TerraceOptions {
   sand: number
   /** Openings in the parapet, for stairs: middle and width. */
   gaps?: ReadonlyArray<readonly [number, number]>
-  /** The parapet carries a channel with a golden tap above each of these places. */
+  /** The parapet carries a channel with a golden tap above each of these places; the wall below them stays bare. */
   taps?: readonly number[]
   /** Where water may pour over the front edge. */
   pours?: readonly number[]
@@ -62,7 +62,7 @@ export function gardenTerrace(options: TerraceOptions): GardenTerrace {
   m.set(loaf(half + 0.45, deep + 0.45, 1.3, [[0, -foot - 2.5], [0.02, -foot], [0.5, -0.34]], { open: true }), earth, FINISH.blocks, { at: [0, 0, middle] })
   m.set(loaf(half + 0.1, deep + 0.1, 1, [[0.2, -0.36], [0, -0.32], [0, 0], [0.55, 0]], { open: true }), trim, FINISH.plain, { at: [0, 0, middle] })
   for (let x = -half + 1.6; x <= half - 1.4; x += (2 * half - 3.2) / 8) {
-    if (pours.some((p) => Math.abs(p - x) < 1.7) || gaps.some(([g, w]) => Math.abs(g - x) < w / 2 + 0.6)) continue
+    if (pours.some((p) => Math.abs(p - x) < 1.7) || taps.some((t) => Math.abs(t - x) < 2.4) || gaps.some(([g, w]) => Math.abs(g - x) < w / 2 + 0.6)) continue
     m.set(limb([[x, -drop - 0.5, front + 0.42], [x, -drop * 0.55, front + 0.2], [x, -0.3, front - 0.12]], [0.62, 0.36, 0.3], { sides: 10, steps: 10, side: [1, 0, 0] }), earth, FINISH.earth)
   }
 

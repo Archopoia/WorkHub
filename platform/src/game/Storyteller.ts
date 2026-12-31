@@ -34,7 +34,11 @@ export class Storyteller implements Story {
     signal?.addEventListener('abort', () => this.clear(), { once: true })
   }
 
-  async say(who: Actor, text: Text, { gesture, tone = 'speech', to }: SayOptions = {}): Promise<void> {
+  say(who: Actor, text: Text, options: SayOptions = {}): Promise<void> {
+    return this.unheard(this.tell(who, text, options))
+  }
+
+  private async tell(who: Actor, text: Text, { gesture, tone = 'speech', to }: SayOptions): Promise<void> {
     const { host } = this
     const words = countWords(text[lang()])
     const syllables = Math.min(18, Math.max(2, Math.round(words * 1.3)))
@@ -81,7 +85,11 @@ export class Storyteller implements Story {
     rig.shot({ position: this.place(from[0], from[2], from[1]), lookAt: this.place(to[0], to[2], to[1]), ...(fov ? { fov } : {}), ...(ease !== undefined ? { ease } : {}) })
   }
 
-  async curtain(closed: boolean, seconds = 0.6): Promise<void> {
+  curtain(closed: boolean, seconds = 0.6): Promise<void> {
+    return this.unheard(this.draw(closed, seconds))
+  }
+
+  private async draw(closed: boolean, seconds: number): Promise<void> {
     const { clock } = this.host
     const from = hud.getState().curtain
     const to = closed ? 1 : 0
@@ -121,6 +129,14 @@ export class Storyteller implements Story {
       },
       cut: () => cut(),
     }
+  }
+
+  /** Lines are often spoken without waiting for their end; leaving the scene then ends them quietly. */
+  private unheard(told: Promise<void>): Promise<void> {
+    told.catch((e: unknown) => {
+      if (!isSceneLeft(e)) console.error(e)
+    })
+    return told
   }
 
   private clear(): void {

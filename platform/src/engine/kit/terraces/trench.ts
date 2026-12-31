@@ -80,9 +80,10 @@ class Dug {
 
 /**
  * A pipe half buried in the bed of a trench, between two points of level sand (y = 0). Its colour
- * tells which gate it belongs to; the sand that was thrown out lies beside it in small heaps.
+ * tells which gate it belongs to; the sand that was thrown out lies beside it in small heaps. Without
+ * a colour nothing lies there: somebody dug in vain.
  */
-export function pipeTrench({ from, to, color, seed = 1, width = 0.86, radius = 0.21 }: { from: Flat; to: Flat; color: string; seed?: number; width?: number; radius?: number }): Trench {
+export function pipeTrench({ from, to, color, seed = 1, width = 0.86, radius = 0.21 }: { from: Flat; to: Flat; color: string | null; seed?: number; width?: number; radius?: number }): Trench {
   const rng = createRng(`trench ${seed}`)
   const length = Math.hypot(to[0] - from[0], to[1] - from[1])
   const count = Math.max(2, Math.round(length / 0.34))
@@ -112,12 +113,14 @@ export function pipeTrench({ from, to, color, seed = 1, width = 0.86, radius = 0
     // A light lip around a dark bed reads as depth, although all of it lies on the sand.
     dug.face([point(t0, r0 + 0.13, 0.014), point(t1, r1 + 0.13, 0.014), point(t1, -l1 - 0.13, 0.014), point(t0, -l0 - 0.13, 0.014)], wall, 0)
     dug.face([point(t0, r0, 0.022), point(t1, r1, 0.022), point(t1, -l1, 0.022), point(t0, -l0, 0.022)], bed, 1)
-    const collar = i % 4 === 1
-    const [a, b] = [ring(t0, radius * (collar ? 1.22 : 1)), ring(t1, radius * (collar ? 1.22 : 1))]
-    for (let k = 0; k < sides; k++) {
-      const corners = [a.at[k], b.at[k], b.at[k + 1], a.at[k + 1]] as Point[]
-      const normals = [a.out[k], b.out[k], b.out[k + 1], a.out[k + 1]] as Point[]
-      dug.face(corners, collar ? PAINT.ochre : color, collar ? 3 + i : 2, normals)
+    if (color !== null) {
+      const collar = i % 4 === 1
+      const [a, b] = [ring(t0, radius * (collar ? 1.22 : 1)), ring(t1, radius * (collar ? 1.22 : 1))]
+      for (let k = 0; k < sides; k++) {
+        const corners = [a.at[k], b.at[k], b.at[k + 1], a.at[k + 1]] as Point[]
+        const normals = [a.out[k], b.out[k], b.out[k + 1], a.out[k + 1]] as Point[]
+        dug.face(corners, collar ? PAINT.ochre : color, collar ? 3 + i : 2, normals)
+      }
     }
     if (i % 3 === 1 && i < count - 1) {
       const s = rng.chance(0.5) ? 1 : -1

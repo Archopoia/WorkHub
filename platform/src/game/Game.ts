@@ -3,7 +3,8 @@ import { CameraRig } from '@/engine/CameraRig'
 import { Input, type InputFrame, type Verb } from '@/engine/input/Input'
 import { Loop } from '@/engine/Loop'
 import { Guide, type Waypoint } from '@/engine/player/Guide'
-import { covers, floorUnder, topAt } from '@/engine/player/Mover'
+import { covers, floorUnder, MOVEMENT, topAt } from '@/engine/player/Mover'
+import { skirt } from '@/engine/player/skirt'
 import { Player, type PlayerLook } from '@/engine/player/Player'
 import { inkGlobals, sunDirection } from '@/engine/render/InkMaterial'
 import { InkPipeline } from '@/engine/render/InkPipeline'
@@ -378,17 +379,24 @@ export class Game {
       guide.done()
       return
     }
-    intent.x = step.x
-    intent.z = step.z
+    const [x, z] = m.mode === 'foot' ? skirt(this.world.solids, m.position, step.x, step.z, MOVEMENT.radius, step.left) : [step.x, step.z]
+    intent.x = x
+    intent.z = z
     intent.run = step.left > 7
+  }
+
+  /** What one can do next, as far as the place one is in or the journey knows. */
+  get ahead(): (() => THREE.Vector3) | null {
+    let next = this.next
+    for (const g of this.stages) next = g.next ?? next
+    return next
   }
 
   /** Somebody who has done nothing useful for a while is shown what comes next. */
   private comfort(dt: number): void {
     const { player, clock, plume } = this
     if (this.hands.hauling || this.hands.load || player.mover.mode === 'skiff') this.busyAt = clock.time
-    let next = this.next
-    for (const g of this.stages) next = g.next ?? next
+    const next = this.ahead
     if (next && clock.time - this.busyAt > LOST) {
       this.busyAt = clock.time - LOST * 0.35
       const at = next()

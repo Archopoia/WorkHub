@@ -120,7 +120,7 @@ void main(){
   bool skyE = dE >= .9999999;
   float zE = skyE ? uNearFar.y : linz(dE);
 
-  float nearW = 1. - smoothstep(12., 260., min(zE, z0));
+  float nearW = 1. - smoothstep(8., 140., min(zE, z0));
   float pressure = .72 + .56 * vnoise(fc / 58. + 13.);
   float r = uPen * mix(.55, 1.0, nearW) * pressure;
 
@@ -137,6 +137,10 @@ void main(){
   float more = wide - float(R0);
   float edge = 0., inner = 0., shadowEdge = 0., lineMul = lE.b;
   float minZ = zC;
+  /* Close by, a contour covers both sides of an edge. Further away it keeps to the outside of what lies
+     in front, so that a post three texels wide still shows its own colour between its lines. */
+  float outside = smoothstep(7., 34., min(zC, zE));
+  float keyC = nK.z + nK.w * .41;
   for(int ring = 0; ring < 2; ring++){
     float share = ring == 0 ? 1. : more;
     if(share < .06) break;
@@ -150,11 +154,14 @@ void main(){
       vec4 nA = texelFetch(tNormal, a, 0), nB = texelFetch(tNormal, b, 0);
       vec4 lA = texelFetch(tLight, a, 0), lB = texelFetch(tLight, b, 0);
       minZ = min(minZ, min(linz(dA), linz(dB)));
-      float fold = abs(dA + dB - 2. * dC) * zC / uNearFar.x;
-      float step_ = smoothstep(.012, .05, fold);
+      float bend = (2. * dC - dA - dB) * zC / uNearFar.x;
+      float behind = smoothstep(.012, .05, bend), before = smoothstep(.012, .05, -bend);
       float idA = step(.012, abs(nA.z - nK.z) + abs(nA.w - nK.w)), idB = step(.012, abs(nB.z - nK.z) + abs(nB.w - nK.w));
-      lineMul = max(lineMul, max(lA.b, lB.b));
-      ed += max(step_, max(idA, idB));
+      float both = max(lA.b, lB.b);
+      lineMul = max(lineMul, both);
+      float two = max(max(behind, before), max(idA, idB));
+      float one = max(behind * (dA < dB ? lA.b : lB.b), (1. - before) * max(idA * step(keyC, nA.z + nA.w * .41), idB * step(keyC, nB.z + nB.w * .41)) * max(lE.b, both));
+      ed += mix(two, one, outside);
       float nd = max(1. - dot(nC, octDecode(nA.xy)), 1. - dot(nC, octDecode(nB.xy)));
       inn += smoothstep(.10, .42, nd);
       se += smoothstep(.25, .6, abs(lA.r - lB.r));
@@ -164,7 +171,8 @@ void main(){
     shadowEdge = max(shadowEdge, smoothstep(.8, 3., se) * .30 * share);
   }
   if(skyE && minZ > uNearFar.y * .98){ edge = 0.; inner = 0.; shadowEdge = 0.; }
-  float contour = max(edge, max(inner * .8, shadowEdge)) * lineMul * mix(.62, 1., clamp(r, 0., 1.));
+  lineMul = mix(lineMul, 1., outside);
+  float contour = max(edge * lineMul, max(inner * mix(.8, .3, outside), shadowEdge) * mix(lineMul, lE.b, outside)) * mix(.62, 1., clamp(r, 0., 1.));
 
   vec3 col;
   float inkA = 0.;
@@ -217,7 +225,7 @@ void main(){
     contour *= 1. - hz * .70;
   }
 
-  float distInk = smoothstep(40., 700., min(minZ, isSky ? uNearFar.y : z0));
+  float distInk = smoothstep(18., 520., min(minZ, isSky ? uNearFar.y : z0));
   vec3 inkCol = mix(uInk, uInkFar, distInk);
   inkA = max(inkA * mix(.86, .60, distInk), contour * mix(1., .74, distInk));
   col = mix(col, inkCol, clamp(inkA, 0., 1.));

@@ -35,6 +35,8 @@ export interface GripSpec {
   /** It has come to rest on a notch, or reached one of its ends. */
   arrived?(value: number, by: Worker | null): void
   enabled?(): boolean
+  /** It does not budge right now, however hard one pulls: too heavy for one, or held at its other end. */
+  stuck?(): boolean
   reach?: number
   priority?: number
   stuff?: Stuff
@@ -65,6 +67,8 @@ export class Haul implements Reachable, Held, HandsOn {
   private goal: number | null = null
   private slide: number | null = null
   private rate = 0
+  /** Pulls with all their might while nothing moves. */
+  private vain = 0
   private rested: number
   private readonly right = new THREE.Vector3()
   private readonly left = new THREE.Vector3()
@@ -159,7 +163,7 @@ export class Haul implements Reachable, Held, HandsOn {
 
   tick(dt: number): void {
     const { spec, worker } = this
-    this.rate = 0
+    this.rate = this.vain = 0
     if (worker) {
       const stance = spec.stance(this.value)
       worker.hold = stance
@@ -169,7 +173,8 @@ export class Haul implements Reachable, Held, HandsOn {
         return
       }
       const go = this.goal === null ? this.want : Math.sign(Math.abs(this.goal - this.value) < EPS ? 0 : this.goal - this.value)
-      if (go !== 0) this.move(this.goal ?? (go > 0 ? spec.max : spec.min), spec.speed * dt, dt, false)
+      if (go !== 0 && spec.stuck?.()) this.vain = go
+      else if (go !== 0) this.move(this.goal ?? (go > 0 ? spec.max : spec.min), spec.speed * dt, dt, false)
       else if (spec.notches) this.move(this.nearest() ?? this.value, spec.speed * 0.9 * dt, dt, true)
     } else if (this.slide !== null) {
       this.move(this.slide, spec.speed * 1.5 * dt, dt, true)
@@ -188,7 +193,8 @@ export class Haul implements Reachable, Held, HandsOn {
     const [wx, wz] = this.way()
     const forward = (wx * Math.sin(yaw) - wz * Math.cos(yaw)) * Math.sign(this.rate)
     const { effort } = spec
-    if (Math.abs(forward) > 0.3) figure.motion.strain = Math.sign(forward)
+    if (this.vain !== 0) figure.motion.strain = (effort === 'push') === this.vain > 0 ? 1 : -1
+    else if (Math.abs(forward) > 0.3) figure.motion.strain = Math.sign(forward)
     else if (this.rate !== 0) figure.motion.strain = effort === 'push' ? 0.6 : effort === 'turn' ? 0.35 : -0.6
     else figure.motion.strain = effort === 'push' ? 0.3 : effort === 'turn' ? 0 : -0.3
   }
@@ -196,16 +202,17 @@ export class Haul implements Reachable, Held, HandsOn {
   private move(to: number, step: number, dt: number, resting: boolean): void {
     const { spec } = this
     const before = this.value
-    const next = towards(before, to, step)
+    // Values at which it can rest are met exactly, so that everybody may compare them.
+    const near = towards(before, to, step)
+    const next = [spec.min, spec.max, ...(spec.notches ?? [])].find((n) => n !== before && Math.abs(n - near) < EPS) ?? near
     if (next !== before) {
       this.value = next
       this.rate = (next - before) / dt
       spec.moved(next, this.by)
       for (const n of spec.notches ?? []) if ((n - before) * (n - next) <= 0 && Math.abs(n - before) > EPS) this.feel.hear('notch', this.at(this.right), 0.7)
     }
-    const end = Math.abs(next - spec.min) < EPS || Math.abs(next - spec.max) < EPS
-    const seated = end || (resting && (spec.notches ?? []).some((n) => Math.abs(n - next) < EPS))
-    if (!seated || Math.abs(next - this.rested) < EPS) return
+    const seated = next === spec.min || next === spec.max || (resting && (spec.notches ?? []).includes(next))
+    if (!seated || next === this.rested) return
     this.rested = next
     this.feel.contact(spec.lands?.() ?? this.at(this.right), { weight: spec.weight ?? 0.4, stuff: spec.stuff ?? 'wood', lands: spec.lands !== undefined })
     spec.arrived?.(next, this.by)

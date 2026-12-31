@@ -21,13 +21,13 @@ function conclude(t: Terrace, siphons: boolean, tries: readonly Stroke[], cause:
       if (d < 0) falling.push(o)
       if (d > 0) rising.push(o)
     })
-    // What one pool loses another gains: a siphon, if one thinks of comparing.
-    if (siphons && falling.length > 0 && rising.length > 0 && rng.chance(0.3 + 0.65 * wise)) {
-      const from = falling.length > 1 ? rng.pick(falling) : (falling[0] as number)
-      plan.joins.push({ from, to: rising[0] as number })
-      falling.splice(falling.indexOf(from), 1)
-    } else if (!siphons && rising.length > 0) plan.wells = rng.pick(rising)
-    if (falling.length > 0) plan.seeps = rng.pick(falling)
+    if (siphons) {
+      // What one pool loses another gains: they run into one another, if one thinks of comparing.
+      if (falling.length > 0 && rising.length > 0 && rng.chance(0.3 + 0.65 * wise)) plan.joins.push({ from: rng.pick(falling), to: rng.pick(rising) })
+    } else {
+      if (rising.length > 0) plan.wells = rng.pick(rising)
+      if (falling.length > 0) plan.seeps = rng.pick(falling)
+    }
   }
   for (let j = 0; j < t.gates; j++) {
     const clean = tries.find((r) => isolated(r.gates) === j && r.after.every((v, o) => v >= (r.before[o] as number) - 1))

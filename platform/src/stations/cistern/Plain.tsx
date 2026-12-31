@@ -5,8 +5,8 @@ import { Act, Grid, Live, Pills, Says, Ticks } from '@/ui/plain/parts'
 import { PRACTICE_GOES } from '../common'
 import type { PlainProps } from '../contract'
 import { actOn, comparePlans, pour, reached, samePair, shut, STEER_STROKES, STEPS, TRY_STROKES, truePlan, type Action, type Form, type Plan, type State, type Stroke, type Terrace } from './rules'
-import { demonstration, gardensOf } from './scene'
-import { KEEPERS, SAY, type Garden } from './story'
+import { demonstration, gardensOf, lessonPools } from './scene'
+import { bigOnlyFrench, gateName, KEEPERS, poolName, SAY, type Garden } from './story'
 
 const T = {
   how: {
@@ -18,8 +18,8 @@ const T = {
     fr: 'Certains bassins changent aussi tout seuls à chaque coup de pompe : l’un peut perdre une marche, un autre avoir sa propre source.',
   },
   between: {
-    en: 'Some pools also change by themselves at every stroke: one may seep away by a step, or run over into another.',
-    fr: 'Certains bassins changent aussi tout seuls à chaque coup de pompe : l’un peut perdre une marche, ou couler dans un autre.',
+    en: 'At every stroke water may also run from one pool into another by itself, one step at a time.',
+    fr: 'À chaque coup de pompe, l’eau peut aussi couler toute seule d’un bassin dans un autre, une marche à la fois.',
   },
   steps: {
     en: 'On every terrace you first try things out, then lead ropes where you think the pipes run, then have the pipes dug up, and at last bring the water to the step where the turtles wait.',
@@ -71,19 +71,8 @@ const T = {
   next: { en: 'Climb to the next terrace', fr: 'Monter à la terrasse suivante' },
 } satisfies Record<string, Text>
 
-/** With their article in French, where a pool or a gate is often what a sentence begins or ends with. */
-const POOLS: Record<number, readonly Text[]> = {
-  2: [{ en: 'left pool', fr: 'le bassin de gauche' }, { en: 'right pool', fr: 'le bassin de droite' }],
-  3: [{ en: 'left pool', fr: 'le bassin de gauche' }, { en: 'middle pool', fr: 'le bassin du milieu' }, { en: 'right pool', fr: 'le bassin de droite' }],
-}
-const GATES: Record<number, readonly Text[]> = {
-  2: [{ en: 'left gate', fr: 'la vanne de gauche' }, { en: 'right gate', fr: 'la vanne de droite' }],
-  3: [{ en: 'left gate', fr: 'la vanne de gauche' }, { en: 'middle gate', fr: 'la vanne du milieu' }, { en: 'right gate', fr: 'la vanne de droite' }],
-}
 const SETTINGS = [{ value: 0, label: T.shut }, { value: 1, label: T.half }, { value: 2, label: T.wide }]
 
-const poolName = (t: Terrace, o: number): Text => (POOLS[t.pools] as readonly Text[])[o] as Text
-const gateName = (t: Terrace, j: number): Text => (GATES[t.gates] as readonly Text[])[j] as Text
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 const bigText = (x: Text): Text => ({ en: capital(x.en), fr: capital(x.fr) })
@@ -143,7 +132,6 @@ function Marks({ t, plan, siphons, act }: { t: Terrace; plan: Plan; siphons: boo
       {range(t.gates).map((j) => (
         <Ticks key={j} legend={trBoth(T.ropes, { gate: gateName(t, j) })} options={pools.map((o) => ({ value: o, label: label(poolName(t, o)) }))} value={pools.filter((o) => plan.pipe[o]?.[j])} onChange={(pool, on) => act({ do: 'pipe', pool, gate: j, on })} />
       ))}
-      <Pills legend={T.tree} options={where} value={plan.seeps ?? -1} onChange={(o) => act({ do: 'mark', what: 'seeps', pool: o < 0 ? null : o })} />
       {siphons ? (
         <Ticks
           legend={T.joins}
@@ -152,7 +140,10 @@ function Marks({ t, plan, siphons, act }: { t: Terrace; plan: Plan; siphons: boo
           onChange={(i, on) => act({ do: 'join', ...(pairs[i] as { from: number; to: number }), on })}
         />
       ) : (
-        <Pills legend={T.fish} options={where} value={plan.wells ?? -1} onChange={(o) => act({ do: 'mark', what: 'wells', pool: o < 0 ? null : o })} />
+        <>
+          <Pills legend={T.tree} options={where} value={plan.seeps ?? -1} onChange={(o) => act({ do: 'mark', what: 'seeps', pool: o < 0 ? null : o })} />
+          <Pills legend={T.fish} options={where} value={plan.wells ?? -1} onChange={(o) => act({ do: 'mark', what: 'wells', pool: o < 0 ? null : o })} />
+        </>
       )}
     </>
   )
@@ -243,10 +234,7 @@ export function Plain({ form, state, act, tale, known, proven }: PlainProps<Form
 
   if (practice) {
     const log = practice.logs[0]
-    const [a, b, c] = ['seeps', 'wells', 'free'].map((what) => {
-      if (what === 'free') return lesson.pipe.findIndex((row) => row[0])
-      return lesson.siphon ? (what === 'seeps' ? lesson.siphon.from : lesson.siphon.to) : lesson.own.indexOf(what === 'seeps' ? -1 : 1)
-    }) as [number, number, number]
+    const { a, b, c } = lessonPools(lesson)
     const try_ = (action: Action): State => {
       const next = actOn([lesson], practice, action, 0)
       setPractice(next)
@@ -324,9 +312,4 @@ export function Plain({ form, state, act, tale, known, proven }: PlainProps<Form
         ))}
     </>
   )
-}
-
-/** Where a name begins a sentence in French but stands inside one in English. */
-function bigOnlyFrench(x: Text): Text {
-  return { en: x.en, fr: capital(x.fr) }
 }

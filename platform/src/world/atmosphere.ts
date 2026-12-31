@@ -5,14 +5,17 @@ export type Hour = 'dawn' | 'noon' | 'dusk' | 'night'
 
 export interface Atmosphere {
   palette: Palette
-  /** Direction towards the sun or, at night, the moonlight. */
+  /**
+   * Direction towards the sun or, at night, the moon, in the axes of a place whose road arrives from +z:
+   * light falls over the shoulder of whoever comes in, onto what they walk up to.
+   */
   sun: readonly [number, number, number]
   night: number
   haze: number
 }
 
 const HOURS: Record<Hour, Atmosphere> = {
-  noon: { palette: NOON, sun: [-0.72, 0.5, -0.3], night: 0, haze: 0.0011 },
+  noon: { palette: NOON, sun: [-0.64, 0.6, 0.48], night: 0, haze: 0.0011 },
   dawn: {
     palette: {
       ...NOON,
@@ -28,7 +31,7 @@ const HOURS: Record<Hour, Atmosphere> = {
       haze: '#f8d3b4',
       inkFar: '#75698f',
     },
-    sun: [-0.86, 0.27, 0.12],
+    sun: [-0.8, 0.3, 0.46],
     night: 0,
     haze: 0.0014,
   },
@@ -47,7 +50,7 @@ const HOURS: Record<Hour, Atmosphere> = {
       haze: '#f3b187',
       inkFar: '#6d5480',
     },
-    sun: [-0.8, 0.22, -0.52],
+    sun: [0.82, 0.26, 0.42],
     night: 0,
     haze: 0.0014,
   },
@@ -67,7 +70,7 @@ const HOURS: Record<Hour, Atmosphere> = {
       inkFar: '#1d2c4a',
       haze: '#3b6480',
     },
-    sun: [-0.42, 0.62, -0.62],
+    sun: [-0.46, 0.66, 0.44],
     night: 1,
     haze: 0.0012,
   },
@@ -105,4 +108,11 @@ export function mixAtmospheres(a: Atmosphere, b: Atmosphere, t: number): Atmosph
     night: m(a.night, b.night),
     haze: m(a.haze, b.haze),
   }
+}
+
+/** The same air with its light turned for a place that is itself turned by `yaw`. */
+export function facing(air: Atmosphere, yaw: number): Atmosphere {
+  const [x, y, z] = air.sun
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)]
+  return { ...air, sun: [x * c + z * s, y, z * c - x * s] }
 }

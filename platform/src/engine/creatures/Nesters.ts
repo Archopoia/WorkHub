@@ -61,6 +61,7 @@ export class Nesters {
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ')
   private readonly at = new THREE.Vector3()
   private readonly size = new THREE.Vector3()
+  private built = 1
   private now: Pair
   private wag = 0
   private beat = 0
@@ -89,26 +90,35 @@ export class Nesters {
     b.flown = 0
   }
 
+  /** The nests are not there yet, 0, or built, 1; the birds come down from above while they are. */
+  settle(value: number): void {
+    this.built = value
+    this.object.visible = value > 0
+  }
+
   /** Whether the water has reached a nest. */
   floats(i: number): boolean {
     return (this.water[i] as number) > (this.list[i] as Pair).home.y + 0.02
   }
 
   update(dt: number, time: number): void {
+    if (!this.object.visible) return
     this.list.forEach((b, i) => {
       const floats = this.floats(i)
+      // One pair after the other.
+      const here = clamp(this.built * (1 + this.list.length * 0.25) - i * 0.25, 0, 1)
       const rock = floats ? 0.03 * Math.sin(time * 2.1 + b.phase) : 0
       b.y += ((floats ? (this.water[i] as number) - 0.05 : b.home.y) + rock - b.y) * (1 - Math.exp(-8 * dt))
-      b.flown += ((floats ? 1 : 0) - b.flown) * (1 - Math.exp(-(floats ? 7 : 2.4) * dt))
+      b.flown = here < 1 ? 1 : b.flown + ((floats ? 1 : 0) - b.flown) * (1 - Math.exp(-(floats ? 7 : 2.4) * dt))
       this.euler.set(rock * 3, b.phase, rock * 2.4)
-      this.nests.setMatrixAt(i, this.matrix.compose(this.at.set(b.home.x, b.y, b.home.z), this.turn.setFromEuler(this.euler), this.size.setScalar(1.35)))
+      this.nests.setMatrixAt(i, this.matrix.compose(this.at.set(b.home.x, b.y, b.home.z), this.turn.setFromEuler(this.euler), this.size.setScalar(1.35 * Math.max(0.001, here))))
       this.now = b
       const awake = clamp(Math.sin(time * 0.6 + b.phase) * 4, 0, 1)
       this.wag = (0.35 + 0.65 * awake) * Math.sin(time * 9 + b.phase)
       this.beat = b.flown * Math.sin(time * 34 + b.phase)
       this.nod = 0.5 * awake * Math.sin(time * 2.3 + b.phase)
       const a = time * 2.6 + b.phase
-      this.at.set(b.home.x + Math.sin(a) * 0.5 * b.flown, b.y + 0.12 + b.flown * (0.75 + 0.14 * Math.sin(time * 5 + b.phase)), b.home.z + Math.cos(a) * 0.4 * b.flown)
+      this.at.set(b.home.x + Math.sin(a) * 0.5 * b.flown, b.y + 0.12 + b.flown * (0.75 + 5 * (1 - here) + 0.14 * Math.sin(time * 5 + b.phase)), b.home.z + Math.cos(a) * 0.4 * b.flown)
       this.euler.set(-0.25 * b.flown, lerp(b.heading, a + Math.PI / 2, b.flown), 0)
       this.birds.pose(i, this.matrix.compose(this.at, this.turn.setFromEuler(this.euler), this.size.setScalar(1.5)), this.bend)
     })

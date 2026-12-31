@@ -87,6 +87,24 @@ export const KEEPERS: readonly Keeper[] = [
   },
 ]
 
+/** With their article in French, where a pool or a gate is often what a sentence begins or ends with. */
+const POOLS: Record<number, readonly Text[]> = {
+  2: [{ en: 'left pool', fr: 'le bassin de gauche' }, { en: 'right pool', fr: 'le bassin de droite' }],
+  3: [{ en: 'left pool', fr: 'le bassin de gauche' }, { en: 'middle pool', fr: 'le bassin du milieu' }, { en: 'right pool', fr: 'le bassin de droite' }],
+}
+const GATES: Record<number, readonly Text[]> = {
+  2: [{ en: 'left gate', fr: 'la vanne de gauche' }, { en: 'right gate', fr: 'la vanne de droite' }],
+  3: [{ en: 'left gate', fr: 'la vanne de gauche' }, { en: 'middle gate', fr: 'la vanne du milieu' }, { en: 'right gate', fr: 'la vanne de droite' }],
+}
+
+export const poolName = (t: { pools: number }, o: number): Text => (POOLS[t.pools] as readonly Text[])[o] as Text
+export const gateName = (t: { gates: number }, j: number): Text => (GATES[t.gates] as readonly Text[])[j] as Text
+
+/** Where a name begins a sentence in French but stands inside one in English. */
+export function bigOnlyFrench(x: Text): Text {
+  return { en: x.en, fr: x.fr.charAt(0).toUpperCase() + x.fr.slice(1) }
+}
+
 export const SAY = {
   /** The keeper shows how one finds out, one gesture at a time. */
   quiet: {
