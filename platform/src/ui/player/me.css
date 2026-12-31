@@ -1,0 +1,10 @@
+.m-says {
+  max-width: 46rem;
+  font-size: var(--type-lead);
+}
+.m-paint {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  border: var(--line) solid var(--ink);
+}

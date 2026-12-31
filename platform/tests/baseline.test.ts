@@ -11,7 +11,7 @@ import { baseline } from '@/stations/baseline'
 import { LOST, WAY } from '@/stations/baseline/layout'
 import { firstTurn, pageOf, UNNOTED, type Choice, type Page, type Turn } from '@/stations/baseline/paper'
 import { Plain } from '@/stations/baseline/Plain'
-import { BACK, OFF, possible, rules, things, winding, type Action, type Form, type Reach, type State, type Thing } from '@/stations/baseline/rules'
+import { BACK, OFF, possible, rules, things, longest, type Action, type Form, type Reach, type State, type Thing } from '@/stations/baseline/rules'
 import { castOf, wearersOf } from '@/stations/baseline/scene'
 import { does } from '@/stations/common'
 import type { Band, Timed } from '@/stations/contract'
@@ -272,7 +272,7 @@ describe('what is read at the Rose', () => {
   it('leaves room for eight directions and a view that never turns', () => {
     const worst = 1 / Math.cos(Math.PI / 8)
     expect(worst).toBeCloseTo(1.08, 2)
-    for (let metres = 4.5; metres <= 7; metres += 0.1) expect(winding(metres) - worst * metres).toBeGreaterThan(0.4)
+    for (let metres = 4.5; metres <= 7; metres += 0.1) expect(longest(metres) - worst * metres).toBeGreaterThan(0.4)
   })
 })
 
@@ -284,7 +284,7 @@ describe('ways to play the Rose without a thought', () => {
     const reaches = record.flatMap(({ a }) => (a.do === 'reach' ? [a] : []))
     const share = (hit: (a: Reach) => boolean): number => mean(reaches.map((a) => (hit(a) ? 1 : 0)))
     const read = evidence(form, record)
-    return { straight: share((a) => a.walked <= winding(a.straight)), steady: share((a) => a.stops <= 1), grip: share((a) => a.misses === 0), handedOn: total(read, 'hits') / total(read, 'of') }
+    return { straight: share((a) => a.walked <= longest(a.straight)), steady: share((a) => a.stops <= 1), grip: share((a) => a.misses === 0), handedOn: total(read, 'hits') / total(read, 'of') }
   }
 
   it('reads what hands do and nothing else: whoever presses all the time, walks in zigzags or keeps stopping shows it in one count only', () => {
@@ -305,7 +305,7 @@ describe('people at the Rose', () => {
       for (const { a } of played(form, withEase(0), rng)) {
         if (a.do !== 'reach') continue
         if (a.thing !== 'cup') {
-          hits.straight?.push(a.walked <= winding(a.straight) ? 1 : 0)
+          hits.straight?.push(a.walked <= longest(a.straight) ? 1 : 0)
           hits.steady?.push(a.stops <= 1 ? 1 : 0)
         }
         if (a.thing !== 'small') hits[a.thing === 'frog' || a.thing === 'great' || OFF.includes(a.thing) ? 'haul' : 'hand']?.push(a.misses === 0 ? 1 : 0)

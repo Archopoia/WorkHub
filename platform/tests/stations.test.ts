@@ -161,7 +161,8 @@ for (const station of list) {
           const band = BANDS[i % 3] as Band
           const form = station.rules.deal({ seed: 900 + i, band, family: i % station.families.length, free: false })
           const rng = createRng(5000 + i)
-          const person = averagePerson(Object.fromEntries(tested.flatMap((o) => Object.keys(o.loads).map((f) => [f as FacetId, skill]))))
+          // Where only the hands are looked at, it is the hands that differ.
+          const person = { ...averagePerson(Object.fromEntries(tested.flatMap((o) => Object.keys(o.loads).map((f) => [f as FacetId, skill])))), ease: tested.every((o) => o.kind === 'control') ? skill : 0 }
           for (const e of station.rules.read(form, station.policy(form, present(person, station.id, 0, rng.fork('day')), rng.fork('hands'))).evidence) {
             const at = sum.get(e.observable) ?? { hits: 0, of: 0 }
             sum.set(e.observable, { hits: at.hits + e.hits, of: at.of + e.of })

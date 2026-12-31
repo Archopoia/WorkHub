@@ -8,7 +8,8 @@ import { spans } from '@/stations/spans'
 import { BREATH, HEAD, laying, PACE, standing, surfacing, TROUGH, tying, watering, type Where } from '@/stations/spans/layout'
 import { potsAtFirst, potsBefore } from '@/stations/spans/policy'
 import { REACH, stands, tie, tread, untouched, type Lean, type Row, type Site, type Span, type Spot, type Tried } from '@/stations/spans/piles'
-import { BAYS, BREAK, OLD, POTS, PULLS, ROWS, rules, SLANTED, STEPS, type Action, type Form, type State } from '@/stations/spans/rules'
+import { BREAK } from '@/stations/spans/reading'
+import { BAYS, OLD, POTS, PULLS, ROWS, rules, SLANTED, STEPS, type Action, type Form, type State } from '@/stations/spans/rules'
 import { climbed, costs, LESSONS } from '@/stations/spans/scene'
 
 const BANDS: readonly Band[] = [1, 2, 3]
@@ -419,6 +420,8 @@ function writes(form: Form, acts: ReadonlyArray<Action | ((form: Form, s: State)
 const arrive: Action = { do: 'arrive' }
 const pots = (n: number): Action[] => Array.from({ length: n }, () => ({ do: 'pot' }))
 const closing: Action[] = Array.from({ length: STEPS }, () => ({ do: 'rise' }))
+/** The cloud comes over the rim while somebody is still carrying pots: they have not sat the bay out. */
+const busy: Action[] = [...closing.slice(0, 3), ...pots(1), ...closing.slice(0, 3), ...pots(1), ...closing.slice(6)]
 const end = (wide: boolean): Action => ({ do: 'end', wide })
 
 describe('what is noted at the High Spans', () => {
@@ -427,11 +430,11 @@ describe('what is noted at the High Spans', () => {
     // One pot first, down at once, back at once: a hit. One row holds, and down again from farther out: three pots are a break, a hit.
     arrive, ...pots(1), rotten, sound, rotten, ...pots(3), sound,
     // Farther still: at the fourth pot it is a miss, and coming back later does not change it. Then the cloud closes the bay.
-    rotten, ...pots(4), sound, ...closing, end(true),
+    rotten, ...pots(4), sound, ...busy, end(true),
     // The span before stayed open, and the next one is begun: a hit. The cloud comes before anything follows the fall, so that was no chance.
-    arrive, rotten, ...pots(1), ...closing, end(false),
+    arrive, rotten, ...pots(1), ...busy, end(false),
     // Begun with four pots, and no pile tried at all: a miss, and a crack behind a bay that has asked nothing of anybody.
-    arrive, ...pots(4), ...closing, end(true),
+    arrive, ...pots(4), ...busy, end(true),
   ])
   const reading = rules.read(form, visit)
 
@@ -453,22 +456,22 @@ describe('what is noted at the High Spans', () => {
   it('is told in sentences that say the same', () => {
     const [back, harder] = reading.facts
     expect(back?.text).toEqual({
-      en: 'After 3 falls on 1 span, went back to the span twice and over to watering the willows once.',
-      fr: 'Après 3 chutes sur 1 travée, a repris l’ouvrage 2 fois et choisi d’arroser les saules 1 fois.',
+      en: 'After 4 falls and 2 spans that stayed open, went back to building 3 times and over to watering the willows twice; once the time was up first.',
+      fr: 'Après 4 chutes et 2 travées restées ouvertes, a repris l’ouvrage 3 fois et choisi d’arroser les saules 2 fois ; une fois, le temps s’est écoulé avant.',
     })
-    expect(back?.count).toEqual({ hits: 2, of: 3 })
-    expect(back?.moment?.en, 'to the willows, and to the span again later').toContain('Later you take a gutter on your shoulder again')
+    expect(back?.count).toEqual({ hits: 3, of: 5 })
+    expect(back?.moment?.en, 'over to the willows, and there until the cloud came').toContain('until the cloud comes over the rim')
     expect(harder?.text.en).toBe('At 3 cracks in the path, took the wide side twice and the narrow side once.')
     expect(harder?.moment?.en).toContain('At another crack like it you choose the narrow side')
   })
 
   it('keeps for research after how many pots people came back, so that the limit of a break can still be moved', () => {
     expect(reading.measures).toEqual({
-      'bay1.falls': 3, 'bay1.rows': 3, 'bay1.pots': 8, 'bay1.over': 0,
-      'bay2.falls': 1, 'bay2.rows': 0, 'bay2.pots': 1, 'bay2.over': 0,
-      'bay3.falls': 0, 'bay3.rows': 0, 'bay3.pots': 4, 'bay3.over': 0,
+      'bay1.falls': 3, 'bay1.rows': 3, 'bay1.pots': 10, 'bay1.over': 0,
+      'bay2.falls': 1, 'bay2.rows': 0, 'bay2.pots': 3, 'bay2.over': 0,
+      'bay3.falls': 0, 'bay3.rows': 0, 'bay3.pots': 6, 'bay3.over': 0,
       'crack1.wide': 1, 'crack2.wide': 0, 'crack3.wide': 1,
-      'back.after0': 2, 'back.after3': 1, 'back.after4': 1, 'back.never': 1, 'back.unsettled': 1,
+      'back.after0': 2, 'back.after3': 1, 'back.after4': 1, 'back.never': 1, 'back.late': 1,
     })
   })
 

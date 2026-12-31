@@ -1,5 +1,55 @@
 [
  {
+  "observable": "baseline.straight",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.904,
+  "difficulty": [
+   -1.7
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.898,
+   "difficulty": [
+    -1.719
+   ]
+  }
+ },
+ {
+  "observable": "baseline.steady",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.147,
+  "difficulty": [
+   -2.532
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.953,
+   "difficulty": [
+    -2.927
+   ]
+  }
+ },
+ {
+  "observable": "baseline.grip",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.669,
+  "difficulty": [
+   -2.124,
+   -1.706
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.817,
+   "difficulty": [
+    -1.803,
+    -1.296
+   ]
+  }
+ },
+ {
   "observable": "cistern.pipes",
   "source": "simulated",
   "n": 1200,
@@ -122,6 +172,632 @@
    "slope": 1.338,
    "difficulty": [
     -0.62
+   ]
+  }
+ },
+ {
+  "observable": "watch.steady",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.411,
+  "difficulty": [
+   -2.934,
+   -2.959,
+   -2.9,
+   -2.9
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.328,
+   "difficulty": [
+    -3.636,
+    -3.684,
+    -2.9,
+    -2.9
+   ]
+  }
+ },
+ {
+  "observable": "watch.close",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.75,
+  "difficulty": [
+   0.796,
+   0.787,
+   0.8,
+   0.8
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.647,
+   "difficulty": [
+    0.672,
+    0.769,
+    0.8,
+    0.8
+   ]
+  }
+ },
+ {
+  "observable": "watch.turn",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.641,
+  "difficulty": [
+   -0.4,
+   -0.415,
+   -0.4,
+   -0.4
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.62,
+   "difficulty": [
+    -0.4,
+    -0.088,
+    -0.4,
+    -0.4
+   ]
+  }
+ },
+ {
+  "observable": "aqueduct.joints",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.436,
+  "difficulty": [
+   -3.378,
+   -1.375,
+   -0.973,
+   -3.2,
+   -1.2,
+   -0.8
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.4,
+   "difficulty": [
+    -4.038,
+    -1.248,
+    -1.171,
+    -3.2,
+    -1.2,
+    -0.8
+   ]
+  }
+ },
+ {
+  "observable": "storm.before",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.988,
+  "difficulty": [
+   -0.806,
+   -0.613,
+   -0.567,
+   -0.159,
+   -0.068,
+   -0.045
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.952,
+   "difficulty": [
+    -0.783,
+    -0.452,
+    -0.891,
+    -0.167,
+    -0.356,
+    0.329
+   ]
+  }
+ },
+ {
+  "observable": "storm.wind",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.022,
+  "difficulty": [
+   -0.632,
+   -0.529,
+   -0.544,
+   0.058,
+   0.119,
+   -0.134
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.834,
+   "difficulty": [
+    -0.778,
+    -0.743,
+    -0.672,
+    0.262,
+    -0.013,
+    -0.305
+   ]
+  }
+ },
+ {
+  "observable": "storm.turn",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.837,
+  "difficulty": [
+   0.567,
+   -0.783,
+   -0.373,
+   -0.397,
+   0.184,
+   0.255
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.52,
+   "difficulty": [
+    -0.297,
+    0.176,
+    -0.342,
+    -1.121,
+    0.231,
+    0.132
+   ]
+  }
+ },
+ {
+  "observable": "storm.kept",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.441,
+  "difficulty": [
+   -1.13,
+   -0.972,
+   -0.424,
+   -0.487,
+   1.194,
+   1.035
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.463,
+   "difficulty": [
+    -1.1,
+    -0.662,
+    -0.596,
+    -0.326,
+    0.87,
+    0.179
+   ]
+  }
+ },
+ {
+  "observable": "heliograph.draw",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.9,
+  "difficulty": [
+   0.361,
+   0.503,
+   1.008,
+   0.897,
+   1.748,
+   1.936
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.189,
+   "difficulty": [
+    0.572,
+    0.816,
+    0.627,
+    -0.214,
+    1.61,
+    1.305
+   ]
+  }
+ },
+ {
+  "observable": "heliograph.mend",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.368,
+  "difficulty": [
+   -0.573,
+   0.663,
+   0.449,
+   0.538,
+   0.657
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.323,
+   "difficulty": [
+    -0.437,
+    0.138,
+    0.573,
+    0.639,
+    0.577
+   ]
+  }
+ },
+ {
+  "observable": "heliograph.tell",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.253,
+  "difficulty": [
+   0.108
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.573,
+   "difficulty": [
+    0.375
+   ]
+  }
+ },
+ {
+  "observable": "heliograph.hand",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.997,
+  "difficulty": [
+   -1.295,
+   -0.061,
+   -1.502,
+   -0.206
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.004,
+   "difficulty": [
+    -1.396,
+    -0.426,
+    -1.388,
+    0.139
+   ]
+  }
+ },
+ {
+  "observable": "heliograph.weigh",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.323,
+  "difficulty": [
+   -0.302
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.734,
+   "difficulty": [
+    -0.5
+   ]
+  }
+ },
+ {
+  "observable": "mast.plan",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.594,
+  "difficulty": [
+   -1.845,
+   -0.271,
+   0.17
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.681,
+   "difficulty": [
+    -1.756,
+    -0.3,
+    -0.23
+   ]
+  }
+ },
+ {
+  "observable": "mast.need",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.053,
+  "difficulty": [
+   -1.161,
+   -1.684,
+   -0.714
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.932,
+   "difficulty": [
+    -0.965,
+    -1.761,
+    -0.646
+   ]
+  }
+ },
+ {
+  "observable": "mast.watch",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.633,
+  "difficulty": [
+   -0.312,
+   0.138
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.371,
+   "difficulty": [
+    -0.494,
+    -0.109
+   ]
+  }
+ },
+ {
+  "observable": "mast.spare",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.221,
+  "difficulty": [
+   -0.703
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.081,
+   "difficulty": [
+    -0.663
+   ]
+  }
+ },
+ {
+  "observable": "canyon.way",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.005,
+  "difficulty": [
+   -1.828,
+   -0.932,
+   -0.668
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.084,
+   "difficulty": [
+    -2.104,
+    -0.584,
+    -0.939
+   ]
+  }
+ },
+ {
+  "observable": "canyon.forks",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.813,
+  "difficulty": [
+   -2.236,
+   -1.347,
+   -1.218
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.878,
+   "difficulty": [
+    -2.251,
+    -1.129,
+    -1.292
+   ]
+  }
+ },
+ {
+  "observable": "oasis.underway",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.367,
+  "difficulty": [
+   1.568,
+   1.898,
+   1.576,
+   1.563,
+   1.755,
+   0.978,
+   1.339,
+   1.346,
+   1.262,
+   1.606
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.381,
+   "difficulty": [
+    1.19,
+    2.418,
+    1.283,
+    1.669,
+    1.41,
+    1.108,
+    0.964,
+    1.478,
+    0.512,
+    1.404
+   ]
+  }
+ },
+ {
+  "observable": "oasis.reach",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.047,
+  "difficulty": [
+   1.184,
+   1.964,
+   2.07,
+   1.325,
+   2.38,
+   1.117,
+   1.427,
+   1.367,
+   1.215,
+   1.722
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.011,
+   "difficulty": [
+    1.766,
+    2.404,
+    1.656,
+    1.402,
+    2.094,
+    1.79,
+    1.517,
+    1.927,
+    0.803,
+    2.159
+   ]
+  }
+ },
+ {
+  "observable": "oasis.need",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.98,
+  "difficulty": [
+   0.024
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.85,
+   "difficulty": [
+    -0.21
+   ]
+  }
+ },
+ {
+  "observable": "herald.matters",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.157,
+  "difficulty": [
+   -1.297,
+   -0.241
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.082,
+   "difficulty": [
+    -1.147,
+    -0.116
+   ]
+  }
+ },
+ {
+  "observable": "herald.source",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.426,
+  "difficulty": [
+   -1.435,
+   -0.277,
+   0.054
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.562,
+   "difficulty": [
+    -1.103,
+    -1.029,
+    -0.003
+   ]
+  }
+ },
+ {
+  "observable": "herald.exact",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 1.183,
+  "difficulty": [
+   -1.938
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 1.169,
+   "difficulty": [
+    -2.045
+   ]
+  }
+ },
+ {
+  "observable": "spans.back",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.522,
+  "difficulty": [
+   -5.945,
+   -4.508,
+   -2.307
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.529,
+   "difficulty": [
+    -5.668,
+    -4.171,
+    -2.424
+   ]
+  }
+ },
+ {
+  "observable": "spans.harder",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.534,
+  "difficulty": [
+   1.46,
+   2.029
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.483,
+   "difficulty": [
+    1.344,
+    2.527
+   ]
+  }
+ },
+ {
+  "observable": "tales.hand",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.957,
+  "difficulty": [
+   -0.809,
+   -0.239,
+   0.351
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.965,
+   "difficulty": [
+    -0.903,
+    -0.083,
+    0.151
+   ]
+  }
+ },
+ {
+  "observable": "tales.unasked",
+  "source": "simulated",
+  "n": 1200,
+  "slope": 0.961,
+  "difficulty": [
+   0.174
+  ],
+  "probe": {
+   "n": 60,
+   "slope": 0.873,
+   "difficulty": [
+    -0.035
    ]
   }
  }

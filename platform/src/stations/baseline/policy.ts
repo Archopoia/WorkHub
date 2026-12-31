@@ -3,7 +3,7 @@ import type { Presence } from '@/science/people'
 import { does, round } from '../common'
 import type { Policy, Timed } from '../contract'
 import { grip, steady, straight } from './observables'
-import { handling, HALTS, possible, rules, winding, type Action, type Form, type Reach, type State, type Thing } from './rules'
+import { handling, HALTS, possible, rules, longest, type Action, type Form, type Reach, type State, type Thing } from './rules'
 
 /** The practice, which is not recorded, takes about this long, seconds. */
 const PRACTICE = 28
@@ -11,10 +11,10 @@ const PRACTICE = 28
 /** The last stretch to a thing, and the hands at the end of it, as this person walks and takes hold today. */
 function reach(thing: Thing, who: Presence, rng: Rng): Reach {
   const metres = round(thing === 'cup' ? 4 : rng.range(4.9, 5.4))
-  const longest = winding(metres)
+  const most = longest(metres)
   return {
     do: 'reach', thing, by: 'feet', straight: metres,
-    walked: round(does(who, straight, rng) ? rng.range(metres, longest - 0.05) : rng.range(longest + 0.1, longest + 2)),
+    walked: round(does(who, straight, rng) ? rng.range(metres, most - 0.05) : rng.range(most + 0.1, most + 2)),
     stops: does(who, steady, rng) ? rng.int(0, HALTS) : rng.int(HALTS + 1, HALTS + 3),
     misses: does(who, grip, rng, handling(thing) ?? 1) ? 0 : rng.int(1, 3),
   }

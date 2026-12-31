@@ -34,7 +34,7 @@ export const policy: Policy<Form, Action> = (form, who: Presence, rng) => {
     act({ do: dawdles ? 'wait' : 'light', lamp }, dawdles ? 80 : 12)
     if (!rng.chance(0.03)) act({ do: 'pass', thing: lamp }, 1.6)
     for (const side of starts === 0 ? SIDES : SIDES.toReversed()) visit(pair[side], lamp, side, who, habit, act, rng)
-    if (s.seen[lamp]) tidy(form, lamp, who, act, rng)
+    if (s.fate[lamp] !== 'unseen') tidy(form, lamp, who, act, rng)
     if (lamp === bench) act({ do: 'sit' }, 12)
   })
   act({ do: 'come' }, 14)

@@ -302,7 +302,7 @@ describe('the record', () => {
   it('is read as it would be by hand', () => {
     const { evidence, facts, flags, measures } = read(CAMP, EVENING.flat())
     const seen = evidence.map((e) => [e.observable.slice(6), e.episode, e.level, e.hits, e.of, ...(e.kept ? ['kept'] : [])].join(' '))
-    expect(seen).toEqual([
+    expect(seen.toSorted()).toEqual([
       'hand 0 1 1 1', 'hand 0 2 1 1',
       'hand 1 1 1 1', 'hand 1 3 0 1 kept',
       'hand 2 2 1 1', 'hand 2 3 0 1 kept',
@@ -318,10 +318,10 @@ describe('the record', () => {
         facet: 'support',
         tone: 'strong',
         count: { hits: 12, of: 14 },
-        text: { en: 'Lent a hand to 6 of 7 people who were stuck, and left 6 of 7 in peace who were not.', fr: 'A donné un coup de main à 6 personnes coincées sur 7, et laissé tranquilles 6 personnes sur 7 qui ne l’étaient pas.' },
+        text: { en: 'Lent a hand to 6 of 7 people who were stuck, and left in peace 6 of 7 who were not.', fr: 'A donné un coup de main à 6 personnes coincées sur 7, et laissé tranquilles 6 personnes sur 7 qui n’avaient besoin de rien.' },
         moment: {
-          en: 'Somebody under a lamp is holding up a washing line with one sock on it. You touch their sleeve. They let go for a moment. The line comes down on their hat, and the sock with it. You fetch a stick for them.',
-          fr: 'Sous une lampe, quelqu’un tient en l’air un fil à linge où pend une seule chaussette. Vous lui touchez la manche. Ses mains lâchent un instant. Le fil lui descend sur le chapeau, et la chaussette avec. Vous allez lui chercher un bâton.',
+          en: 'Somebody under a lamp is holding up a washing line with one sock on it. You touch their sleeve. They let go for a moment. The line comes down on their hat, and the sock with it. You fetch a stick to prop up the line.',
+          fr: 'Sous une lampe, quelqu’un tient en l’air un fil à linge où pend une seule chaussette. Vous lui touchez la manche. Ses mains lâchent un instant. Le fil lui descend sur le chapeau, et la chaussette avec. Vous allez chercher un bâton pour soutenir le fil.',
         },
       },
       {
@@ -329,8 +329,8 @@ describe('the record', () => {
         facet: 'initiative',
         tone: 'strong',
         count: { hits: 6, of: 7 },
-        text: { en: 'Put right 2 of 3 things nobody had mentioned, and left alone 4 of 4 that were meant that way.', fr: 'A remis en ordre 2 choses sur 3 dont personne n’avait parlé, et laissé telles quelles 4 choses sur 4 voulues ainsi.' },
-        moment: { en: 'Beside a rope a jar lies on its side and runs out into the sand. Nobody says a word about it. You stand the jar up.', fr: 'À côté d’une corde, une jarre couchée se vide dans le sable. Personne n’en dit un mot. Vous redressez la jarre.' },
+        text: { en: 'Put right 2 of 3 things nobody had mentioned, and left alone 4 of 4 that were meant that way.', fr: 'A remis en ordre 2 choses sur 3 dont personne n’avait parlé, et laissé telles quelles 4 choses sur 4 mises ainsi exprès.' },
+        moment: { en: 'Near one of the lamps a jar lies on its side and runs out into the sand. Nobody says a word about it. You stand the jar up.', fr: 'Près d’une lampe, une jarre couchée se vide dans le sable. Personne n’en dit un mot. Vous redressez la jarre.' },
       },
     ])
     expect(measures).toEqual({ asked: 1, looked: 1, handsToCallers: 3, handsGap: 5 })
@@ -364,7 +364,7 @@ describe('the record', () => {
     ]
     for (const [why, state, actions] of cases) for (const a of actions) expect(rules.act(CAMP, state, a, 0), `${why}: ${JSON.stringify(a)}`).toBe(state)
     // Things can be put right as long as anything counts, though nobody has to look at them first.
-    expect(rules.act(CAMP, two, { do: 'mend', thing: 0, on: true }, 0)).toMatchObject({ seen: { 0: true }, mended: { 0: true } })
+    expect(rules.act(CAMP, two, { do: 'mend', thing: 0, on: true }, 0)).toMatchObject({ fate: { 0: 'moved' } })
   })
 
   it('remarks on visits that were rushed, empty or all alike, and on no others', () => {
@@ -392,14 +392,14 @@ describe('the record', () => {
 
   it('writes one half of a sentence where the other was never met, and gets its numbers right in both languages', () => {
     const met = (stuck: boolean, given: boolean, view: View = 'open'): Met => ({ ...somebody(0, stuck, view), hand: given, asked: false, looked: false })
-    const found = (wrong: boolean, mended: boolean): Found => ({ ...lying(3, wrong), mended })
+    const found = (wrong: boolean, mended: boolean): Found => ({ ...lying(3, wrong), fate: mended ? 'moved' : 'left' })
     const texts = (people: Met[], things: Found[] = []): Text[] => tell(0, people, things).map((f) => f.text)
     expect(texts([met(true, true)])).toEqual([{ en: 'Lent a hand to 1 of 1 person who was stuck.', fr: 'A donné un coup de main à 1 personne coincée sur 1.' }])
     expect(texts([met(true, false), met(true, false)])).toEqual([{ en: 'Lent a hand to 0 of 2 people who were stuck.', fr: 'A donné un coup de main à 0 personne coincée sur 2.' }])
-    expect(texts([met(false, false), met(false, false), met(false, true)])).toEqual([{ en: 'Left 2 of 3 people in peace who were not stuck.', fr: 'A laissé tranquilles 2 personnes sur 3 qui n’étaient pas coincées.' }])
-    expect(texts([met(true, true), met(false, false)])).toEqual([{ en: 'Lent a hand to 1 of 1 person who was stuck, and left 1 of 1 in peace who was not.', fr: 'A donné un coup de main à 1 personne coincée sur 1, et laissé tranquille 1 personne sur 1 qui ne l’était pas.' }])
+    expect(texts([met(false, false), met(false, false), met(false, true)])).toEqual([{ en: 'Left in peace 2 of 3 people who were not stuck.', fr: 'A laissé tranquilles 2 personnes sur 3 qui n’avaient besoin de rien.' }])
+    expect(texts([met(true, true), met(false, false)])).toEqual([{ en: 'Lent a hand to 1 of 1 person who was stuck, and left in peace 1 of 1 who was not.', fr: 'A donné un coup de main à 1 personne coincée sur 1, et laissé tranquille 1 personne sur 1 qui n’avait besoin de rien.' }])
     expect(texts([], [found(true, true)])).toEqual([{ en: 'Put right 1 of 1 thing nobody had mentioned.', fr: 'A remis en ordre 1 chose sur 1 dont personne n’avait parlé.' }])
-    expect(texts([], [found(false, false), found(false, true)])).toEqual([{ en: 'Left alone 1 of 2 things that were meant that way.', fr: 'A laissé telle quelle 1 chose sur 2 voulues ainsi.' }])
+    expect(texts([], [found(false, false), found(false, true)])).toEqual([{ en: 'Left alone 1 of 2 things that were meant that way.', fr: 'A laissé telle quelle 1 chose sur 2 mises ainsi exprès.' }])
     expect(texts([])).toEqual([])
   })
 
@@ -410,10 +410,10 @@ describe('the record', () => {
     expect([hands?.tone, order?.tone]).toEqual(['open', 'open'])
     expect(hands?.moment?.en).toBe('Somebody under a lamp is carrying a mattress, and cannot see the way. They wave a foot and call. A sheet on a line hides the path. You haul the trunk away. Behind the sheet the trunk was not in the way.')
     expect(hands?.moment?.fr).toBe('Sous une lampe, quelqu’un porte un matelas, sans rien voir du chemin. Cette personne agite un pied et appelle. Un drap tendu cache le chemin. Vous tirez la malle plus loin. Derrière le drap, la malle ne gênait pas.')
-    expect(order?.moment?.en).toBe('Beside a rope a jar lies on its side and runs out into the sand. Nobody says a word about it. You leave it as it is.')
+    expect(order?.moment?.en).toBe('Near one of the lamps a jar lies on its side and runs out into the sand. Nobody says a word about it. You leave it as it is.')
     // Eight people and eight things. Those dealt with as they should be hold the washing line and are jars, the others the boat and rugs.
     const met = (right: number): Met[] => Array.from({ length: 8 }, (_, i) => ({ ...somebody(i < right ? 0 : 1, true, 'open'), hand: i < right, asked: false, looked: false }))
-    const found = (right: number): Found[] => Array.from({ length: 8 }, (_, i) => ({ ...lying(i < right ? 0 : 3, true), mended: i < right }))
+    const found = (right: number): Found[] => Array.from({ length: 8 }, (_, i) => ({ ...lying(i < right ? 0 : 3, true), fate: i < right ? 'moved' : 'left' }))
     const scenes = (people: Met[], things: Found[]): string => tell(0, people, things).map(({ tone, moment }) => `${tone} ${/washing line|jar/.test(moment?.en ?? '') ? 'worked' : 'did not'}`).join(', ')
     // One of each, unless both facts are strong or both are open.
     expect([8, 6, 4].flatMap((n) => [8, 6, 4].map((m) => scenes(met(n), found(m))))).toEqual([

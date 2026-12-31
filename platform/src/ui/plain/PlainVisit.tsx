@@ -24,7 +24,7 @@ const T = {
  * One visit to one station as a page. Same deal, same rules, same record as in the world,
  * so that nobody has to play a game to be seen fairly.
  */
-export function PlainVisit({ station, deal, tale, familiar, counts, known = false, onDone }: { station: Station; deal: Deal; tale: Tale; familiar: number; counts: boolean; /** The person has proven on an earlier visit that they know this set of rules. */ known?: boolean; onDone: (record: StationRecord, reading: Reading) => void }): React.ReactElement {
+export function PlainVisit({ station, deal, tale, familiar, counts, known = false, watch, onDone }: { station: Station; deal: Deal; tale: Tale; familiar: number; counts: boolean; /** The person has proven on an earlier visit that they know this set of rules. */ known?: boolean; /** Has the visit confirmed by somebody else while it is being played. */ watch?: (actions: () => readonly unknown[]) => () => void; onDone: (record: StationRecord, reading: Reading) => void }): React.ReactElement {
   const t = useText()
   const form = useMemo(() => station.rules.deal(deal), [station, deal])
   const [state, setState] = useState(() => station.rules.begin(form))
@@ -44,6 +44,9 @@ export function PlainVisit({ station, deal, tale, familiar, counts, known = fals
       mounted = false
     }
   }, [station])
+
+  const watching = useRef(watch)
+  useEffect(() => watching.current?.(() => record.current), [])
 
   const clock = (): number => time.current.spent + (paused ? 0 : (performance.now() - time.current.since) / 1000)
   const pause = (on: boolean): void => {

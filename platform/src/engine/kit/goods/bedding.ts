@@ -202,7 +202,7 @@ export function carpet({ color = PAINT.crimson, field = PAINT.navy, trim = PAINT
   }
   settle()
   const r = outer(long)
-  return asThing('carpet', root, upright
+  return asThing<Omit<Carpet, keyof Thing>>('carpet', root, upright
     ? { carry: 'front', radius: r, height: wide, stuff: 'cloth', weight: 0.35, grips: [[r, 0.62, 0.04], [-r, 0.62, 0.04]], hook: [0, wide, 0], solids: [{ x: 0, z: 0, radius: r, top: wide }] }
     : { carry: 'shoulder', radius: wide / 2, height: r * 2, stuff: 'cloth', weight: 0.35, grips: [[0.24, r, r], [-0.24, r, r]], hook: [0.42, r * 2 + 0.03, 0], turn: [0, Math.PI / 2, 0], solids: [{ x: 0, z: 0, half: [wide / 2, r], top: r * 2, walkable: true }] }, {
     unroll(k: number) {

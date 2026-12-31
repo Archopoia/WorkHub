@@ -89,7 +89,7 @@ export function longest(metres: number): number {
 }
 
 /** Halts that are nobody's fault: there is something to look at. */
-const HALTS = 1
+export const HALTS = 1
 /** A shorter stretch says nothing about walking, metres. */
 const LEAST = 4.5
 /** With fewer reaches than this a visit says nothing at all. */

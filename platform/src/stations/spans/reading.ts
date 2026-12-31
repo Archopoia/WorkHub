@@ -49,29 +49,29 @@ function follow(steps: readonly Step[]): Seen {
     const { bay, logs } = before
     const { gold } = before.site
     const last = seen.turns.at(-1)
-    const open = last?.next === null ? last : null
+    const open = last?.end === 'left' ? last : null
     since = a.do === 'rise' ? since + 1 : 0
     switch (a.do) {
       case 'arrive': {
         const log = logs.at(-1)
         best = 0
         // Whoever sat the bay before out was not turned away by it, so this one asks nothing of them yet.
-        if (log?.tried && !log.over && !seen.still.has(bay - 1)) seen.turns.push({ bay, level: 3, gold: 0, pots: 0, next: null, went: null })
+        if (log?.tried && !log.over && !seen.still.has(bay - 1)) seen.turns.push({ bay, level: 3, gold: 0, pots: 0, end: 'left', went: null })
         break
       }
       case 'pot':
         if (open && ++open.pots > BREAK) open.went = false
         break
       case 'stand':
-        if (open) Object.assign(open, { next: 'back', went: open.went ?? true })
+        if (open) Object.assign(open, { end: 'back', went: open.went ?? true })
         if (after.site.gold > gold) break
-        seen.turns.push({ bay, level: gold > best ? 1 : 2, gold, pots: 0, next: null, went: null })
+        seen.turns.push({ bay, level: gold > best ? 1 : 2, gold, pots: 0, end: 'left', went: null })
         best = Math.max(best, gold)
         break
       case 'rise':
         if (after.at === 'bay') break
         if (since >= STILL) seen.still.add(bay)
-        if (open) open.next = since >= STILL ? 'still' : 'late'
+        if (open) open.end = since >= STILL ? 'still' : 'late'
         break
       case 'end':
         seen.ends.push({ bay, wide: a.wide })
@@ -117,8 +117,8 @@ function measure({ logs }: State, { turns, ends }: Seen): Record<string, number>
     measures[`${key}.over`] = log.over ? 1 : 0
   })
   for (const { bay, wide } of ends) measures[`crack${bay + 1}.wide`] = wide ? 1 : 0
-  for (const { pots, next, went } of turns) {
-    const key = next === 'back' ? `back.after${Math.min(pots, 9)}` : went === false ? 'back.never' : `back.${next ?? 'left'}`
+  for (const { pots, end, went } of turns) {
+    const key = end === 'back' ? `back.after${Math.min(pots, 9)}` : went === false ? 'back.never' : `back.${end}`
     measures[key] = (measures[key] ?? 0) + 1
   }
   return measures

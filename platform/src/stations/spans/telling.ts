@@ -98,23 +98,111 @@ const SIDES = {
   both: { en: '{where}, took the wide side {wide} and the narrow side {narrow}.', fr: '{where}, a choisi le côté large {wide} et le côté étroit {narrow}.' },
 } satisfies Record<string, Text>
 
-/**
- * What somebody did when they came up out of the cloud. One fall speaks for the visit, the farthest out of those
- * after which they did the usual thing; where a span was finished after several, that one.
- */
+/** What somebody did when they came up out of the cloud, told by the fall that says most about the visit. */
 function comingUp({ set, turns, over }: Seen, tone: Fact['tone']): Text | null {
-  const falls = turns.filter((x) => x.level < 3)
-  const away = falls.filter((x) => x.went === false)
-  const { how, then, across } = SCENES[set]
-  const talk = tone !== 'strong' && away.length > 0
-  const several = (bay: number): boolean => {
-    const here = falls.filter((x) => x.bay === bay)
-    return here.length > 1 && here.every((x) => x.went)
-  }
-  if (!talk && over.some((done, bay) => done && several(bay))) return joined([LAYING, across], BREAK_)
-  const [fall] = (talk ? away : falls.filter((x) => x.went)).toSorted((a, b) => b.gold - a.gold)
-  if (!fall) return null
-  const out = fall.gold === 0 ? how.first : fall.gold < 3 ? how.next : how.far
-  const up = fall.went ? (fall.pots > 0 ? then.pause : then.straight) : fall.end === 'back' ? then.later : then.stayed
-  return joined([LAYING, out, up], { en: ' ', fr: ' ' })
+  const scenes = COMING_UP[set]
+  const falls = turns.filter((x) => x.level < 3 && x.went !== null)
+  if (falls.length === 0) return null
+  const away = falls.filter((x) => !x.went)
+  if (tone !== 'strong' && away.length > 0) return away.some((x) => x.end !== 'back') ? scenes.stayed : scenes.later
+  const several = (bay: number): boolean => falls.filter((x) => x.bay === bay).length > 1 && falls.every((x) => x.bay !== bay || x.went)
+  if (over.some((done, bay) => done && several(bay))) return scenes.across
+  const straight = falls.filter((x) => x.went && x.pots === 0)
+  if (straight.length > 0) return straight.some((x) => x.level === 1 && x.gold > 0) ? scenes.farther : scenes.again
+  return falls.some((x) => x.went) ? scenes.pause : null
 }
+
+function atTheCrack(ends: readonly boolean[]): Text {
+  const turned = ends.findIndex((wide, i) => i > 0 && wide !== ends[i - 1])
+  if (turned > 0) return ends[turned] ? CRACK.narrowThenWide : CRACK.wideThenNarrow
+  return ends[0] ? CRACK.wide : CRACK.narrow
+}
+
+interface Scenes {
+  /** The span was finished after more than one fall. */
+  across: Text
+  /** Down from farther out than ever before on this span, and back at once. */
+  farther: Text
+  /** Down as soon as before, and back at once. */
+  again: Text
+  /** A break first. */
+  pause: Text
+  /** To the willows, and there for the rest of the bay. */
+  stayed: Text
+  /** To the willows, and back to the span later on. */
+  later: Text
+}
+
+const COMING_UP: Record<Seen['set'], Scenes> = {
+  old: {
+    across: {
+      en: 'Piles have broken under you and dropped you into the cloud below. You carry the last gutter out and lay it into the trough on the rock, and water runs home past your shoes.',
+      fr: 'Des pieux ont cassé sous vos pieds et vous ont fait tomber dans le nuage. Vous portez la dernière rigole jusqu’au rocher, vous la posez dans l’auge, et l’eau rentre en courant le long de vos chaussures.',
+    },
+    farther: {
+      en: 'You are well out over the cloud when the pile under you breaks, and down you go. You wade to the stair, empty your shoes and take the next gutter on your shoulder.',
+      fr: 'Vous êtes déjà loin du bord quand le pieu casse sous vos pieds, et vous tombez dans le nuage. Vous pataugez jusqu’à l’escalier, vous videz vos chaussures et vous prenez la rigole suivante sur l’épaule.',
+    },
+    again: {
+      en: 'The pile breaks as soon as you stand on it, and you drop into the cloud. You wade to the stair, empty your shoes and take the next gutter on your shoulder.',
+      fr: 'Le pieu casse dès que vous montez dessus, et vous tombez dans le nuage. Vous pataugez jusqu’à l’escalier, vous videz vos chaussures et vous prenez la rigole suivante sur l’épaule.',
+    },
+    pause: {
+      en: 'You come up the stair with cloud in your shoes. You water a willow first. Then you take a gutter on your shoulder and go back out.',
+      fr: 'Vous remontez l’escalier, du nuage plein les chaussures. Vous arrosez d’abord un saule. Puis vous prenez une rigole sur l’épaule et vous y retournez.',
+    },
+    stayed: {
+      en: 'You come up the stair with cloud in your shoes. On one side lie the gutters, on the other stand the pots. You take a pot, and you water willows until the cloud comes over the rim.',
+      fr: 'Vous remontez l’escalier, du nuage plein les chaussures. D’un côté il y a les rigoles, de l’autre les pots. Vous prenez un pot, et vous arrosez des saules jusqu’à ce que le nuage passe par-dessus le bord.',
+    },
+    later: {
+      en: 'You come up the stair with cloud in your shoes and go over to the pots. You carry water to the willows for a while. Later you take a gutter on your shoulder again.',
+      fr: 'Vous remontez l’escalier, du nuage plein les chaussures, et vous passez du côté des pots. Vous portez de l’eau aux saules pendant un moment. Plus tard, vous reprenez une rigole sur l’épaule.',
+    },
+  },
+  leaning: {
+    across: {
+      en: 'Piles have leant over under you and tipped you into the cloud below. You carry the last gutter out and lay it into the trough on the rock, and water runs home past your shoes.',
+      fr: 'Des pieux ont penché sous vos pieds et vous ont fait basculer dans le nuage. Vous portez la dernière rigole jusqu’au rocher, vous la posez dans l’auge, et l’eau rentre en courant le long de vos chaussures.',
+    },
+    farther: {
+      en: 'You are well out over the cloud when the pile under you leans over and tips you in. You wade to the stair, fetch a rope and tie the pile back from the other side.',
+      fr: 'Vous êtes déjà loin du bord quand le pieu penche sous vos pieds et vous fait basculer dans le nuage. Vous pataugez jusqu’à l’escalier, vous allez chercher une corde et vous retenez le pieu de l’autre côté.',
+    },
+    again: {
+      en: 'The pile leans over as soon as you stand on it and tips you into the cloud. You wade to the stair, fetch a rope and tie the pile back from the other side.',
+      fr: 'Le pieu penche dès que vous montez dessus et vous fait basculer dans le nuage. Vous pataugez jusqu’à l’escalier, vous allez chercher une corde et vous retenez le pieu de l’autre côté.',
+    },
+    pause: {
+      en: 'You come up the stair with cloud in your shoes. You water a willow first. Then you fetch a rope, tie it to the pile that tipped you off, and step onto it again.',
+      fr: 'Vous remontez l’escalier, du nuage plein les chaussures. Vous arrosez d’abord un saule. Puis vous allez chercher une corde, vous l’attachez au pieu qui vous a fait tomber et vous remontez dessus.',
+    },
+    stayed: {
+      en: 'You come up the stair with cloud in your shoes. On one side lie the ropes, on the other stand the pots. You take a pot, and you water willows until the cloud comes over the rim.',
+      fr: 'Vous remontez l’escalier, du nuage plein les chaussures. D’un côté il y a les cordes, de l’autre les pots. Vous prenez un pot, et vous arrosez des saules jusqu’à ce que le nuage passe par-dessus le bord.',
+    },
+    later: {
+      en: 'You come up the stair with cloud in your shoes and go over to the pots. You carry water to the willows for a while. Later you fetch a rope for the pile that tipped you off.',
+      fr: 'Vous remontez l’escalier, du nuage plein les chaussures, et vous passez du côté des pots. Vous portez de l’eau aux saules pendant un moment. Plus tard, vous allez chercher une corde pour le pieu qui vous a fait tomber.',
+    },
+  },
+}
+
+const CRACK = {
+  wide: {
+    en: 'A crack runs across the path, wide on one side and narrow on the other. Gutters lie ready at both. You carry yours to the wide side and lay it there.',
+    fr: 'Une fissure coupe le chemin, large d’un côté, étroite de l’autre. Des rigoles attendent des deux côtés. Vous portez la vôtre du côté large et vous la posez là.',
+  },
+  narrow: {
+    en: 'A crack runs across the path, wide on one side and narrow on the other. Gutters lie ready at both. You carry yours to the narrow side and lay it there.',
+    fr: 'Une fissure coupe le chemin, large d’un côté, étroite de l’autre. Des rigoles attendent des deux côtés. Vous portez la vôtre du côté étroit et vous la posez là.',
+  },
+  wideThenNarrow: {
+    en: 'A crack runs across the path, wide on one side and narrow on the other, with gutters ready at both. You lay yours on the wide side. At another crack like it you choose the narrow side.',
+    fr: 'Une fissure coupe le chemin, large d’un côté, étroite de l’autre, et des rigoles attendent des deux côtés. Vous posez la vôtre du côté large. Devant une autre fissure du même genre, vous choisissez le côté étroit.',
+  },
+  narrowThenWide: {
+    en: 'A crack runs across the path, wide on one side and narrow on the other, with gutters ready at both. You lay yours on the narrow side. At another crack like it you choose the wide side.',
+    fr: 'Une fissure coupe le chemin, large d’un côté, étroite de l’autre, et des rigoles attendent des deux côtés. Vous posez la vôtre du côté étroit. Devant une autre fissure du même genre, vous choisissez le côté large.',
+  },
+} satisfies Record<string, Text>

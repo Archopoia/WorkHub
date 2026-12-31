@@ -6,7 +6,8 @@ import type { Policy, Timed } from '../contract'
 import { BREATH, laying, surfacing, tying, watering, type Where } from './layout'
 import { back, harder } from './observables'
 import { ROPES, stands, tread, type Lean, type Site, type Span, type Tried } from './piles'
-import { BREAK, POTS, rules, type Action, type Form } from './rules'
+import { BREAK } from './reading'
+import { POTS, rules, type Action, type Form } from './rules'
 
 /** Seconds of the road and the practice, of the crew at work behind a bay, of the way to a crack and over it. */
 const BEFORE = 135

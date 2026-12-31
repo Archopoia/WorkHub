@@ -244,7 +244,7 @@ function Lamp({ form, state, cast, act, onNext }: { form: Form; state: State; ca
           />
         )
       })}
-      {thing && <Beside thing={thing} mended={state.mended[lamp] ?? false} onMend={(on) => act({ do: 'mend', thing: lamp, on })} />}
+      {thing && <Beside thing={thing} mended={state.fate[lamp] === 'moved'} onMend={(on) => act({ do: 'mend', thing: lamp, on })} />}
       {last && <Words>{LAST}</Words>}
       <Act primary label={last ? T.cushion : T.next} onClick={last ? () => act({ do: 'come' }) : onNext} />
       <Act

@@ -23,7 +23,7 @@ export function tell({ valley }: Form, days: readonly Told[]): Fact[] {
   const things = days.flatMap((d) => trailed(d) ?? [])
   const shown = (ok: boolean, side: Side): boolean => ok === (side === 'worked')
   const list = [
-    { fact: chosen(before), scene: (side: Side) => first(before.filter(({ w }) => shown(w.right, side)), (x) => (side === 'worked' ? nextScene(x) : nextMissed(x, valley))) },
+    { fact: chosen(before), scene: (side: Side) => first(before.filter(({ w }) => shown(w.right, side)), (x) => (side === 'worked' ? nextScene(x) : nextMissed(x))) },
     { fact: turned(after), scene: (side: Side) => first(after.filter(({ w }) => shown(w.right, side)), (x) => turnScene(x, side, valley)) },
     { fact: answered(answers), scene: (side: Side) => first(answers.filter((c) => shown(c.served === c.worth, side)), callScene) },
     { fact: kept(jars), scene: (side: Side) => (jars.includes(side === 'worked') ? JAR[side === 'worked' ? 'turned' : 'left'] : null) },
@@ -138,11 +138,11 @@ function nextScene({ w, d }: Step): Text | null {
   return served.people < most && then?.to && then.to.walked - walked <= 2 ? NEXT.smaller : null
 }
 
-function nextMissed({ w, d }: Step, valley: Valley): Text | null {
+function nextMissed({ w, d }: Step): Text | null {
   if (!w.to) return NEXT_MISSED.dusk
   const seen = lookAt(w)
   if (!seen) return null
-  if (metChewed(w, d, valley)) return NEXT_MISSED.chewed
+  if (metChewed(w, d)) return NEXT_MISSED.chewed
   const { served, nearest, most, open, after, at } = seen
   const lost = open.flatMap((leg) => (after.some((x) => x.circle === leg.circle) || at(leg) === served ? [] : (at(leg) ?? []))).filter((c) => c.people > served.people)
   if (served.people < LARGE && lost.some((c) => PASSING(c) && c.people >= LARGE)) return NEXT_MISSED.music
@@ -152,8 +152,8 @@ function nextMissed({ w, d }: Step, valley: Valley): Text | null {
 const LONG = 4
 
 /** On this leg somebody came to a circle without reeds with empty loops, and went on. */
-function metChewed(w: Walk, d: Told, valley: Valley): boolean {
-  return d.moves.some(({ a, after }) => a.do === 'step' && after.given === w.from.given && after.walked < (w.to?.walked ?? 0) && guestsAt(valley, d.day, after)?.can === 'no-reeds')
+function metChewed(w: Walk, d: Told): boolean {
+  return d.moves.some(({ a, after }) => a.do === 'step' && after.given === w.from.given && after.walked < (w.to?.walked ?? 0) && guestsAt(d.day, after)?.can === 'no-reeds')
 }
 
 /** Only of the first leg after a change: what comes later has other reasons too. */

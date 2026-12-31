@@ -22,7 +22,7 @@ export type Action = { do: 'step'; to: number } | { do: 'give' } | { do: 'turn' 
 export const MORNING: Course = { ...DAWN, upright: false, hung: false, change: null }
 
 /** The circle whose cairn Noon stands at, and whether they can drink now or why not. */
-export function guestsAt(valley: Valley, day: Day, now: Course): { circle: number; can: 'drink' | 'gone' | 'asleep' | 'no-reeds' | 'no-jar' } | null {
+export function guestsAt(day: Day, now: Course): { circle: number; can: 'drink' | 'gone' | 'asleep' | 'no-reeds' | 'no-jar' } | null {
   const circles = circlesOf(day, now.change)
   const circle = circles.findIndex((c) => c.at === now.at)
   const them = circles[circle]
@@ -47,7 +47,7 @@ export function go(valley: Valley, day: Day, now: Course, a: Action): Course {
     case 'step':
       return canStep(valley, day, now, a.to) ? { ...now, at: a.to, walked: now.walked + 1, upright: false, bundles: a.to === valley.cutter ? LOOPS : now.bundles } : now
     case 'give': {
-      const guests = guestsAt(valley, day, now)
+      const guests = guestsAt(day, now)
       if (guests?.can !== 'drink') return now
       const reeds = circlesOf(day, now.change)[guests.circle]?.reeds ?? true
       return changing(valley, day, { ...now, given: now.given + 1, drunk: now.drunk | (1 << guests.circle), bundles: reeds ? now.bundles : now.bundles - 1, upright: true })
