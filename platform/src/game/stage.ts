@@ -125,6 +125,8 @@ export type StageWatch = Omit<StationedSpec, 'at' | 'spots'> & {
 export interface StageContext<Form, State, Action> extends Feel {
   readonly form: Form
   readonly tale: Tale
+  /** This person has shown on an earlier visit that they know this set of rules; then nothing is practised. */
+  readonly known: boolean
   /** Randomness for looks only; the challenge itself comes from the form. */
   readonly rng: Rng
   readonly world: World
@@ -141,6 +143,11 @@ export interface StageContext<Form, State, Action> extends Feel {
   act(action: Action): State
   /** Seconds since the station began. */
   clock(): number
+  /**
+   * The practice is over: whether the person showed that they know what is asked here. Called once, before
+   * the first action is recorded. A visit without it counts for nothing, but nobody is told so on the spot.
+   */
+  proven(ok: boolean): void
 
   // Building ------------------------------------------------------------------------------
 

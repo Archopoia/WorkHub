@@ -146,8 +146,11 @@ export class Game {
     }
   }
 
-  /** Builds a station's place. It appears at once; its challenge starts with `run`. */
-  async raise<F, S, A>(station: Station<F, S, A>, site: Site, deal: Deal, tale: Tale, pigment: (x: number, y: number, z: number) => void = () => {}): Promise<StageRunner<F, S, A>> {
+  /**
+   * Builds a station's place. It appears at once; its challenge starts with `run`.
+   * `known`: the person has proven on an earlier visit that they know this set of rules.
+   */
+  async raise<F, S, A>(station: Station<F, S, A>, site: Site, deal: Deal, tale: Tale, { known = false, pigment = () => {} }: { known?: boolean; pigment?: (x: number, y: number, z: number) => void } = {}): Promise<StageRunner<F, S, A>> {
     const build = await station.stage()
     const { world, player, clock, hands, herd, company, plume, looks, contact, recorder } = this
     const services: StageServices = {
@@ -157,7 +160,7 @@ export class Game {
       conditions: () => this.conditions(),
       pigment,
     }
-    const runner = new StageRunner(services, station, site, deal, tale, build)
+    const runner = new StageRunner(services, station, site, deal, tale, known, build)
     this.stages.add(runner as unknown as AnyStage)
     return runner
   }

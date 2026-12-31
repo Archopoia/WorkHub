@@ -1,45 +1,49 @@
-import type { EmblemId } from '@/data/emblems'
 import type { Text } from '@/i18n/text'
 
-/** What an engine feeds: a reason to repair it. */
-export interface Purpose {
-  name: Text
-  /** Said when the player steps up to it. */
-  intro: Text
-  /** Said when its water runs again. */
-  thanks: Text
+/**
+ * What people of the garden mean when they murmur, point and laugh. In the world none of this has to
+ * be read: everything the task needs is shown by hand. The page without a world tells it in words.
+ */
+
+/** What grew on a terrace before the water went, and grows there again. */
+export interface Garden {
+  id: 'figs' | 'reeds' | 'herbs' | 'vines' | 'palms' | 'night'
+  /** Said on arriving there. */
+  dry: Text
+  /** Said once its water stands again, whatever the result. */
+  green: Text
 }
 
-export const PURPOSES: readonly Purpose[] = [
+export const GARDENS: readonly Garden[] = [
   {
-    name: { en: 'the Orchard engine', fr: 'la machine des Vergers' },
-    intro: { en: 'This one waters the orchards. My mother picked figs there. I have only seen the stumps.', fr: 'Celle-ci arrose les vergers. Ma mère y cueillait des figues. Moi, je n’ai vu que les souches.' },
-    thanks: { en: 'Hear that? Somewhere down there a root just woke up.', fr: 'Vous entendez ? Quelque part là-dessous, une racine vient de se réveiller.' },
+    id: 'figs',
+    dry: { en: 'My mother picked figs here. I have only ever seen the stumps.', fr: 'Ma mère cueillait des figues ici. Moi, je n’ai jamais vu que les souches.' },
+    green: { en: 'Smell that? A fig leaf. I had forgotten.', fr: 'Vous sentez ? Une feuille de figuier. J’avais oublié.' },
   },
   {
-    name: { en: 'the Bathhouse engine', fr: 'la machine des Bains' },
-    intro: { en: 'The bathhouse. Forty years without a decent bath, imagine the conversations.', fr: 'Les bains. Quarante ans sans un vrai bain, je vous laisse imaginer les conversations.' },
-    thanks: { en: 'The whole town will smell better for this.', fr: 'Toute la ville va sentir meilleur.' },
+    id: 'reeds',
+    dry: { en: 'Reeds, up to here. Every flute in the valley came from this terrace.', fr: 'Des roseaux, jusque-là. Toutes les flûtes de la vallée venaient de cette terrasse.' },
+    green: { en: 'There will be music again. Not all of it good.', fr: 'Il y aura de nouveau de la musique. Pas toujours bonne.' },
   },
   {
-    name: { en: 'the Mill engine', fr: 'la machine du Moulin' },
-    intro: { en: 'This drives the mill. Without it we eat our flour with a hammer.', fr: 'Elle fait tourner le moulin. Sans elle, notre farine, on la fait au marteau.' },
-    thanks: { en: 'There goes the mill wheel. Bread, at last.', fr: 'Voilà la roue du moulin qui repart. Du pain, enfin.' },
+    id: 'herbs',
+    dry: { en: 'The herbs. Forty years of soup without thyme, imagine the conversations.', fr: 'Les herbes. Quarante ans de soupe sans thym, je vous laisse imaginer les conversations.' },
+    green: { en: 'Thyme! Somebody put a pot on the fire.', fr: 'Du thym ! Que quelqu’un mette une marmite sur le feu.' },
   },
   {
-    name: { en: 'the Caravan engine', fr: 'la machine des Caravanes' },
-    intro: { en: 'The troughs where the caravans drink. No water, no caravans. No caravans, no news.', fr: 'Les abreuvoirs des caravanes. Pas d’eau, pas de caravanes. Pas de caravanes, pas de nouvelles.' },
-    thanks: { en: 'The caravans will come by again. I must sweep.', fr: 'Les caravanes vont revenir. Il faut que je balaie.' },
+    id: 'vines',
+    dry: { en: 'The vine went all the way down to the road. People say one could climb home on it.', fr: 'La vigne descendait jusqu’à la route. On dit qu’on pouvait rentrer chez soi en y grimpant.' },
+    green: { en: 'Look at it go. It remembers the way.', fr: 'Regardez-la filer. Elle se rappelle le chemin.' },
   },
   {
-    name: { en: 'the Night Garden engine', fr: 'la machine du Jardin de nuit' },
-    intro: { en: 'A garden that only flowers at night. People say it is worth the walk. Nobody alive has seen it.', fr: 'Un jardin qui ne fleurit que la nuit. On dit qu’il vaut le voyage. Personne de vivant ne l’a vu.' },
-    thanks: { en: 'I will go and look tonight. I will bring a chair.', fr: 'J’irai voir ce soir. J’apporterai une chaise.' },
+    id: 'palms',
+    dry: { en: 'A palm grove. The shade alone was worth the walk.', fr: 'Une palmeraie. Rien que pour l’ombre, on faisait le voyage.' },
+    green: { en: 'Shade. I will bring a chair.', fr: 'De l’ombre. J’apporterai une chaise.' },
   },
   {
-    name: { en: 'the Glassworks engine', fr: 'la machine de la Verrerie' },
-    intro: { en: 'The glassworks cool their glass with this. Every lamp in the valley came from there.', fr: 'La verrerie refroidit son verre avec cette eau. Toutes les lampes de la vallée viennent de là.' },
-    thanks: { en: 'New lamps by winter, then.', fr: 'Des lampes neuves avant l’hiver, alors.' },
+    id: 'night',
+    dry: { en: 'This part flowers only at night. Nobody alive has seen it.', fr: 'Cette partie ne fleurit que la nuit. Personne de vivant ne l’a vue.' },
+    green: { en: 'I will come and look tonight.', fr: 'Je viendrai voir ce soir.' },
   },
 ]
 
@@ -48,101 +52,81 @@ export interface Keeper {
   name: Text
   /** Called out when the player comes into sight. */
   hail: Text
-  /** Three sentences before work begins. */
-  opening: readonly [Text, Text, Text]
+  /** Before the first gesture. */
+  opening: readonly [Text, Text]
+  /** When the whole garden runs. */
   closing: readonly [Text, Text]
 }
 
 export const KEEPERS: readonly Keeper[] = [
   {
     id: 'cistern.odile',
-    name: { en: 'Odile, keeper of the cistern', fr: 'Odile, gardienne de la citerne' },
-    hail: { en: 'Down here! Mind the step.', fr: 'Par ici ! Attention à la marche.' },
+    name: { en: 'Odile, keeper of the garden', fr: 'Odile, gardienne du jardin' },
+    hail: { en: 'Up here! Mind the step.', fr: 'Par ici ! Attention à la marche.' },
     opening: [
-      { en: 'You are here for the water road. Good. It starts under our feet.', fr: 'Vous venez pour la route de l’eau. Bien. Elle commence sous nos pieds.' },
-      { en: 'These engines feed the valley. The builders buried the pipes, then lost the plan. I inherited the levers.', fr: 'Ces machines nourrissent la vallée. Les bâtisseurs ont enterré les conduites, puis perdu le plan. Moi, j’ai hérité des leviers.' },
-      { en: 'I once pulled everything at the same time. I do not recommend it. Come, start with the little one.', fr: 'Un jour, j’ai tout tiré en même temps. Je ne le conseille pas. Venez, commençons par la petite.' },
+      { en: 'The garden used to hang all the way up. The builders buried the pipes, then lost the plan. I inherited the gates.', fr: 'Le jardin montait jusqu’en haut. Les bâtisseurs ont enterré les conduites, puis perdu le plan. Moi, j’ai hérité des vannes.' },
+      { en: 'I once opened everything at the same time. I do not recommend it. Watch: I begin by opening nothing at all.', fr: 'Un jour, j’ai tout ouvert en même temps. Je ne le conseille pas. Regardez : je commence par ne rien ouvrir du tout.' },
     ],
     closing: [
-      { en: 'All of them. Running. I had stopped believing the stories, you know.', fr: 'Toutes. Elles tournent. Je ne croyais plus aux histoires, vous savez.' },
-      { en: 'The last wheel is yours. It lets the water out into the world.', fr: 'La dernière roue est pour vous. C’est elle qui laisse sortir l’eau dans le monde.' },
+      { en: 'All of it, green. I had stopped believing the stories, you know.', fr: 'Tout est vert. Je ne croyais plus aux histoires, vous savez.' },
+      { en: 'The great gate is yours. It lets the water out into the world.', fr: 'La grande vanne est pour vous. C’est elle qui laisse partir l’eau dans le monde.' },
     ],
   },
   {
     id: 'cistern.bastien',
-    name: { en: 'Bastien, keeper of the cistern', fr: 'Bastien, gardien de la citerne' },
-    hail: { en: 'A visitor! Is it dry up there too?', fr: 'De la visite ! C’est sec là-haut aussi ?' },
+    name: { en: 'Bastien, keeper of the garden', fr: 'Bastien, gardien du jardin' },
+    hail: { en: 'A visitor! Is it as dry down there?', fr: 'De la visite ! C’est aussi sec, en bas ?' },
     opening: [
-      { en: 'Welcome to the driest cistern in the world. We would like to lose the title.', fr: 'Bienvenue dans la citerne la plus sèche du monde. On aimerait perdre ce titre.' },
-      { en: 'Each engine sends water somewhere. Nobody knows what each lever does any more: the pipes are under the floor, and so is the plan, I suppose.', fr: 'Chaque machine envoie de l’eau quelque part. Plus personne ne sait ce que fait chaque levier : les conduites sont sous le sol, et le plan aussi, je suppose.' },
-      { en: 'Let us warm up on the small one. It is patient. It has been waiting for a century.', fr: 'Échauffons-nous sur la petite. Elle est patiente. Elle attend depuis un siècle.' },
+      { en: 'Welcome to the driest garden in the world. We would like to lose the title.', fr: 'Bienvenue dans le jardin le plus sec du monde. On aimerait perdre ce titre.' },
+      { en: 'Every gate sends water somewhere. Where, nobody knows any more: the pipes are under the sand, and so is the plan, I suppose. Watch: first, I open nothing.', fr: 'Chaque vanne envoie de l’eau quelque part. Où, plus personne ne le sait : les conduites sont sous le sable, et le plan aussi, je suppose. Regardez : d’abord, je n’ouvre rien.' },
     ],
     closing: [
-      { en: 'Listen. I had forgotten what the place sounds like.', fr: 'Écoutez. J’avais oublié le bruit de cet endroit.' },
-      { en: 'Go on, take the big wheel. That one opens the way out.', fr: 'Allez, prenez la grande roue. C’est elle qui ouvre la sortie.' },
+      { en: 'Listen. I had forgotten what this place sounds like.', fr: 'Écoutez. J’avais oublié le bruit de cet endroit.' },
+      { en: 'Go on, take the great gate. That one opens the way out.', fr: 'Allez, prenez la grande vanne. C’est elle qui ouvre la sortie.' },
     ],
   },
-]
-
-/** Levers and basins carry signs, so nothing depends on colour. */
-export const LEVERS: ReadonlyArray<{ emblem: EmblemId; name: Text }> = [
-  { emblem: 'fish', name: { en: 'Fish', fr: 'Poisson' } },
-  { emblem: 'key', name: { en: 'Key', fr: 'Clef' } },
-  { emblem: 'feather', name: { en: 'Feather', fr: 'Plume' } },
-]
-
-export const BASINS: ReadonlyArray<{ emblem: EmblemId; name: Text }> = [
-  { emblem: 'shell', name: { en: 'Shell', fr: 'Coquille' } },
-  { emblem: 'bee', name: { en: 'Bee', fr: 'Abeille' } },
-  { emblem: 'mountain', name: { en: 'Mountain', fr: 'Montagne' } },
 ]
 
 export const SAY = {
-  lessonOne: {
-    en: 'My grandmother’s rule: one lever at a time. Push only the {lever}, as far as it goes. Then I ring, and we watch.',
-    fr: 'La règle de ma grand-mère : un levier à la fois. Poussez seulement le levier {lever}, à fond. Ensuite je sonne, et on regarde.',
+  /** The keeper shows how one finds out, one gesture at a time. */
+  quiet: {
+    en: 'All gates shut, one stroke of the pump. And look: the {a} sinks by a step, the {b} rises by one. Nobody asked them to.',
+    fr: 'Toutes les vannes fermées, un coup de pompe. Et regardez : {a} baisse d’une marche, {b} monte d’une marche. Personne ne leur a rien demandé.',
   },
-  lessonDraw: {
-    en: 'The {basin} moved. So this lever has a pipe to it. Draw it in your notebook: touch the lever, then the basin.',
-    fr: 'Le bassin {basin} a bougé. Ce levier a donc une conduite vers lui. Dessinez-la dans le carnet : touchez le levier, puis le bassin.',
+  damp: {
+    en: 'Where water seeps away the ground is damp. That is where I plant my young tree.',
+    fr: 'Là où l’eau s’infiltre, la terre est humide. C’est là que je plante mon jeune arbre.',
   },
-  lessonOther: {
-    en: 'Now put it back in the middle, and push only the {lever}.',
-    fr: 'Maintenant, remettez-le au milieu et poussez seulement le levier {lever}.',
+  fresh: {
+    en: 'And where a pool fills by itself, a spring wells up underneath. The fish goes in there.',
+    fr: 'Et là où un bassin se remplit tout seul, une source jaillit au fond. C’est là que je mets le poisson.',
   },
-  lessonWait: {
-    en: 'Now the clever part. Touch nothing. All levers in the middle. I ring anyway.',
-    fr: 'Maintenant, le plus malin. Ne touchez à rien. Tous les leviers au milieu. Je sonne quand même.',
+  runs: {
+    en: 'What one loses the other gains: water runs from one into the other. I lead a rope between the two.',
+    fr: 'Ce que l’un perd, l’autre le gagne : l’eau coule de l’un dans l’autre. Je tends une corde entre les deux.',
   },
-  lessonLeak: {
-    en: 'See? The {basin} went down and nobody asked it to. It leaks. Some basins leak, some fill by themselves, some run into their neighbour. Mark it under the basin.',
-    fr: 'Vous voyez ? Le bassin {basin} a baissé et personne ne lui a rien demandé. Il fuit. Certains bassins fuient, d’autres se remplissent seuls, d’autres coulent chez le voisin. Notez-le sous le bassin.',
+  alone: {
+    en: 'Now the {gate}, wide open, and only that one. The {c} rises by two steps. So a pipe runs there, and I lead a rope along it.',
+    fr: 'Maintenant {gate}, grande ouverte, et elle seule. {c} monte de deux marches. Une conduite passe donc par là, et je tends une corde au-dessus.',
   },
-  lessonDone: {
-    en: 'That is all my grandmother knew. Now the big ones. Try things out, draw what you find, then hand me the plan.',
-    fr: 'C’est tout ce que savait ma grand-mère. Passons aux grandes. Essayez, dessinez ce que vous trouvez, puis donnez-moi le plan.',
+  yours: {
+    en: 'The other gate is yours. When the ropes lie as you want them, beckon my diggers.',
+    fr: 'L’autre vanne est pour vous. Quand les cordes sont comme vous le voulez, faites signe à mes terrassiers.',
   },
-  notYet: { en: 'Only the {lever}, the others in the middle.', fr: 'Seulement le levier {lever}, les autres au milieu.' },
-  notStill: { en: 'All levers in the middle, this time.', fr: 'Tous les leviers au milieu, cette fois.' },
-  sure: { en: 'Is this plan right, down to the last pipe?', fr: 'Ce plan est-il juste, jusqu’à la dernière conduite ?' },
-  reveal: { en: 'Then let us blow the sand off and see how the old ones laid it.', fr: 'Alors soufflons le sable et voyons comment les anciens l’avaient posée.' },
+  /** The diggers of the practice terrace know better; those further up dig wherever they are told. */
+  notYet: {
+    en: 'My diggers shake their heads. Open that gate alone, work the pump, and see which pool rises more than it would by itself.',
+    fr: 'Mes terrassiers secouent la tête. Ouvrez cette vanne seule, actionnez la pompe, et regardez quel bassin monte plus qu’il ne le ferait tout seul.',
+  },
+  letMe: {
+    en: 'Let me. The {gate} feeds the {a}. There.',
+    fr: 'Laissez-moi faire. {gate} alimente {a}. Voilà.',
+  },
   steer: {
-    en: 'So that is how it runs. The valley needs the water between the ribbons. The reservoir holds enough for four strokes.',
-    fr: 'Voilà donc comment elle marche. La vallée a besoin de l’eau entre les rubans. Il reste de quoi faire quatre coups.',
+    en: 'There they are, the pipes. Now bring the water up to the turtles: over their backs, but not over the nests above. The tower holds four strokes.',
+    fr: 'Les voilà, les conduites. Maintenant, amenez l’eau jusqu’aux tortues : par-dessus leur dos, mais pas sur les nids au-dessus. La tour contient de quoi faire quatre coups.',
   },
-  steerAgain: { en: 'Same as before: between the ribbons, four strokes at most.', fr: 'Comme tout à l’heure : entre les rubans, en quatre coups au plus.' },
-  there: { en: 'Right between the ribbons.', fr: 'Pile entre les rubans.' },
-  near: { en: 'That is enough to run. I will trim the rest by hand.', fr: 'C’est assez pour tourner. Je règlerai le reste à la main.' },
-  low: { en: 'The reservoir is getting low. Two more tries, then draw what you have.', fr: 'Le réservoir baisse. Encore deux essais, puis dessinez ce que vous avez.' },
-  empty: { en: 'No more water for trying. Draw what you know, it will do.', fr: 'Plus d’eau pour les essais. Dessinez ce que vous savez, ça ira.' },
-  hintTry: { en: 'Set the levers, then have the bell rung.', fr: 'Réglez les leviers, puis faites sonner la cloche.' },
-  hintSteer: { en: 'Bring every float between its ribbons.', fr: 'Amenez chaque flotteur entre ses rubans.' },
-  ring: { en: 'Ring the bell', fr: 'Sonner la cloche' },
-  settle: { en: 'Set the water back', fr: 'Remettre l’eau comme avant' },
-  planDone: { en: 'My plan is ready', fr: 'Mon plan est prêt' },
-  notebook: { en: 'Your notebook', fr: 'Votre carnet' },
-  stepUp: { en: 'Take the levers', fr: 'Prendre les leviers' },
-  talk: { en: 'Talk to the keeper', fr: 'Parler' },
-  wheel: { en: 'Turn the great wheel', fr: 'Tourner la grande roue' },
-  next: { en: 'The next one is over there.', fr: 'La suivante est là-bas.' },
+  there: { en: 'Right up to the turtles. Listen to them.', fr: 'Juste à hauteur des tortues. Écoutez-les.' },
+  close: { en: 'That will do. I will bring the rest by bucket.', fr: 'Ça ira. J’apporterai le reste au seau.' },
+  upwards: { en: 'That was only for warming up. The garden proper begins up there.', fr: 'Ce n’était que pour s’échauffer. Le vrai jardin commence là-haut.' },
 } satisfies Record<string, Text>

@@ -68,7 +68,7 @@ export interface Fact {
 
 /** A remark on the record itself, never on the person. */
 export interface RecordFlag {
-  id: 'too-fast' | 'left-early' | 'known-answer' | 'idle' | 'slow-machine' | 'helped' | 'unusual-pattern'
+  id: 'too-fast' | 'left-early' | 'known-answer' | 'idle' | 'slow-machine' | 'helped' | 'not-clear' | 'unusual-pattern'
   text: Text
 }
 
@@ -107,7 +107,15 @@ export interface VisitConditions {
   lang: 'en' | 'fr'
   /** Seconds the place stood still while the clock on the wall went on: paused, out of sight, or a machine that could not keep up. */
   away: number
+  /**
+   * Whether the person knew what the place asks before anything was noted: from an earlier visit, or
+   * shown in the practice. After three goes that did not show it, the place says nothing about them.
+   */
+  grasp?: Grasp
 }
+
+export const GRASPS = ['known', 'shown', 'missed'] as const
+export type Grasp = (typeof GRASPS)[number]
 
 /** One finished visit to one station, as the model sees it. */
 export interface Visit {

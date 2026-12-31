@@ -57,6 +57,10 @@ export interface PlainProps<Form, State, Action> {
   /** Seconds since the start; stands still while the page is paused. */
   clock(): number
   tale: Tale
+  /** This person has shown on an earlier visit that they know this set of rules; then nothing is practised. */
+  known: boolean
+  /** The practice is over: whether the person showed that they know what is asked. Called once, before the first action. */
+  proven(ok: boolean): void
 }
 
 /** A place of the world where something is observed. */

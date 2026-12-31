@@ -101,13 +101,16 @@ export function Act({ label, onClick, primary = false, disabled = false }: { lab
   )
 }
 
-/** What somebody says. */
-export function Says({ who, children }: { who?: Text; children: Text }): React.ReactElement {
+/** What somebody says, in one breath or several. */
+export function Says({ who, children }: { who?: Text; children: Text | readonly Text[] }): React.ReactElement {
   const t = useText()
+  const lines: readonly Text[] = 'en' in children ? [children] : children
   return (
     <blockquote className="says">
       {who && <cite>{t(who)}</cite>}
-      <p>{t(children)}</p>
+      {lines.map((line) => (
+        <p key={line.en}>{t(line)}</p>
+      ))}
     </blockquote>
   )
 }

@@ -5,17 +5,12 @@
  * errors, controls without a name, text wider than the page.
  */
 import { mkdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
-const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
+import { openPages } from './browser.mjs'
+
 const [station, query = '', out = 'shots', width = '1100', height = '900', clicks = '1500'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
-const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } })
-const problems = new Set()
-page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.add(`[${m.type()}] ${m.text().slice(0, 400)}`))
-page.on('pageerror', (e) => problems.add(`[pageerror] ${e.message}`))
-await page.goto(`${process.env.WH_URL ?? 'http://localhost:5173'}/plain.html?station=${station}&${query}`)
+const site = await openPages()
+const { page, problems } = await site.open(`plain.html?station=${station}&${query}`, { width: Number(width), height: Number(height) })
 await page.waitForFunction(() => document.title === 'ready', undefined, { timeout: 60000 })
 await page.screenshot({ path: `${out}/plain-start.png`, fullPage: true })
 const end = await page.evaluate(async (most) => {
@@ -64,5 +59,5 @@ const result = await page.evaluate(() => {
 })
 console.log(JSON.stringify({ clicks: end.done, ...result }, null, 2))
 for (const p of problems) console.log(p)
-await browser.close()
+await site.close()
 process.exit(result?.finished && problems.size === 0 ? 0 : 1)

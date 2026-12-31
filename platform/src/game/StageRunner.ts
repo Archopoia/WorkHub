@@ -5,6 +5,7 @@ import type { Player } from '@/engine/player/Player'
 import type { Stance } from '@/engine/player/stance'
 import type { World } from '@/engine/World'
 import type { Reading, StationId, VisitConditions } from '@/science/evidence'
+import { graspOf, withGrasp } from '@/stations/common'
 import type { Deal, Station, Timed } from '@/stations/contract'
 import { BLOOM, DAMP, GRASS } from '@/world/LifeField'
 import { Actor } from './Actor'
@@ -97,6 +98,7 @@ export class StageRunner<F, S, A> {
   private beganWall = performance.now()
   private endedWall: number | null = null
   private terms = { familiar: 0, counts: false }
+  private proven: boolean | null = null
   private running = false
   /** What matters next, for somebody who seems lost. */
   next: (() => THREE.Vector3) | null = null
@@ -109,6 +111,8 @@ export class StageRunner<F, S, A> {
     readonly site: Site,
     readonly deal: Deal,
     tale: Tale,
+    /** The person has proven on an earlier visit that they know this set of rules. */
+    readonly known: boolean,
     build: StageBuilder<F, S, A>,
   ) {
     const from = performance.now()
@@ -123,17 +127,18 @@ export class StageRunner<F, S, A> {
   report(): { record: StationRecord; reading: Reading } {
     const { rules, id, edition } = this.station
     const seconds = (this.endedAt ?? this.services.clock.time) - this.startedAt
+    const grasp = graspOf(this.known, this.proven)
     const away = Math.max(0, ((this.endedWall ?? performance.now()) - this.beganWall) / 1000 - seconds)
     return {
       record: {
-        station: id, edition, deal: this.deal, familiar: this.terms.familiar, counts: this.terms.counts, way: 'world', at: this.beganAt,
+        station: id, edition, deal: this.deal, familiar: this.terms.familiar, counts: this.terms.counts && grasp !== 'missed', way: 'world', at: this.beganAt,
         seconds: Math.round(seconds * 10) / 10,
         finished: rules.over(this.form, this.current),
         dose: rules.progress(this.form, this.current),
         actions: this.record,
-        conditions: { ...this.services.conditions(), away: Math.round(away) },
+        conditions: { ...this.services.conditions(), away: Math.round(away), ...(grasp ? { grasp } : {}) },
       },
-      reading: rules.read(this.form, this.record),
+      reading: withGrasp(rules.read(this.form, this.record), grasp),
     }
   }
 
@@ -272,6 +277,10 @@ export class StageRunner<F, S, A> {
     return {
       form: this.form,
       tale,
+      known: this.known,
+      proven: (ok) => {
+        this.proven ??= ok
+      },
       rng,
       world,
       player,

@@ -3,6 +3,7 @@ import type { StationRecord } from '@/game/StageRunner'
 import type { Tale } from '@/game/stage'
 import { lang } from '@/i18n/text'
 import type { Reading } from '@/science/evidence'
+import { graspOf, withGrasp } from '@/stations/common'
 import type { Deal, PlainProps, Station, Timed } from '@/stations/contract'
 import { useText } from '@/ui/hooks'
 import './plain.css'
@@ -23,7 +24,7 @@ const T = {
  * One visit to one station as a page. Same deal, same rules, same record as in the world,
  * so that nobody has to play a game to be seen fairly.
  */
-export function PlainVisit({ station, deal, tale, familiar, counts, onDone }: { station: Station; deal: Deal; tale: Tale; familiar: number; counts: boolean; onDone: (record: StationRecord, reading: Reading) => void }): React.ReactElement {
+export function PlainVisit({ station, deal, tale, familiar, counts, known = false, onDone }: { station: Station; deal: Deal; tale: Tale; familiar: number; counts: boolean; /** The person has proven on an earlier visit that they know this set of rules. */ known?: boolean; onDone: (record: StationRecord, reading: Reading) => void }): React.ReactElement {
   const t = useText()
   const form = useMemo(() => station.rules.deal(deal), [station, deal])
   const [state, setState] = useState(() => station.rules.begin(form))
@@ -34,6 +35,7 @@ export function PlainVisit({ station, deal, tale, familiar, counts, onDone }: { 
   const record = useRef<Timed<unknown>[]>([])
   const time = useRef({ at: new Date().toISOString(), spent: 0, since: performance.now(), began: performance.now() })
   const finished = useRef(false)
+  const proven = useRef<boolean | null>(null)
 
   useEffect(() => {
     let mounted = true
@@ -53,16 +55,17 @@ export function PlainVisit({ station, deal, tale, familiar, counts, onDone }: { 
     if (finished.current) return
     finished.current = true
     const { rules } = station
+    const grasp = graspOf(known, proven.current)
     onDone(
       {
-        station: station.id, edition: station.edition, deal, familiar, counts, way: 'plain', at: time.current.at,
+        station: station.id, edition: station.edition, deal, familiar, counts: counts && grasp !== 'missed', way: 'plain', at: time.current.at,
         seconds: Math.round(clock() * 10) / 10,
         finished: rules.over(form, now.current),
         dose: rules.progress(form, now.current),
         actions: record.current,
-        conditions: { frameTime: 0, device: 'keyboard', lang: lang(), away: Math.max(0, Math.round((performance.now() - time.current.began) / 1000 - clock())) },
+        conditions: { frameTime: 0, device: 'keyboard', lang: lang(), away: Math.max(0, Math.round((performance.now() - time.current.began) / 1000 - clock())), ...(grasp ? { grasp } : {}) },
       },
-      rules.read(form, record.current),
+      withGrasp(rules.read(form, record.current), grasp),
     )
   }
   const act = (action: unknown): unknown => {
@@ -108,7 +111,7 @@ export function PlainVisit({ station, deal, tale, familiar, counts, onDone }: { 
       {!Page && <p>{t(T.loading)}</p>}
       {Page && (
         <div data-plain="open" hidden={paused}>
-          <Page form={form} state={state} act={act} clock={clock} tale={tale} />
+          <Page form={form} state={state} act={act} clock={clock} tale={tale} known={known} proven={(ok) => (proven.current ??= ok)} />
         </div>
       )}
       {over && (
