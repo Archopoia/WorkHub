@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { PAINT } from '@/engine/kit/paint'
 import type { Prop } from '@/engine/kit/prop'
 import { CLOTH, FLAT, still, TIMBER, type Assembly, type Fit } from './craft'
-import { arc, board, curve, hoop, pillow, plate, rod, surface, tube } from './forms'
+import { arc, board, curve, hoop, plate, rod, surface, tube } from './forms'
 import { handTool } from './goods'
 import { pad } from './furniture'
 
@@ -28,23 +28,17 @@ function buildPick(a: Assembly, fit: Fit, color: string, trim: string): void {
   for (const y of [0.2, 0.3]) p.add(hoop(0.032, 0.018, 6, 12), PAINT.crimson, FLAT, { at: [0, y, 0] })
 }
 
-function mound(a: Assembly, radius: number): void {
-  a.add(pillow(radius * 2, radius * 0.7, radius * 1.7, 0), PAINT.sand, FLAT)
-}
-
-/** Spade left standing in the sand. */
+/** Spade left standing in the sand, its blade sunk halfway. */
 export function spade({ color = PAINT.azure, trim = PAINT.gold }: { color?: string; trim?: string } = {}): Prop {
-  return still('spade', { color, trim }, [{ x: 0, z: 0, radius: 0.14, top: 1.1 }], (a) => {
-    buildSpade(a, { at: [0, -0.2, 0], turn: [-0.14, 0.2, 0.1] }, color, trim)
-    mound(a, 0.2)
+  return still('spade', { color, trim }, [], (a) => {
+    buildSpade(a, { at: [0, -0.18, 0], turn: [-0.14, 0.2, 0.1], size: 1.15 }, color, trim)
   })
 }
 
 /** Pick with one point sunk in the ground. */
 export function pick({ color = PAINT.coral, trim = PAINT.navy }: { color?: string; trim?: string } = {}): Prop {
-  return still('pick', { color, trim }, [{ x: 0.05, z: 0, radius: 0.3, top: 0.7 }], (a) => {
-    buildPick(a.within({ at: [0.55, 0.92, 0.04], turn: [0.12, 0.1, 2.32] }), {}, color, trim)
-    mound(a, 0.17)
+  return still('pick', { color, trim }, [], (a) => {
+    buildPick(a.within({ at: [0.63, 1.04, 0.04], turn: [0.12, 0.1, 2.32], size: 1.15 }), {}, color, trim)
   })
 }
 

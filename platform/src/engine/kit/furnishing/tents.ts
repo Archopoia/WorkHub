@@ -5,8 +5,10 @@ import { CANVAS, FLAT, still, TIMBER, type Assembly, type Painter, type Vec } fr
 import { arc, board, cellOf, cord, crescent, curve, feather, hoop, pillow, plate, rod, stone, sunburst, surface, thrown, tube } from './forms'
 import { pad } from './furniture'
 
+/** The four ways to put a roof of cloth over somebody. */
 export type TentStyle = 'bell' | 'ridge' | 'sail' | 'yurt'
 
+/** Which tent, how large and in which colours. */
 export interface TentOptions {
   /** `bell` and `ridge` can be entered from +z, `sail` is an open sun roof, `yurt` stays closed. */
   style?: TentStyle
@@ -35,9 +37,9 @@ function peg(a: Assembly, x: number, z: number): void {
   a.add(rod([x * (1 + 0.1 / l), 0.2, z * (1 + 0.1 / l)], [x * (1 - 0.12 / l), -0.25, z * (1 - 0.12 / l)], 0.035, 0.02, 6), PAINT.crimson)
 }
 
-/** A guy rope down to its peg, too thin to cast a clean shadow. */
+/** A guy rope down to its peg: stout enough to keep its colour between its contours, too thin to cast a clean shadow. */
 function guy(a: Assembly, from: Vec, to: Vec): void {
-  a.add(cord(from, to, 0.035, 0.016, 4), PAINT.bone).userData['noShadow'] = true
+  a.add(cord(from, to, 0.035, 0.027, 4), PAINT.bone).userData['noShadow'] = true
 }
 
 /** The bell tent wears a hat: a brim over the walls, a hat band, and a tip that has gone soft and carries a little bell. */
@@ -365,6 +367,7 @@ function yurt(R: number, color: string, trim: string): Prop {
   })
 }
 
+/** Size of the shade in metres, its height at the front, and the two colours of the stripes. */
 export interface AwningOptions {
   width?: number
   depth?: number

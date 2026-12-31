@@ -4,8 +4,9 @@ import type { Prop } from '@/engine/kit/prop'
 import { turned } from '@/engine/kit/shapes'
 import { ink } from '@/engine/render/InkMaterial'
 import { clamp, lerp, smoothstep } from '@/world/noise'
-import { Assembly, coated, cutout, PLASTER, TAU, type Vec3 } from './parts'
+import { Assembly, coated, cutout, PLASTER, shaded, TAU, type Vec3 } from './parts'
 
+/** The way into a place that has to be earned first. */
 export interface SealDoor extends Prop {
   /** 0 the flower is shut, 1 all petals lie flat along the walls of the passage. */
   setOpen(value: number): void
@@ -26,7 +27,9 @@ export interface SealDoor extends Prop {
 const PETALS = 8
 
 /** A round gate closed by a water lily whose petals fold back into the passage. */
-export function sealDoor({ width = 3, height = 3.1, emblemColor = PAINT.coral, body = PAINT.cream }: { width?: number; height?: number; emblemColor?: string; body?: string } = {}): SealDoor {
+export function sealDoor({
+  width = 3, height = 3.1, emblemColor = PAINT.coral, body = PAINT.cream,
+}: { width?: number; height?: number; emblemColor?: string; body?: string } = {}): SealDoor {
   const object = new THREE.Group()
   const r = width / 2
   const middle = Math.max(height - r, r * 0.55)
@@ -43,12 +46,18 @@ export function sealDoor({ width = 3, height = 3.1, emblemColor = PAINT.coral, b
   )
   frame.holes.push(new THREE.Path().absarc(0, 0, r + 0.02, 0, TAU, true))
   still.add(cutout(frame, deep, 20), body, [0, middle, 0], [0, 0, 0], PLASTER)
-  still.add(turned([[r + 0.02, 0], [r + 0.16, 0], [r + 0.19, 0.06], [r + 0.14, 0.12], [r + 0.02, 0.1]], 48).rotateX(Math.PI / 2), PAINT.gold, [0, middle, deep / 2 - 0.02])
+  still.add(
+    turned([[r + 0.02, 0], [r + 0.16, 0], [r + 0.19, 0.06], [r + 0.14, 0.12], [r + 0.02, 0.1]], 48).rotateX(Math.PI / 2),
+    PAINT.gold, [0, middle, deep / 2 - 0.02],
+  )
   for (let i = 0; i < lobes; i++) {
     const a = ((i + 0.5) / lobes) * TAU
     const y = middle + Math.cos(a) * (r + ring * 0.66)
     if (y < 0.1) continue
-    still.add(turned([[0.075, 0], [0.075, 0.03], [0.04, 0.07], [0.001, 0.075]], 12).rotateX(Math.PI / 2), i % 2 === 0 ? emblemColor : PAINT.bone, [Math.sin(a) * (r + ring * 0.66), y, deep / 2])
+    still.add(
+      turned([[0.075, 0], [0.075, 0.03], [0.04, 0.07], [0.001, 0.075]], 12).rotateX(Math.PI / 2),
+      i % 2 === 0 ? emblemColor : PAINT.bone, [Math.sin(a) * (r + ring * 0.66), y, deep / 2],
+    )
   }
   const floor = middle - r + 0.16
   const path = Math.sqrt(Math.max(0.1, r * r - (middle - floor) ** 2)) + 0.12
@@ -57,18 +66,24 @@ export function sealDoor({ width = 3, height = 3.1, emblemColor = PAINT.coral, b
   still.bake(object)
 
   const half = TAU / PETALS / 2
-  const leaf = coated(lilyPetal(r, half * 1.12), (_x, _y, _z, face) => (lilyRow(face) < 1 ? PAINT.rose : lilyRow(face) < 6 ? PAINT.bone : lilyRow(face) < 7 ? PAINT.gold : emblemColor))
+  const leaf = coated(
+    lilyPetal(r, half * 1.12),
+    (_x, _y, _z, face) => (lilyRow(face) < 1 ? PAINT.rose : lilyRow(face) < 6 ? PAINT.bone : lilyRow(face) < 7 ? PAINT.gold : emblemColor),
+  )
   const under = coated(lilyPetal(r * 0.98, half * 1.05), (_x, _y, _z, face) => (lilyRow(face) < 7 ? PAINT.jade : PAINT.gold))
-  const front = new THREE.InstancedMesh(leaf, ink({ local: true, vertexColors: true }), PETALS)
-  const back = new THREE.InstancedMesh(under, ink({ local: true, vertexColors: true }), PETALS)
+  const front = shaded(new THREE.InstancedMesh(leaf, ink({ local: true, vertexColors: true }), PETALS))
+  const back = shaded(new THREE.InstancedMesh(under, ink({ local: true, vertexColors: true }), PETALS))
   for (const mesh of [front, back]) {
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, middle, 0), r * 2)
     object.add(mesh)
   }
-  const seal = new THREE.Mesh(
-    coated(turned([[0.3, -0.05], [0.34, 0.03], [0.28, 0.09], [0.2, 0.11], [0.17, 0.16], [0.001, 0.2]], 22).rotateX(Math.PI / 2), (x, y) => (Math.hypot(x, y) < 0.19 ? emblemColor : PAINT.gold)),
+  const seal = shaded(new THREE.Mesh(
+    coated(
+      turned([[0.3, -0.05], [0.34, 0.03], [0.28, 0.09], [0.2, 0.11], [0.17, 0.16], [0.001, 0.2]], 22).rotateX(Math.PI / 2),
+      (x, y) => (Math.hypot(x, y) < 0.19 ? emblemColor : PAINT.gold),
+    ),
     ink({ local: true, vertexColors: true }),
-  )
+  ))
   object.add(seal)
 
   const m = new THREE.Matrix4()

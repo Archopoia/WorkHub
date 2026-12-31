@@ -6,6 +6,7 @@ import { paint } from '@/engine/render/palette'
 
 /** The workbench every furnishing is put together on. */
 
+/** A point or three angles: x, y, z. */
 export type Vec = readonly [number, number, number]
 
 /** Where a piece goes: position, turn (radians, x then y then z) and stretch. */
@@ -18,12 +19,19 @@ export interface Fit {
 /** How a surface is drawn. Colour is painted into the vertices, so a prop costs one draw call per finish, not per colour. */
 export type Finish = Pick<InkOptions, 'pattern' | 'scale' | 'hatch' | 'line' | 'glow' | 'side'>
 
+/** Plain paint, the finish of most things. */
 export const FLAT: Finish = {}
+/** Upright boards with their seams drawn. */
 export const TIMBER: Finish = { pattern: 'plank', scale: 0.21 }
+/** Woven stuff in small pieces, seen from both sides. */
 export const CLOTH: Finish = { pattern: 'cloth', scale: 0.3, side: THREE.DoubleSide }
 /** Cloth by the sail: long folds that still read from the next dune. */
 export const CANVAS: Finish = { pattern: 'cloth', scale: 0.9, side: THREE.DoubleSide }
+/** Basketwork. */
 export const WICKER: Finish = { pattern: 'brick', scale: 0.075 }
+/** Paper and painted panels: neither they nor the drawing on them get a contour, so small signs stay clean and coloured ink stays coloured. */
+export const PAPER: Finish = { line: 0 }
+/** Lamp glass and flames: lit from within, never shaded. */
 export const LIGHT: Finish = { glow: 1 }
 
 /** Colours a surface face by face, from the centre of the face and its number. */
@@ -34,18 +42,20 @@ export function surfaceOf(finish: Finish): THREE.ShaderMaterial {
   return ink({ ...finish, vertexColors: true, local: true })
 }
 
+const triangle = new THREE.Triangle()
+
 /** The corners of all triangles that have an area. The others have no direction and would leave black specks. */
 function sound(geometry: THREE.BufferGeometry): number[] {
   const position = geometry.getAttribute('position') as THREE.BufferAttribute
   const order = geometry.index
-  const corner = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const
-  const out: number[] = []
+  const corners: number[] = []
   for (let i = 0; i < (order ?? position).count; i += 3) {
-    const three = [0, 1, 2].map((k) => (order ? order.getX(i + k) : i + k))
-    corner.forEach((p, k) => p.fromBufferAttribute(position, three[k] as number))
-    if (corner[1].sub(corner[0]).cross(corner[2].sub(corner[0])).lengthSq() > 1e-14) out.push(...three)
+    const a = order ? order.getX(i) : i
+    const b = order ? order.getX(i + 1) : i + 1
+    const c = order ? order.getX(i + 2) : i + 2
+    if (triangle.setFromAttributeAndIndices(position, a, b, c).getArea() > 5e-8) corners.push(a, b, c)
   }
-  return out
+  return corners
 }
 
 /** Returns the same shape with colours painted into it; the source geometry stays untouched. */
@@ -81,10 +91,11 @@ export class Assembly {
   constructor(
     readonly root: THREE.Group = new THREE.Group(),
     private readonly line = 1,
+    private readonly hatch = 1,
   ) {}
 
   add(geometry: THREE.BufferGeometry, color: string | Painter, finish: Finish = FLAT, fit: Fit = {}): THREE.Mesh {
-    const mesh = new THREE.Mesh(dye(geometry, color), surfaceOf(this.line === 1 ? finish : { ...finish, line: (finish.line ?? 1) * this.line }))
+    const mesh = new THREE.Mesh(dye(geometry, color), surfaceOf({ ...finish, line: (finish.line ?? 1) * this.line, hatch: (finish.hatch ?? 1) * this.hatch }))
     settle(mesh, fit)
     this.root.add(mesh)
     return mesh
@@ -95,12 +106,17 @@ export class Assembly {
     const group = new THREE.Group()
     settle(group, fit)
     this.root.add(group)
-    return new Assembly(group, this.line)
+    return new Assembly(group, this.line, this.hatch)
   }
 
   /** The same place with lighter contours, for heaps of small things that would otherwise turn black from afar. */
   fine(): Assembly {
-    return new Assembly(this.root, 0.5)
+    return new Assembly(this.root, 0.5, this.hatch)
+  }
+
+  /** The same place hatched sparingly, for rooms and hoods that lie in shade all day: their colours stay readable. */
+  shaded(): Assembly {
+    return new Assembly(this.root, this.line, 0.3)
   }
 
   bake(name: string): THREE.Group {
@@ -131,7 +147,10 @@ export function wall(from: readonly [number, number], to: readonly [number, numb
 
 const shelf = new Map<string, THREE.Group>()
 
-/** A prop without moving parts. It is built once per set of options; further copies share the geometry. */
+/**
+ * A prop without moving parts. It is built once per set of options; further copies share the geometry.
+ * `solids` stay empty for loose things below the knee: nobody should be stopped by a bowl.
+ */
 export function still(name: string, options: object, solids: LocalSolid[], build: (a: Assembly) => void): Prop {
   const key = name + JSON.stringify(options)
   let first = shelf.get(key)

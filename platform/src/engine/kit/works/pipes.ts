@@ -2,118 +2,131 @@ import * as THREE from 'three'
 import { PAINT } from '@/engine/kit/paint'
 import type { LocalSolid, Prop } from '@/engine/kit/prop'
 import { turned } from '@/engine/kit/shapes'
-import { ink } from '@/engine/render/InkMaterial'
 import { clamp, lerp, smoothstep } from '@/world/noise'
-import { anchor, Assembly, cutout, joint, loft, outline, PLASTER, petal, plinth, rod, smoothOutline, TAU, type Grips, type Vec3 } from './parts'
-import { falling, RingTubes } from './stream'
+import { anchor, Assembly, cutout, joint, loft, outline, PLASTER, plinth, rod, shaded, smoothOutline, TAU, type Grips, type Vec3 } from './parts'
+import { Drops, falling, Foam, jointed, RingTubes, running, WATER } from './stream'
 
 /** Machines that pass water and motion along: pipes, waterwheel, gears, pump, bellows. */
 
+/** Shows where water goes and whether it moves. */
 export interface PipeRun extends Prop {
-  /** 0 is still; with water inside, the dragonfly wings on the pipe lift and whirl. */
+  /**
+   * 0 is dry: you look straight through the cages. At half they are half full, at 1 a swelling rope of
+   * water fills them. It always runs from the first point to the last.
+   */
   setFlow(value: number): void
 }
 
-/** A bronze pipe through `points`, rounded at the bends, carried on stone cradles wherever it hangs free. */
-export function pipeRun({ points, radius = 0.16, color = PAINT.jade }: { points: readonly Vec3[]; radius?: number; color?: string }): PipeRun {
+/**
+ * A bronze pipe through `points`, rounded at the bends, carried on stone cradles wherever it hangs free.
+ * Every few steps the pipe opens into a cage of ribs, so that everybody sees what runs inside.
+ */
+export function pipeRun({ points, radius = 0.16, color = PAINT.terracotta }: { points: readonly Vec3[]; radius?: number; color?: string }): PipeRun {
   const object = new THREE.Group()
-  const bend = radius * 2.6
-  const path = new THREE.CurvePath<THREE.Vector3>()
-  const p = points.map((q) => new THREE.Vector3(...q))
-  let from = (p[0] as THREE.Vector3).clone()
-  const straights: Array<{ a: THREE.Vector3; b: THREE.Vector3 }> = []
-  for (let i = 1; i < p.length; i++) {
-    const here = p[i] as THREE.Vector3
-    const next = p[i + 1]
-    const way = here.clone().sub(from).normalize()
-    if (!next) {
-      straights.push({ a: from, b: here })
-      path.add(new THREE.LineCurve3(from, here))
-      break
-    }
-    const cut = Math.min(bend, here.distanceTo(from) * 0.48, here.distanceTo(next) * 0.48)
-    const start = here.clone().addScaledVector(way, -cut)
-    const end = here.clone().addScaledVector(next.clone().sub(here).normalize(), cut)
-    straights.push({ a: from, b: start })
-    path.add(new THREE.LineCurve3(from, start))
-    path.add(new THREE.QuadraticBezierCurve3(start, here, end))
-    from = end
-  }
+  const { straights, bends } = rounded(points, radius * 2.6)
   const still = new Assembly()
-  const collar = turned([[radius, -0.09], [radius * 1.34, -0.075], [radius * 1.34, 0.075], [radius, 0.09]], 14)
-  const up = new THREE.Vector3(0, 1, 0)
-  const turnOf = (way: THREE.Vector3): Vec3 => {
-    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, way))
-    return [e.x, e.y, e.z]
-  }
-  for (const curve of path.curves) {
-    const bent = curve instanceof THREE.QuadraticBezierCurve3
-    still.add(new THREE.TubeGeometry(curve, bent ? 9 : 1, radius, 12, false), color)
-    if (bent) for (const t of [0, 1]) still.add(collar, PAINT.ochre, curve.getPoint(t).toArray(), turnOf(curve.getTangent(t)))
-  }
-  for (const end of [0, 1]) {
-    const at = end === 0 ? (p[0] as THREE.Vector3) : (p[p.length - 1] as THREE.Vector3)
-    still.add(collar, PAINT.ochre, at.toArray(), turnOf(end === 0 ? path.curves[0]?.getTangent(0) ?? up : path.curves[path.curves.length - 1]?.getTangent(1) ?? up))
-  }
-  const spots: Array<{ at: THREE.Vector3; way: THREE.Vector3 }> = []
   const solids: LocalSolid[] = []
-  for (const { a, b } of straights) {
+  const collar = turned([[radius, -0.09], [radius * 1.34, -0.075], [radius * 1.34, 0.075], [radius, 0.09]], 14)
+  const ring = (at: THREE.Vector3, way: THREE.Vector3): void => void still.add(collar, PAINT.ochre, at.toArray(), along(way))
+  const first = straights[0] as Straight
+  const last = straights[straights.length - 1] as Straight
+  ring(first.a, first.way)
+  ring(last.b, last.way)
+  for (const curve of bends) {
+    still.add(new THREE.TubeGeometry(curve, 9, radius, 12, false), color)
+    for (const t of [0, 1]) ring(curve.getPoint(t), curve.getTangent(t))
+    const [from, to] = [curve.v0, curve.v2]
+    const under = Math.min(from.y, to.y) - radius
+    const bow = curve.getPoint(0.5)
+    solids.push({
+      x: (from.x + to.x) / 4 + bow.x / 2, z: (from.z + to.z) / 4 + bow.z / 2,
+      half: [radius * 1.6, Math.hypot(to.x - from.x, to.z - from.z) / 2 + radius * 0.4], yaw: Math.atan2(to.x - from.x, to.z - from.z),
+      bottom: under < 1.75 ? -4 : under, top: Math.max(from.y, to.y) + radius, walkable: true,
+    })
+  }
+
+  const cages: Cage[] = []
+  for (const { a, b, way } of straights) {
     const long = a.distanceTo(b)
-    const way = b.clone().sub(a).normalize()
     const level = Math.abs(way.y) < 0.3
-    if (level && Math.min(a.y, b.y) > radius * 1.4) {
-      const n = Math.max(1, Math.round(long / 2.6))
-      for (let i = 0; i < n; i++) {
-        const at = a.clone().lerp(b, (i + 0.5) / n)
-        const w = radius * 1.5
-        const cup = at.y - radius * 0.7
-        const foot = turned([[w * 1.45, -1.2], [w * 1.4, 0.04], [w * 0.8, cup * 0.45], [w * 0.85, cup * 0.75], [w * 1.25, cup], [w * 1.25, cup + radius * 0.6], [0.001, cup + radius * 0.6]], 14)
-        still.add(foot, PAINT.cream, [at.x, 0, at.z], [0, 0, 0], PLASTER)
+    const hangs = level && Math.min(a.y, b.y) > radius * 1.4
+    const n = Math.max(1, Math.round(long / Math.max(2.6, radius * 14)))
+    const short = long < radius * 8
+    const half = short ? long / 2 : radius * 2.5
+    const here: number[] = []
+    if (short && long > radius * 3.6) here.push(long / 2)
+    else if (!short && hangs && n === 1) here.push(long - half)
+    else if (!short) for (let i = hangs ? 1 : 0.5; i < n; i++) here.push((i / n) * long)
+    if (hangs && !(short && here.length > 0)) {
+      for (let i = 0; i < n; i++) cradle(still, a.clone().addScaledVector(way, n === 1 && !short ? long / 2 - half : ((i + 0.5) / n) * long), radius)
+    }
+
+    let from = 0
+    const pipe = (to: number): void => {
+      if (to - from < 0.01) return
+      still.add(
+        new THREE.TubeGeometry(new THREE.LineCurve3(a.clone().addScaledVector(way, from), a.clone().addScaledVector(way, to)), 1, radius, 12, false),
+        color,
+      )
+    }
+    for (const middle of here) {
+      const at = a.clone().addScaledVector(way, middle)
+      for (const s of [-1, 1]) {
+        const mouth = a.clone().addScaledVector(way, middle + s * half)
+        if (Math.min(middle + s * half, long - middle - s * half) > 0.01) ring(mouth, way)
+        still.add(new THREE.CircleGeometry(radius, 14).rotateX((s * Math.PI) / 2), PAINT.slate, mouth.toArray(), along(way))
+      }
+      pipe(middle - half)
+      from = middle + half
+      ribs(still, at, way, radius, half)
+      cages.push({ at, way, half, level })
+      if (level) {
+        solids.push({
+          x: at.x, z: at.z, half: [radius * 1.7, half], yaw: Math.atan2(way.x, way.z),
+          bottom: at.y - radius * 1.7, top: at.y + radius * 1.7, walkable: true,
+        })
       }
     }
+    pipe(long)
+
+    const mid = a.clone().add(b).multiplyScalar(0.5)
     if (level && long > 0.5) {
-      const mid = a.clone().add(b).multiplyScalar(0.5)
-      const top = Math.max(a.y, b.y) + radius
-      solids.push({ x: mid.x, z: mid.z, half: [radius * 1.2, long / 2], yaw: Math.atan2(way.x, way.z), bottom: Math.min(a.y, b.y) - radius < 1.75 ? -4 : Math.min(a.y, b.y) - radius, top, walkable: true })
+      const under = Math.min(a.y, b.y) - radius
+      solids.push({
+        x: mid.x, z: mid.z, half: [radius * 1.2, long / 2], yaw: Math.atan2(way.x, way.z),
+        bottom: under < 1.75 ? -4 : under, top: Math.max(a.y, b.y) + radius, walkable: true,
+      })
     } else if (!level) {
-      const mid = a.clone().add(b).multiplyScalar(0.5)
-      solids.push({ x: mid.x, z: mid.z, radius: radius * 1.2 + (Math.hypot(b.x - a.x, b.z - a.z) / 2), top: Math.max(a.y, b.y) })
+      solids.push({ x: mid.x, z: mid.z, radius: radius * 1.2 + Math.hypot(b.x - a.x, b.z - a.z) / 2, top: Math.max(a.y, b.y) })
     }
-    const n = Math.max(long > radius * 6 ? 1 : 0, Math.round(long / 2.1))
-    for (let i = 0; i < n; i++) spots.push({ at: a.clone().lerp(b, (i + (n === 1 ? 0.5 : 0.72)) / (n === 1 ? 1 : n + 0.44)), way })
-  }
-  const lift = radius * 1.75
-  for (const s of spots) {
-    const out = perch(s.way)
-    const foot = s.at.clone().addScaledVector(out, radius * 0.8)
-    const tip = s.at.clone().addScaledVector(out, lift)
-    still.add(rod(foot.toArray(), tip.toArray(), radius * 0.36, radius * 0.18, 10), PAINT.ochre)
   }
   still.bake(object)
 
-  const blades = Math.max(1, spots.length)
-  const wings = new THREE.InstancedMesh(dragonfly(radius), ink({ local: true, vertexColors: true, side: THREE.DoubleSide }), blades)
-  const box = new THREE.Box3().setFromPoints(p)
-  wings.boundingSphere = box.getBoundingSphere(new THREE.Sphere())
-  wings.boundingSphere.radius += radius * 6
-  wings.visible = spots.length > 0
-  object.add(wings)
-  const m = new THREE.Matrix4()
-  const q = new THREE.Quaternion()
-  const spin = new THREE.Quaternion()
-  const size = new THREE.Vector3(1, 1, 1)
-  const at = new THREE.Vector3()
-  const rest = spots.map((s) => new THREE.Quaternion().setFromUnitVectors(up, perch(s.way)))
+  const reach = Math.max(...points.map((p) => Math.hypot(...p))) + radius * 6
+  const stream = new RingTubes({
+    tubes: Math.max(1, cages.length), rings: 12, sides: 10, radius, spacing: radius * 0.45, material: falling(WATER, radius * 1.1), reach,
+  })
+  object.add(stream.mesh)
   let flow = 0
-  const turn = spots.map((_, i) => i * 2.1)
+  let beat = 0
+  /** Radius that water finds on its way through a cage; less water rests on its floor. */
+  const room = (t: number): number => radius * (0.84 + 0.6 * Math.sin(t * Math.PI))
   const pose = (): void => {
-    spots.forEach((s, i) => {
-      const out = perch(s.way)
-      at.copy(s.at).addScaledVector(out, lift + radius * 0.5 * smoothstep(0, 0.5, flow))
-      q.copy(rest[i] as THREE.Quaternion).multiply(spin.setFromAxisAngle(up, turn[i] as number))
-      wings.setMatrixAt(i, m.compose(at, q, size))
+    stream.mesh.visible = flow > 0.01 && cages.length > 0
+    if (!stream.mesh.visible) return
+    const fill = lerp(0.2, 1, flow ** 1.3)
+    cages.forEach(({ at, way, half, level }, i) => {
+      const side = perch(way)
+      stream.along(
+        i,
+        (t, out) => {
+          out.copy(at).addScaledVector(way, (t * 2 - 1) * (half + 0.02))
+          if (level) out.y -= (1 - fill) * room(t)
+        },
+        side,
+        (t) => fill * room(t) * (1 + 0.12 * Math.sin(t * 9 - beat + i * 2)),
+      )
     })
-    wings.instanceMatrix.needsUpdate = true
   }
   pose()
   return {
@@ -125,29 +138,97 @@ export function pipeRun({ points, radius = 0.16, color = PAINT.jade }: { points:
     },
     update(dt) {
       if (flow < 0.01) return
-      for (let i = 0; i < turn.length; i++) turn[i] = (turn[i] as number) + dt * flow * 9
+      beat += dt * lerp(5, 13, flow)
       pose()
     },
   }
 }
 
-/** The side of a pipe on which its wings sit: on top, or on the front of a standing pipe. */
+/** An opening in the pipe, `half` long to either side of its middle. */
+interface Cage {
+  at: THREE.Vector3
+  way: THREE.Vector3
+  half: number
+  level: boolean
+}
+
+interface Straight {
+  a: THREE.Vector3
+  b: THREE.Vector3
+  way: THREE.Vector3
+}
+
+/** The straight pieces between `points` and the curves that round off its corners. */
+function rounded(points: readonly Vec3[], bend: number): { straights: Straight[]; bends: THREE.QuadraticBezierCurve3[] } {
+  const p = points.map((q) => new THREE.Vector3(...q))
+  const straights: Straight[] = []
+  const bends: THREE.QuadraticBezierCurve3[] = []
+  let a = (p[0] as THREE.Vector3).clone()
+  for (let i = 1; i < p.length; i++) {
+    const here = p[i] as THREE.Vector3
+    const next = p[i + 1]
+    const way = here.clone().sub(a).normalize()
+    if (!next) {
+      straights.push({ a, b: here, way })
+      break
+    }
+    const cut = Math.min(bend, here.distanceTo(a) * 0.48, here.distanceTo(next) * 0.48)
+    const b = here.clone().addScaledVector(way, -cut)
+    const end = here.clone().addScaledVector(next.clone().sub(here).normalize(), cut)
+    straights.push({ a, b, way })
+    bends.push(new THREE.QuadraticBezierCurve3(b, here, end))
+    a = end
+  }
+  return { straights, bends }
+}
+
+/** The turn that brings +y onto `way` and +x onto the side of a pipe that faces the reader. */
+function along(way: THREE.Vector3): Vec3 {
+  const x = perch(way)
+  const e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, way, x.clone().cross(way)))
+  return [e.x, e.y, e.z]
+}
+
+/** The side of a pipe that people see best: its top, or the front of a standing pipe. */
 function perch(way: THREE.Vector3): THREE.Vector3 {
   const out = Math.abs(way.y) < 0.7 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1)
   return out.addScaledVector(way, -out.dot(way)).normalize()
 }
 
-/** Four wings around a knob, turning about y. */
-function dragonfly(radius: number): THREE.BufferGeometry {
-  const root = new Assembly()
-  const wing = petal({ length: radius * 2.5, width: radius * 1.15, curl: -0.12, cup: 0.35, thick: radius * 0.1, blunt: 2.2 })
-  for (let k = 0; k < 4; k++) root.add(wing, k === 0 ? PAINT.crimson : PAINT.lemon, [0, 0, 0], [0, (k * Math.PI) / 2, 0.28])
-  root.add(turned([[radius * 0.3, -radius * 0.25], [radius * 0.36, 0], [radius * 0.2, radius * 0.3], [0.001, radius * 0.4]], 10), PAINT.gold)
-  return (root.bake().children[0] as THREE.Mesh).geometry
+/** Three ribs bowed around an opening; the side that people see best stays free. */
+function ribs(still: Assembly, middle: THREE.Vector3, way: THREE.Vector3, radius: number, half: number): void {
+  for (let k = 0; k < 3; k++) {
+    const a = ((k + 0.5) / 3) * TAU
+    const at = (r: number, y: number): Vec3 => [Math.cos(a) * r * radius, y * half, Math.sin(a) * r * radius]
+    const r = radius * 0.24
+    const rib = loft(
+      [{ at: at(1.18, -1.02), r }, { at: at(1.72, -0.5), r }, { at: at(1.9, 0.1), r }, { at: at(1.66, 0.62), r }, { at: at(1.18, 1.02), r }],
+      { sides: 7, steps: 10, side: [Math.sin(a), 0, -Math.cos(a)] },
+    )
+    still.add(rib, PAINT.bone, middle.toArray(), along(way))
+  }
 }
 
+/** A stone foot whose cup holds a pipe that runs at `at`. */
+function cradle(still: Assembly, at: THREE.Vector3, radius: number): void {
+  const w = radius * 1.5
+  const cup = at.y - radius * 0.7
+  const foot = turned(
+    [
+      [w * 1.45, -1.2], [w * 1.4, 0.04], [w * 0.8, cup * 0.45], [w * 0.85, cup * 0.75], [w * 1.25, cup],
+      [w * 1.25, cup + radius * 0.6], [0.001, cup + radius * 0.6],
+    ],
+    14,
+  )
+  still.add(foot, PAINT.cream, [at.x, 0, at.z], [0, 0, 0], PLASTER)
+}
+
+/** Shows how hard the water in a channel pushes. */
 export interface Waterwheel extends Prop {
-  /** Radians per second; positive goes with water that runs towards +z underneath. */
+  /**
+   * Radians per second; positive goes with water that runs towards +z underneath. A standing wheel is dry;
+   * the faster it turns, the higher its scoops carry the water before it falls back.
+   */
   setSpeed(value: number): void
 }
 
@@ -181,42 +262,109 @@ export function waterwheel({ radius = 1.5, width = 0.9, color = PAINT.coral }: {
     still.add(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 16).rotateZ(Math.PI / 2), PAINT.ochre, [s * out, axle, 0])
     still.add(turned([[0.12, 0], [0.12, 0.05], [0.001, 0.1]], 12).rotateZ(-s * Math.PI / 2), PAINT.gold, [s * (out + 0.13), axle, 0])
   }
-  still.bake(object)
 
   const wheel = joint(object, [0, axle, 0])
   const half = width / 2
   const scoops = 10
   const board = scallopedRing(radius * 0.76, radius, scoops * 2)
   const star = starfish(radius * 0.86)
-  const scoop = cutout(outline([[0.02, 0.74], [0.1, 0.86], [0.18, 0.94], [0.31, 1.02], [0.29, 0.97], [0.16, 0.86], [0.08, 0.74]].map(([x, y]) => [(x as number) * radius, (y as number) * radius] as const)), width - 0.08).rotateY(-Math.PI / 2)
+  const scoop = cutout(
+    outline([
+      [0.02, 0.74], [0.1, 0.86], [0.18, 0.94], [0.31, 1.02], [0.29, 0.97], [0.16, 0.86], [0.08, 0.74],
+    ].map(([x, y]) => [(x as number) * radius, (y as number) * radius] as const)),
+    width - 0.08,
+  ).rotateY(-Math.PI / 2)
   const moving = new Assembly().add(new THREE.CylinderGeometry(0.075, 0.075, out * 2, 12).rotateZ(Math.PI / 2), PAINT.bark)
   for (const s of [-1, 1]) {
     moving.add(cutout(board, 0.07, 4).rotateY(-Math.PI / 2), PAINT.ochre, [s * (half - 0.035), 0, 0])
     moving.add(cutout(star, 0.12, 4).rotateY(-Math.PI / 2), color, [s * (half - 0.05), 0, 0])
-    moving.add(turned([[radius * 0.2, 0], [radius * 0.2, 0.05], [radius * 0.12, 0.09], [0.001, 0.1]], 16).rotateZ(-s * Math.PI / 2), PAINT.gold, [s * (half + 0.01), 0, 0])
+    moving.add(
+      turned([[radius * 0.2, 0], [radius * 0.2, 0.05], [radius * 0.12, 0.09], [0.001, 0.1]], 16).rotateZ(-s * Math.PI / 2),
+      PAINT.gold, [s * (half + 0.01), 0, 0],
+    )
     for (let k = 0; k < 5; k++) {
       const a = (k / 5) * TAU
       for (const d of [0.34, 0.5, 0.64]) {
         const lean = a + bow(d / 0.86)
-        moving.add(new THREE.SphereGeometry(radius * (0.056 - d * 0.036), 8, 6), PAINT.bone, [s * (half + 0.012), Math.cos(lean) * d * radius, Math.sin(lean) * d * radius])
+        moving.add(
+          new THREE.SphereGeometry(radius * (0.056 - d * 0.036), 8, 6), PAINT.bone,
+          [s * (half + 0.012), Math.cos(lean) * d * radius, Math.sin(lean) * d * radius],
+        )
       }
     }
   }
   for (let i = 0; i < scoops; i++) moving.add(scoop, i === 0 ? PAINT.lemon : PAINT.bone, [0, 0, 0], [(i / scoops) * TAU, 0, 0])
-  moving.bake(wheel)
+
+  const spills = 4
+  const reach = axle + radius * 1.6
+  const follow = jointed(object, reach, [[object, still], [wheel, moving]])
+  const spill = new RingTubes({
+    tubes: spills, rings: 8, sides: 12, radius: width * 0.4, flat: 0.42, spacing: 0.16, material: falling(WATER, 0.34, 0.8),
+    reach,
+  })
+  const foam = new Foam(9, reach)
+  const drops = new Drops(10, reach)
+  object.add(spill.mesh, foam.mesh, drops.mesh)
+  const at = new THREE.Vector3()
+  const fly = new THREE.Vector3()
+  const across = new THREE.Vector3(1, 0, 0)
+  const pitch = TAU / scoops
   let speed = 0
+  let time = 0
+  const wet = (): void => {
+    const vigour = smoothstep(0.1, 1.8, Math.abs(speed))
+    spill.mesh.visible = foam.mesh.visible = drops.mesh.visible = vigour > 0
+    if (vigour === 0) return
+    const way = Math.sign(speed)
+    const passed = (((-way * wheel.rotation.x) / pitch) % 1 + 1) % 1
+    const carried = lerp(0.3, 1.05, vigour)
+    for (let i = 0; i < spills; i++) {
+      const risen = (i + passed) / spills
+      const a = Math.PI - way * ((i + passed) * pitch - 0.29)
+      const [y, z] = [axle + Math.cos(a) * radius * 1.06, Math.sin(a) * radius * 1.06]
+      const much = lerp(0.6, 1, vigour) * smoothstep(0, 0.1, risen) * smoothstep(carried, carried - 0.16, risen)
+      if (much < 0.25) spill.hide(i)
+      else spill.along(
+        i, (t, out) => out.set(0, lerp(y, Math.min(0.06, y - 0.04), t), z + way * radius * (0.03 + 0.2 * t - 0.12 * t * t)), across,
+        (t) => width * 0.44 * much * (1 - 0.42 * t) * (1 + 0.09 * Math.sin(t * 11 - time * 13 + i * 2)),
+      )
+    }
+    for (let i = 0; i < foam.count; i++) {
+      const column = (i % 3) - 1
+      const row = Math.floor(i / 3)
+      at.set(column * width * 0.32, 0.1, way * radius * (0.52 + row * 0.27 + 0.06 * column))
+      foam.put(
+        i, at,
+        i > vigour * foam.count + 2 ? 0 : radius * lerp(0.7, 1, vigour) * (0.11 + 0.025 * Math.sin(i * 2.7) + 0.018 * Math.sin(time * 6 + i * 1.9)),
+      )
+    }
+    for (let i = 0; i < drops.count; i++) {
+      const t = (time * 0.9 + i * 0.618) % 1
+      const a = Math.PI * 0.5 - way * Math.PI * (0.5 - 0.3 - 0.12 * (i % 3))
+      const [far, up] = [way * (0.35 + 0.12 * (i % 4)) * radius, 2.2 + 0.3 * (i % 3)]
+      at.set(((i % 5) / 4 - 0.5) * width * 0.8, axle + Math.sin(a) * radius * 1.04 + up * t - 4.9 * t * t, Math.cos(a) * radius * 1.04 + far * t)
+      if (at.y < 0.1 || t < 0.06 || vigour < 0.6) drops.hide(i)
+      else drops.put(i, at, fly.set(0, up - 9.8 * t, far), radius * (0.042 + 0.012 * (i % 3)))
+    }
+  }
+  wet()
   return {
     object,
     solids: [
-      { x: 0, z: 0, half: [half, radius * 0.8], bottom: 0.1, top: axle + radius },
+      { x: 0, z: 0, half: [half, radius * 0.97], bottom: 0.1, top: axle + radius },
       { x: -out, z: 0, half: [0.3, radius * 0.95], top: axle + radius * 0.5 },
       { x: out, z: 0, half: [0.3, radius * 0.95], top: axle + radius * 0.5 },
     ],
     setSpeed(value) {
       speed = value
+      wet()
     },
-    update(dt) {
+    update(dt, now) {
+      if (speed === 0) return
       wheel.rotation.x -= speed * dt
+      follow()
+      time = now
+      wet()
     },
   }
 }
@@ -255,6 +403,7 @@ function scallopedRing(inner: number, far: number, lobes: number): THREE.Shape {
   return s
 }
 
+/** Shows how one turn becomes other turns. */
 export interface Gears extends Prop {
   /** Turns the first gear; the others follow by their size. */
   setAngle(rad: number): void
@@ -291,9 +440,14 @@ export function gears({ radii = [0.42, 0.62, 0.34], color = PAINT.turquoise }: {
   still.add(plinth(0.36, 0.26, 16), PAINT.cream, [first.x, 0, -0.16], [0, 0, 0], PLASTER)
   still.add(plinth(0.36, 0.26, 16), PAINT.cream, [last.x, 0, -0.16], [0, 0, 0], PLASTER)
   const arm = at.map((s) => ({ at: [s.x, s.y, -0.18] as Vec3, r: 0.085 }))
-  still.add(loft([{ at: [first.x - 0.04, 0.1, -0.18], r: 0.13 }, ...arm, { at: [last.x + 0.04, 0.1, -0.18], r: 0.13 }], { sides: 10, steps: 14 * at.length, side: [0, 0, 1] }), (_x, _y, _z, face) => (Math.floor(face / 20) % 6 === 0 ? PAINT.bark : PAINT.ochre))
+  still.add(
+    loft(
+      [{ at: [first.x - 0.04, 0.1, -0.18], r: 0.13 }, ...arm, { at: [last.x + 0.04, 0.1, -0.18], r: 0.13 }],
+      { sides: 10, steps: 14 * at.length, side: [0, 0, 1] },
+    ),
+    (_x, _y, _z, face) => (Math.floor(face / 20) % 6 === 0 ? PAINT.bark : PAINT.ochre),
+  )
   at.forEach((s) => still.add(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 12).rotateX(Math.PI / 2), PAINT.bark, [s.x, s.y, -0.02]))
-  still.bake(object)
 
   const wheels = at.map((s, i) => {
     const r = radii[i] as number
@@ -312,21 +466,27 @@ export function gears({ radii = [0.42, 0.62, 0.34], color = PAINT.turquoise }: {
       rim.lineTo(...p(r - tooth * 0.5, 0.3))
     }
     const tone = tones[i % tones.length] as string
-    const face = new Assembly().add(cutout(rim, 0.12), tone).add(turned([[r * 0.74, 0], [r * 0.72, 0.03], [r * 0.4, 0.075], [0.001, 0.09]], 30).rotateX(Math.PI / 2), i === 1 ? PAINT.cream : PAINT.bone, [0, 0, 0.055])
+    const face = new Assembly().add(cutout(rim, 0.12), tone).add(
+      turned([[r * 0.74, 0], [r * 0.72, 0.03], [r * 0.4, 0.075], [0.001, 0.09]], 30).rotateX(Math.PI / 2),
+      i === 1 ? PAINT.cream : PAINT.bone, [0, 0, 0.055],
+    )
     for (let k = 0; k < 5; k++) {
       const leaf = smoothOutline([[0, r * 0.14], [r * 0.09, r * 0.34], [0, r * 0.6], [-r * 0.09, r * 0.34]], 4)
       face.add(cutout(leaf, 0.03), tone, [0, 0, 0.125], [0, 0, (k / 5) * TAU])
     }
     face.add(new THREE.SphereGeometry(r * 0.1, 12, 8), PAINT.gold, [0, 0, 0.14])
-    const mark = outline([[-pitch * r * 0.22, r - tooth * 1.5], [-pitch * r * 0.18, r + tooth * 0.5], [pitch * r * 0.18, r + tooth * 0.5], [pitch * r * 0.22, r - tooth * 1.5]])
+    const mark = outline([
+      [-pitch * r * 0.22, r - tooth * 1.5], [-pitch * r * 0.18, r + tooth * 0.5], [pitch * r * 0.18, r + tooth * 0.5],
+      [pitch * r * 0.22, r - tooth * 1.5],
+    ])
     face.add(cutout(mark, 0.16), PAINT.crimson)
-    face.bake(wheel)
-    return wheel
+    return [wheel, face] as const
   })
+  const follow = jointed(object, right - left + rise + top, [[object, still], ...wheels])
 
   const setAngle = (rad: number): void => {
     let angle = rad
-    wheels.forEach((wheel, i) => {
+    wheels.forEach(([wheel], i) => {
       if (i > 0) {
         const a = at[i - 1] as { x: number; y: number }
         const b = at[i] as { x: number; y: number }
@@ -337,6 +497,7 @@ export function gears({ radii = [0.42, 0.62, 0.34], color = PAINT.turquoise }: {
       }
       wheel.rotation.z = angle
     })
+    follow()
   }
   setAngle(0)
   return {
@@ -346,6 +507,7 @@ export function gears({ radii = [0.42, 0.62, 0.34], color = PAINT.turquoise }: {
   }
 }
 
+/** Lifts water stroke by stroke. */
 export interface Pump extends Prop {
   /** One full turn (0..1) is one nod: the beak goes down, lifts, and water spills into the trough. */
   setPhase(value: number): void
@@ -358,18 +520,26 @@ export function pump({ color = PAINT.azure }: { color?: string } = {}): Pump {
   const wellX = 0.72
   const still = new Assembly()
     .add(plinth(0.42, 0.24), PAINT.cream, [-0.5, 0, 0], [0, 0, 0], PLASTER)
-    .add(turned([[0.44, -1.2], [0.44, 0.34], [0.5, 0.38], [0.5, 0.48], [0.3, 0.48], [0.28, 0.2], [0.001, 0.2]], 22), PAINT.cream, [wellX, 0, 0], [0, 0, 0], PLASTER)
+    .add(
+      turned([[0.44, -1.2], [0.44, 0.34], [0.5, 0.38], [0.5, 0.48], [0.3, 0.48], [0.28, 0.2], [0.001, 0.2]], 22), PAINT.cream,
+      [wellX, 0, 0], [0, 0, 0], PLASTER,
+    )
     .add(new THREE.CylinderGeometry(0.29, 0.29, 0.03, 20), PAINT.night, [wellX, 0.3, 0])
     .add(new THREE.CylinderGeometry(0.08, 0.08, 0.36, 12), PAINT.ochre, [wellX, 0.4, 0])
-    .add(cutout(outline([[-0.34, 0], [-0.5, 0.42], [-0.42, 0.42], [-0.29, 0.08], [0.29, 0.08], [0.42, 0.42], [0.5, 0.42], [0.34, 0]]), 1.1), PAINT.ochre, [-0.5, 0.02, 0.92], [0, Math.PI / 2, 0])
+    .add(
+      cutout(outline([[-0.34, 0], [-0.5, 0.42], [-0.42, 0.42], [-0.29, 0.08], [0.29, 0.08], [0.42, 0.42], [0.5, 0.42], [0.34, 0]]), 1.1),
+      PAINT.ochre, [-0.5, 0.02, 0.92], [0, Math.PI / 2, 0],
+    )
   for (const s of [-1, 1]) {
     still.add(rod([-0.5 + 0.1 * s, 0.1, 0.12 * s], [-0.5 + 0.02 * s, 1.0, 0.1 * s], 0.045, 0.036, 8), PAINT.ochre)
     still.add(new THREE.SphereGeometry(0.062, 10, 8), PAINT.bark, [-0.5 + 0.02 * s, 1.0, 0.1 * s])
     still.add(rod([-0.5 + 0.02 * s, 1.0, 0.1 * s], [hip[0], hip[1], 0.1 * s], 0.036, 0.05, 8), PAINT.ochre)
   }
-  for (const x of [-0.95, -0.05]) still.add(cutout(outline([[-0.4, -0.7], [-0.5, 0.4], [0.5, 0.4], [0.4, -0.7]]), 0.05).rotateY(Math.PI / 2), PAINT.ochre, [x, 0.04, 0.92])
+  for (const x of [-0.95, -0.05]) still.add(
+    cutout(outline([[-0.4, -0.7], [-0.5, 0.4], [0.5, 0.4], [0.4, -0.7]]), 0.05).rotateY(Math.PI / 2), PAINT.ochre,
+    [x, 0.04, 0.92],
+  )
   still.add(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 12).rotateX(Math.PI / 2), PAINT.gold, [...hip])
-  still.bake(object)
 
   const bird = joint(object, hip)
   const plume = (s: number): THREE.Shape => smoothOutline([[0.3, 0.12 * s], [0.1, 0.24 * s], [-0.5, 0.16 * s], [-0.98, -0.1], [-0.5, -0.06], [0, -0.1]], 4)
@@ -387,8 +557,14 @@ export function pump({ color = PAINT.azure }: { color?: string } = {}): Pump {
     { sides: 11, steps: 34, side: [0, 0, 1] },
   )
   const sides = 22
-  new Assembly()
-    .add(loft([{ at: [-0.86, -0.1, 0], r: 0.03 }, { at: [-0.5, 0.0, 0], r: 0.19 }, { at: [0, 0.05, 0], r: 0.27 }, { at: [0.36, 0.08, 0], r: 0.14 }], { sides: 14, steps: 16, side: [0, 0, 1] }), color)
+  const feathers = new Assembly()
+    .add(
+      loft(
+        [{ at: [-0.86, -0.1, 0], r: 0.03 }, { at: [-0.5, 0.0, 0], r: 0.19 }, { at: [0, 0.05, 0], r: 0.27 }, { at: [0.36, 0.08, 0], r: 0.14 }],
+        { sides: 14, steps: 16, side: [0, 0, 1] },
+      ),
+      color,
+    )
     .add(neck, (_x, _y, _z, face) => (Math.floor(face / sides) > 26 ? PAINT.gold : Math.floor(face / sides) % 6 === 5 ? PAINT.bone : color))
     .add(cutout(plume(1), 0.05), PAINT.bone, [-0.02, 0.02, 0.27], [0.12, 0, 0])
     .add(cutout(plume(1), 0.05), PAINT.bone, [-0.02, 0.02, -0.27], [-0.12, 0, 0])
@@ -396,20 +572,27 @@ export function pump({ color = PAINT.azure }: { color?: string } = {}): Pump {
     .add(new THREE.CylinderGeometry(0.036, 0.036, 0.205, 12).rotateX(Math.PI / 2), PAINT.lemon, [0.9, 1.09, 0])
     .add(new THREE.CylinderGeometry(0.018, 0.018, 0.216, 10).rotateX(Math.PI / 2), PAINT.night, [0.905, 1.09, 0])
     .add(new THREE.SphereGeometry(0.13, 14, 10), PAINT.iron, [-0.92, -0.12, 0])
-    .bake(bird)
 
   const plunger = joint(object, [wellX, 0, 0])
-  new Assembly()
+  const shaft = new Assembly()
     .add(new THREE.CylinderGeometry(0.028, 0.028, 1.3, 9).translate(0, 0.65, 0), PAINT.bone)
     .add(new THREE.TorusGeometry(0.07, 0.022, 7, 16), PAINT.gold, [0, 1.36, 0])
-    .bake(plunger)
   const spout: Vec3 = [-0.5, 0.92, 0.36]
-  new Assembly()
-    .add(loft([{ at: [-0.5, 1.3, 0.1], r: 0.07 }, { at: [-0.5, 1.22, 0.3], r: 0.065 }, { at: [-0.5, 1.0, 0.36], r: 0.075 }, { at: [...spout], r: 0.09 }], { sides: 10, steps: 12 }), PAINT.gold)
-    .bake(object)
-  const gush = new RingTubes({ rings: 8, sides: 9, radius: 0.06, spacing: 0.12, material: falling(undefined, 0.07), reach: 2 })
-  object.add(gush.mesh)
+  still.add(
+    loft(
+      [{ at: [-0.5, 1.3, 0.1], r: 0.07 }, { at: [-0.5, 1.22, 0.3], r: 0.065 }, { at: [-0.5, 1.0, 0.36], r: 0.075 }, { at: [...spout], r: 0.09 }],
+      { sides: 10, steps: 12 },
+    ),
+    PAINT.gold,
+  )
+  const follow = jointed(object, 3.6, [[object, still], [bird, feathers], [plunger, shaft]])
+  const gush = new RingTubes({ rings: 9, sides: 10, radius: 0.1, spacing: 0.1, material: falling(WATER, 0.14, 0.8), reach: 2 })
+  const pool = shaded(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.96).rotateX(-Math.PI / 2), running(0.12, 0.24)), false)
+  pool.position.set(-0.5, 0.3, 0.92)
+  const foam = new Foam(5, 2)
+  object.add(gush.mesh, pool, foam.mesh)
   const side = new THREE.Vector3(1, 0, 0)
+  const at = new THREE.Vector3()
   const setPhase = (value: number): void => {
     const a = value * TAU
     const nod = -0.2 + 0.24 * Math.cos(a)
@@ -417,15 +600,24 @@ export function pump({ color = PAINT.azure }: { color?: string } = {}): Pump {
     const beak = hip[1] + Math.sin(nod) * 1.22 + Math.cos(nod) * 0.42
     plunger.position.y = beak - 1.42
     plunger.position.x = hip[0] + Math.cos(nod) * 1.22 - Math.sin(nod) * 0.42
+    follow()
     const pour = smoothstep(0.1, 0.8, Math.sin(a + Math.PI))
     gush.mesh.visible = pour > 0.01
-    if (gush.mesh.visible) gush.along(0, (t, out) => out.set(spout[0], spout[1] + 0.03 - t * 0.8, spout[2] + 0.1 * t), side, (t) => 0.065 * pour * (1 - 0.25 * t))
+    gush.along(
+      0, (t, out) => out.set(spout[0], spout[1] + 0.03 - 0.12 * t - 0.54 * t * t, spout[2] + 0.5 * t), side,
+      (t) => pour * (0.085 + 0.035 * t),
+    )
+    for (let i = 0; i < foam.count; i++) {
+      const b = (i / foam.count) * TAU + 0.4
+      at.set(spout[0] + Math.sin(b) * 0.13, 0.31, spout[2] + 0.52 + Math.cos(b) * 0.13)
+      foam.put(i, at, pour * (0.085 + 0.02 * Math.sin(i * 2.6)))
+    }
   }
   setPhase(0)
   return {
     object,
     solids: [
-      { x: -0.5, z: 0.45, half: [0.5, 1.0], top: 0.5 },
+      { x: -0.5, z: 0.92, half: [0.5, 0.56], top: 0.5 },
       { x: -0.5, z: 0, radius: 0.4, top: 2 },
       { x: wellX, z: 0, radius: 0.5, top: 0.48 },
     ],
@@ -433,61 +625,99 @@ export function pump({ color = PAINT.azure }: { color?: string } = {}): Pump {
   }
 }
 
+/** Lifts air stroke by stroke; a person can press it. */
 export interface Bellows extends Prop {
   /** 0 is a full round fish, 1 is pressed flat. */
   setPress(value: number): void
   readonly grips: Grips
 }
 
-/** A leather pufferfish that breathes out through its mouth when its back is pressed down. */
+/** A leather pufferfish that breathes out through its snout when its back is pressed down. */
 export function bellows({ color = PAINT.gold }: { color?: string } = {}): Bellows {
   const object = new THREE.Group()
-  const base = 0.3
-  const ribs = 5
-  const full = 0.66
-  const long = 0.62
-  const still = new Assembly()
-    .add(turned([[0.62, -1.2], [0.6, 0.1], [0.5, 0.16], [0.48, base - 0.06], [0.56, base]], 20), PAINT.cream, [0, 0, 0], [0, 0, 0], PLASTER)
-    .add(turned([[0.001, 0], [0.6, 0], [0.64, 0.03], [0.6, 0.07], [0.001, 0.07]], 28), PAINT.bark, [0, base, 0])
-    .add(loft([{ at: [0.5, base + 0.1, 0], r: 0.13 }, { at: [0.78, base + 0.12, 0], r: 0.085 }, { at: [1.02, base + 0.04, 0], r: 0.06 }, { at: [1.16, base + 0.02, 0], r: 0.085 }], { sides: 11, steps: 12, side: [0, 0, 1] }), PAINT.ochre)
-    .add(cutout(outline([[-0.52, 0.02], [-0.98, 0.34], [-0.86, 0.06], [-0.98, -0.2]]), 0.06), PAINT.ochre, [0, base + 0.1, 0])
-  still.bake(object)
-  const fold = (i: number): number => Math.sin(((i + 0.6) / (ribs + 0.4)) * Math.PI * 0.62 + 0.62) * long
-  const skin = joint(object, [0, base + 0.06, 0])
-  const folds = new Assembly()
-  for (let i = 0; i < ribs; i++) {
-    const r0 = fold(i - 0.5)
-    const r1 = fold(i + 0.5)
-    const wide = Math.max(r0, r1) * 1.02
-    folds.add(turned([[r0 * 0.86, i / ribs], [wide, (i + 0.5) / ribs], [r1 * 0.86, (i + 1) / ribs]], 26, 0.3), i % 2 === 0 ? color : PAINT.lemon)
-    for (let k = 0; k < 8; k++) {
-      const a = ((k + (i % 2) * 0.5) / 8) * TAU
-      folds.add(new THREE.ConeGeometry(0.035, 0.13, 5).rotateX(Math.PI / 2).translate(0, 0, wide + 0.045), PAINT.bark, [0, (i + 0.5) / ribs, 0], [0, a, 0])
+  const base = 0.36
+  const full = 0.92
+  const girth = 0.54
+  const stand = new Assembly()
+    .add(turned([[0.64, -1.2], [0.62, 0.1], [0.48, 0.16], [0.46, 0.24], [0.56, 0.29]], 22), PAINT.cream, [0, 0, 0], [0, 0, 0], PLASTER)
+    .add(turned([[0.001, 0.28], [0.58, 0.28], [0.62, 0.31], [0.58, base], [0.001, base]], 28), PAINT.bark)
+    .add(
+      loft(
+        [
+          { at: [0.4, base + 0.16, 0], r: 0.17 }, { at: [0.68, base + 0.15, 0], r: 0.13 }, { at: [0.96, base + 0.06, 0], r: 0.075 },
+          { at: [1.1, base + 0.05, 0], r: 0.09 }, { at: [1.18, base + 0.05, 0], r: 0.12 },
+        ],
+        { sides: 12, steps: 14, side: [0, 0, 1] },
+      ),
+      PAINT.ochre,
+    )
+    .add(new THREE.CircleGeometry(0.085, 14).rotateY(Math.PI / 2), PAINT.night, [1.185, base + 0.05, 0])
+
+  // The skin is drawn one metre high and scaled to the breath that is left in it.
+  const round = (y: number): number => girth * Math.sqrt(Math.max(0, 1 - (2 * y - 1) ** 2))
+  const rows = [0.06, 0.13, 0.22, 0.32, 0.42, 0.54, 0.66, 0.77, 0.87, 0.95]
+  const folds = new Assembly().add(turned(rows.map((y) => [round(y), y] as const), 30, 0.9), (_x, y) => (y < 0.42 ? PAINT.bone : color))
+  for (const [y, n] of [[0.5, 9], [0.78, 7]] as const) {
+    for (let k = 0; k < n; k++) {
+      const spike = new THREE.ConeGeometry(0.055, 0.19, 6).translate(0, 0.06, 0).rotateX(Math.PI / 2 - Math.asin(2 * y - 1)).scale(1, 1 / full, 1)
+      folds.add(spike.translate(0, y, round(y)), color, [0, 0, 0], [0, ((k + (y > 0.6 ? 0.5 : 0)) / n) * TAU + 0.3, 0])
     }
   }
+  const skin = joint(object, [0, base, 0])
   folds.bake(skin)
-  const lid = joint(object)
-  const capR = fold(ribs - 0.5)
-  const back = new Assembly()
-    .add(turned([[capR * 0.86, -0.02], [capR * 0.95, 0.02], [capR * 0.8, 0.09], [capR * 0.4, 0.14], [0.001, 0.15]], 26), PAINT.coral)
-    .add(rod([-0.24, 0.1, 0], [-0.24, 0.3, 0], 0.028), PAINT.bark)
-    .add(rod([0.24, 0.1, 0], [0.24, 0.3, 0], 0.028), PAINT.bark)
-    .add(turned([[0.001, -0.3], [0.036, -0.29], [0.04, -0.24], [0.028, -0.18], [0.034, 0], [0.028, 0.18], [0.04, 0.24], [0.036, 0.29], [0.001, 0.3]], 10).rotateZ(Math.PI / 2), PAINT.bone, [0, 0.31, 0])
+
+  const face = joint(object)
+  const looks = new Assembly().add(
+    cutout(smoothOutline([[0.06, 0.05], [-0.3, 0.3], [-0.52, 0.34], [-0.42, 0.02], [-0.5, -0.24], [-0.28, -0.2], [0.06, -0.05]], 4), 0.07),
+    PAINT.coral, [-0.5, 0, 0],
+  )
   for (const s of [-1, 1]) {
-    back.add(new THREE.SphereGeometry(0.095, 14, 10), PAINT.bone, [capR * 0.52, 0.09, 0.2 * s])
-    back.add(new THREE.SphereGeometry(0.05, 12, 8), PAINT.night, [capR * 0.52 + 0.055, 0.1, 0.225 * s])
+    looks.add(new THREE.SphereGeometry(0.12, 16, 12), PAINT.bone, [0.28, 0.1, 0.34 * s])
+    looks.add(new THREE.SphereGeometry(0.066, 12, 8), PAINT.night, [0.315, 0.115, 0.405 * s])
+    looks.add(
+      cutout(smoothOutline([[0.06, 0], [-0.08, 0.1], [-0.25, 0.13], [-0.19, 0.01], [-0.23, -0.09], [-0.08, -0.08]], 4), 0.045), PAINT.coral,
+      [-0.04, -0.02, 0.54 * s], [0, s * 0.5, 0],
+    )
   }
-  back.bake(lid)
+
+  const lid = joint(object)
+  const bar: Vec3 = [0, 0.33, 0.69]
+  const yoke = new Assembly().add(turned([[0.26, -0.05], [0.28, 0], [0.2, 0.05], [0.001, 0.07]], 22), PAINT.coral)
+  for (const s of [-1, 1]) {
+    yoke.add(
+      loft(
+        [{ at: [0.15 * s, 0, 0.04], r: 0.045 }, { at: [0.2 * s, 0.25, 0.24], r: 0.04 }, { at: [0.24 * s, bar[1], bar[2]], r: 0.034 }],
+        { sides: 8, steps: 8 },
+      ),
+      PAINT.wood,
+    )
+  }
+  yoke.add(
+    turned(
+      [[0.001, -0.34], [0.05, -0.32], [0.055, -0.27], [0.036, -0.22], [0.036, 0.22], [0.055, 0.27], [0.05, 0.32], [0.001, 0.34]], 12,
+    ).rotateZ(Math.PI / 2),
+    PAINT.bone, bar,
+  )
+  const follow = jointed(object, 2, [[object, stand], [face, looks], [lid, yoke]])
   const setPress = (value: number): void => {
-    const h = full * lerp(1, 0.22, clamp(value, 0, 1))
-    skin.scale.set(lerp(1, 1.1, value), h, lerp(1, 1.1, value))
-    lid.position.y = base + 0.06 + h
+    const pressed = clamp(value, 0, 1)
+    const h = full * lerp(1, 0.3, pressed)
+    const wide = lerp(1, 1.3, pressed)
+    skin.scale.set(wide, h, wide)
+    face.scale.set(wide, 1, wide)
+    face.position.y = base + h * 0.56
+    lid.position.y = base + h * 0.95
+    follow()
   }
   setPress(0)
   return {
     object,
-    solids: [{ x: 0, z: 0, radius: 0.64, top: base + 0.4 }],
-    grips: { right: anchor(lid, [0.16, 0.31, 0]), left: anchor(lid, [-0.16, 0.31, 0]) },
+    solids: [
+      { x: 0, z: 0, radius: 0.64, top: base + full },
+      { x: -0.94, z: 0, half: [0.32, 0.1], top: base + full * 0.85 },
+      { x: 0.92, z: 0, half: [0.28, 0.13], top: base + 0.24 },
+    ],
+    grips: { right: anchor(lid, [0.16, bar[1], bar[2]]), left: anchor(lid, [-0.16, bar[1], bar[2]]) },
     setPress,
   }
 }

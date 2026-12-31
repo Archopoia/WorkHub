@@ -5,11 +5,12 @@ import { PAINT } from '@/engine/kit/paint'
 import type { Prop } from '@/engine/kit/prop'
 import { paint } from '@/engine/render/palette'
 import { hat } from './clothes'
-import { assemble, CLOTH, FLAT, still, surfaceOf, TIMBER, type Finish } from './craft'
+import { assemble, CLOTH, FLAT, PAPER, still, surfaceOf, TIMBER } from './craft'
 import { emblemFace } from './emblem'
 import { arc, board, hoop, plate, rod, stone, surface, thrown, tube } from './forms'
 import { pad } from './furniture'
 
+/** One arm of a signpost. */
 export interface SignPlate {
   /** Where it points, as a rotation.y: 0 is the front of the prop (+z). */
   yaw: number
@@ -17,24 +18,27 @@ export interface SignPlate {
   emblem?: EmblemId
 }
 
-/** Crossroads post. Its plates point; an emblem says what lies that way. Somebody's lost hat sits on top. */
+/** Crossroads post. Its arms point; the emblem on each arm says what lies that way. Somebody's lost hat sits on top. */
 export function signpost({ plates = [{ yaw: 1.2, color: PAINT.turquoise, emblem: 'wave' }, { yaw: -1.9, color: PAINT.gold, emblem: 'tower' }, { yaw: 0.35, color: PAINT.coral, emblem: 'tree' }] }: { plates?: readonly SignPlate[] } = {}): Prop {
-  return still('signpost', { plates }, [{ x: 0, z: 0, radius: 0.2, top: 2.8 }], (a) => {
-    const top = Math.max(2.5, 1.5 + plates.length * 0.36)
-    a.add(tube([[0, -1, 0], [0.01, 0.6, 0], [-0.015, 1.5, 0.01], [0, top + 0.12, 0]], (t) => 0.085 - 0.02 * t, 10), PAINT.wood)
+  return still('signpost', { plates }, [{ x: 0, z: 0, radius: 0.16, top: 2.8 }], (a) => {
+    const step = 0.54
+    const top = Math.max(2.5, 1.42 + plates.length * step)
+    a.add(tube([[0, -1, 0], [0.01, 0.6, 0], [-0.015, 1.5, 0.01], [0, top + 0.12, 0]], (t) => 0.095 - 0.045 * t, 10), PAINT.wood)
     for (let i = 0; i < 5; i++) {
       const t = (i / 5) * Math.PI * 2 + 0.3
       a.add(stone(20 + i, 0.27, 0.2, 0.24), [PAINT.clay, PAINT.bone, PAINT.mauve, PAINT.clay, PAINT.rose][i] as string, FLAT, { at: [Math.sin(t) * 0.17, 0.02, Math.cos(t) * 0.17], turn: [0, t, 0] })
     }
     plates.forEach(({ yaw, color = PAINT.turquoise, emblem }, i) => {
-      const p = a.within({ at: [0, top - 0.16 - i * 0.36, 0], turn: [0, yaw - Math.PI / 2, 0] })
-      const tilt = p.within({ turn: [0, 0, ((i * 5) % 3) * 0.05 - 0.05] })
-      tilt.add(plate([[-0.42, -0.15], [0.62, -0.16], [0.86, 0], [0.62, 0.16], [-0.42, 0.15], [-0.32, 0]], 0.055), color, FLAT, { at: [0, 0, 0.1] })
-      for (const x of [-0.06, 0.06]) tilt.add(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 8).rotateX(Math.PI / 2), PAINT.night, FLAT, { at: [x, 0.02, 0.135] })
-      if (!emblem) return
-      const ink = color === PAINT.navy || color === PAINT.plum ? PAINT.cream : PAINT.navy
-      tilt.add(emblemFace(emblem, 0.27), ink, FLAT, { at: [0.4, 0, 0.137] })
-      tilt.add(emblemFace(emblem, 0.27), ink, FLAT, { at: [0.4, 0, 0.063], turn: [0, Math.PI, 0] })
+      const p = a.within({ at: [0, top - 0.3 - i * step, 0], turn: [0, yaw - Math.PI / 2, 0] })
+      const arm = p.within({ turn: [0, 0, ((i * 5) % 3) * 0.05 - 0.05] })
+      arm.add(plate([[-0.56, -0.17], [0.86, -0.19], [1.2, 0], [0.86, 0.19], [-0.56, 0.17], [-0.42, 0]], 0.07), color)
+      // A medallion over the joint carries the emblem, the same on both sides of the post.
+      arm.add(new THREE.CylinderGeometry(0.235, 0.235, 0.15, 26).rotateX(Math.PI / 2), PAINT.navy)
+      for (const side of [0, Math.PI]) {
+        const face = arm.within({ turn: [0, side, 0] })
+        face.add(new THREE.CircleGeometry(0.21, 26), PAINT.bone, PAPER, { at: [0, 0, 0.08] })
+        if (emblem) face.add(emblemFace(emblem, 0.31), PAINT.navy, PAPER, { at: [0, 0, 0.086] })
+      }
     })
     hat(a, { at: [0.01, top + 0.06, 0], turn: [0.16, 0, -0.2] }, 'cone', PAINT.plum, PAINT.gold)
   })
@@ -112,9 +116,6 @@ export function noticeBoard({ sheets = 6, seed = 1, color = PAINT.wood, trim = P
   })
 }
 
-/** Neither the sheet nor the strokes on it get a contour of their own, so coloured ink stays coloured. */
-const PAPER: Finish = { line: 0 }
-
 /** One stroke on the drawing board, in metres from its middle: x to the right, y up. */
 export interface BoardLine {
   from: readonly [number, number]
@@ -125,6 +126,7 @@ export interface BoardLine {
   width?: number
 }
 
+/** A drawing board that can be drawn on. */
 export interface Easel extends Prop {
   /** Replaces the whole drawing. */
   setLines(lines: readonly BoardLine[]): void
@@ -214,6 +216,7 @@ function strokes(lines: readonly BoardLine[]): THREE.BufferGeometry {
   return g
 }
 
+/** A bell that can be rung. */
 export interface BellPost extends Prop {
   /** Gives the bell a pull; it swings out by itself. */
   ring(): void
@@ -236,7 +239,7 @@ export function bellPost({ color = PAINT.turquoise, trim = PAINT.gold }: { color
     a.add(board(0.12, 0.12, 0.16), PAINT.bark, FLAT, { at: [0, 2.92, 0] })
   })
   const bell = assemble('bellPost:bell', (a) => {
-    a.add(thrown([[0.27, -0.56], [0.285, -0.55], [0.25, -0.46], [0.19, -0.34], [0.175, -0.2], [0.13, -0.1], [0.05, -0.06], [0, -0.055]], 24, 0.9), PAINT.ochre)
+    a.add(thrown([[0.255, -0.555], [0.27, -0.56], [0.285, -0.55], [0.25, -0.46], [0.19, -0.34], [0.175, -0.2], [0.13, -0.1], [0.05, -0.06], [0, -0.055]], 24, 0.9), PAINT.ochre)
     a.add(thrown([[0, -0.4], [0.2, -0.44], [0.255, -0.555]], 24), PAINT.bark)
     a.add(thrown([[0.236, -0.455], [0.262, -0.45], [0.25, -0.42], [0.225, -0.42]], 24, 1), PAINT.crimson)
     a.add(hoop(0.05, 0.022, 6, 14), PAINT.ochre, FLAT, { at: [0, -0.02, 0], turn: [Math.PI / 2, 0, 0] })
@@ -245,7 +248,7 @@ export function bellPost({ color = PAINT.turquoise, trim = PAINT.gold }: { color
     a.add(rod([0, -0.2, 0], [0, -0.56, 0], 0.018, 0.018, 6), PAINT.night)
     a.add(new THREE.SphereGeometry(0.06, 12, 8), PAINT.night, FLAT, { at: [0, -0.58, 0] })
     a.add(rod([0, -0.62, 0.0], [0.02, -1.55, 0.2], 0.016, 0.016, 6), PAINT.crimson)
-    a.add(thrown([[0.05, -0.2], [0.04, -0.06], [0.03, 0], [0, 0.02]], 12), PAINT.crimson, FLAT, { at: [0.02, -1.55, 0.2] })
+    a.add(thrown([[0, -0.2], [0.05, -0.2], [0.04, -0.06], [0.03, 0], [0, 0.02]], 12), PAINT.crimson, FLAT, { at: [0.02, -1.55, 0.2] })
   })
   bell.position.y = hang
   clapper.position.y = hang

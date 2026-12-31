@@ -3,10 +3,15 @@ import { PAINT } from '@/engine/kit/paint'
 import type { Prop } from '@/engine/kit/prop'
 import { hull, turned } from '@/engine/kit/shapes'
 import { clamp, smoothstep } from '@/world/noise'
-import { against, anchor, arcBand, Assembly, cutout, joint, loft, outline, PLASTER, plinth, rod, smoothOutline, TAU, type Grips, type Knot, type Vec3 } from './parts'
+import {
+  against, anchor, arcBand, Assembly, cutout, joint, loft, outline, PLASTER, plinth, rod, smoothOutline, TAU, type Grips,
+  type Knot, type Vec3,
+} from './parts'
+import { jointed } from './stream'
 
 /** Machines a person works by hand: valve, lever, slider, crank, windlass. */
 
+/** What a player turns to let more or less through. */
 export interface Valve extends Prop {
   /** Positive opens: anticlockwise for the person at the wheel. At 0 the painted spoke is on top. */
   setAngle(rad: number): void
@@ -14,7 +19,9 @@ export interface Valve extends Prop {
 }
 
 /** A sun-shaped handwheel in front of a bronze seahorse, whose snout points at the painted spoke when the valve is at zero. */
-export function valve({ radius = 0.48, spokes = 6, color = PAINT.turquoise, height = 1.14 }: { radius?: number; spokes?: number; color?: string; height?: number } = {}): Valve {
+export function valve({
+  radius = 0.48, spokes = 6, color = PAINT.turquoise, height = 1.14,
+}: { radius?: number; spokes?: number; color?: string; height?: number } = {}): Valve {
   const object = new THREE.Group()
   const tilt = 0.3
   const mark = against(color)
@@ -53,21 +60,36 @@ export function valve({ radius = 0.48, spokes = 6, color = PAINT.turquoise, heig
   const fin = cutout(smoothOutline([[-0.02, -0.2], [0.15, -0.14], [0.2, 0.02], [0.13, 0.17], [-0.02, 0.2]], 4), 0.035)
   const still = new Assembly()
     .add(plinth(0.34, 0.26), PAINT.cream, [0, 0, -0.2], [0, 0, 0], PLASTER)
-    .add(horse, (_x, _y, _z, face) => (face < 20 * 20 && Math.floor(face / 20) % 3 === 2 ? PAINT.bark : PAINT.ochre))
+    .add(horse, (_x, _y, _z, face) => (face < 20 * 20 && Math.floor(face / 20) % 5 === 4 ? PAINT.bark : PAINT.ochre))
     .add(fin, PAINT.gold, [0, height * 0.86, -0.36], [0, Math.PI / 2, 0])
-    .add(cutout(outline([[-0.13, -0.05], [-0.2, 0.09], [-0.06, 0.05], [-0.05, 0.2], [0.04, 0.05], [0.1, 0.13], [0.11, -0.03]]), 0.05), PAINT.gold, [0, top + 0.36, back - 0.2], [0, Math.PI / 2, 0])
-    .add(tail, (_x, _y, _z, face) => (Math.floor(face / 16) % 4 === 3 ? PAINT.bark : PAINT.ochre))
+    .add(
+      cutout(outline([[-0.13, -0.05], [-0.2, 0.09], [-0.06, 0.05], [-0.05, 0.2], [0.04, 0.05], [0.1, 0.13], [0.11, -0.03]]), 0.05),
+      PAINT.gold, [0, top + 0.36, back - 0.2], [0, Math.PI / 2, 0],
+    )
+    .add(tail, (_x, _y, _z, face) => (Math.floor(face / 16) % 7 === 6 ? PAINT.bark : PAINT.ochre))
     .add(new THREE.CylinderGeometry(0.036, 0.036, 0.2, 12).rotateZ(Math.PI / 2), PAINT.bone, [0, top + 0.28, back - 0.13])
     .add(new THREE.CylinderGeometry(0.018, 0.018, 0.212, 10).rotateZ(Math.PI / 2), PAINT.night, [0, top + 0.28, back - 0.13])
     .add(turned([[0.07, -0.34], [0.07, -0.13], [0.12, -0.1], [0.12, -0.06], [0.05, -0.04], [0.05, 0]], 14).rotateX(Math.PI / 2), PAINT.bark, hub, [-tilt, 0, 0])
   still.bake(object)
 
   const wheel = joint(joint(object, hub, [-tilt, 0, 0]))
-  const moving = new Assembly().add(new THREE.TorusGeometry(radius, 0.038, 8, 38), color)
-  const spindle = turned([[0.018, 0], [0.018, radius * 0.45], [0.03, radius * 0.6], [0.018, radius * 0.8], [0.018, radius + 0.03], [0.034, radius + 0.06], [0.038, radius + 0.13], [0.026, radius + 0.17], [0.002, radius + 0.18]], 8)
-  const loud = turned([[0.024, 0], [0.024, radius * 0.5], [0.04, radius * 0.66], [0.024, radius * 0.85], [0.024, radius + 0.03], [0.045, radius + 0.06], [0.052, radius + 0.13], [0.034, radius + 0.18], [0.002, radius + 0.19]], 10)
+  const moving = new Assembly().add(new THREE.TorusGeometry(radius, 0.05, 9, 40), color)
+  const spindle = turned(
+    [
+      [0.027, 0], [0.027, radius * 0.45], [0.036, radius * 0.6], [0.027, radius * 0.8], [0.027, radius + 0.04],
+      [0.044, radius + 0.07], [0.048, radius + 0.13], [0.034, radius + 0.18], [0.002, radius + 0.19],
+    ],
+    8,
+  )
+  const loud = turned(
+    [
+      [0.034, 0], [0.034, radius * 0.5], [0.048, radius * 0.66], [0.034, radius * 0.85], [0.034, radius + 0.04],
+      [0.054, radius + 0.07], [0.062, radius + 0.13], [0.042, radius + 0.19], [0.002, radius + 0.2],
+    ],
+    10,
+  )
   for (let i = 0; i < spokes; i++) moving.add(i === 0 ? loud : spindle, i === 0 ? mark : PAINT.bone, [0, 0, 0], [0, 0, (i / spokes) * TAU])
-  moving.add(new THREE.TorusGeometry(radius, 0.054, 9, 7, 0.42).rotateZ(Math.PI / 2 - 0.21), mark)
+  moving.add(new THREE.TorusGeometry(radius, 0.068, 9, 7, 0.42).rotateZ(Math.PI / 2 - 0.21), mark)
   const rays = Array.from({ length: 24 }, (_, i): readonly [number, number] => {
     const r = i % 2 === 0 ? radius * 0.36 : radius * 0.24
     return [Math.sin((i / 24) * TAU) * r, Math.cos((i / 24) * TAU) * r]
@@ -86,6 +108,7 @@ export function valve({ radius = 0.48, spokes = 6, color = PAINT.turquoise, heig
   }
 }
 
+/** What a player throws from one end to the other, or leaves somewhere between. */
 export interface Lever extends Prop {
   /** 0 leans left, 1 leans right for the person in front of it. */
   setPosition(value: number): void
@@ -129,13 +152,22 @@ export function lever({ length = 1.12, color = PAINT.coral, throw: swing = 1.5 }
     .add(new THREE.CylinderGeometry(0.085, 0.085, 0.09, 16).rotateX(Math.PI / 2), PAINT.gold)
     .add(new THREE.SphereGeometry(0.1, 16, 12), mark, [0, -0.24, 0])
     .add(cutout(outline([[-0.075, 0], [0, 0.13], [0.075, 0]]), 0.05), mark, [0, fan * 0.86, 0])
-    .add(turned([[0.001, -0.25], [0.034, -0.24], [0.04, -0.2], [0.026, -0.13], [0.03, -0.04], [0.045, 0], [0.03, 0.04], [0.026, 0.13], [0.04, 0.2], [0.034, 0.24], [0.001, 0.25]], 10).rotateZ(Math.PI / 2), PAINT.bone, [0, length, 0])
+    .add(
+      turned(
+        [
+          [0.001, -0.25], [0.034, -0.24], [0.04, -0.2], [0.026, -0.13], [0.03, -0.04], [0.045, 0], [0.03, 0.04], [0.026, 0.13],
+          [0.04, 0.2], [0.034, 0.24], [0.001, 0.25],
+        ],
+        10,
+      ).rotateZ(Math.PI / 2),
+      PAINT.bone, [0, length, 0],
+    )
     .add(new THREE.CylinderGeometry(0.036, 0.036, 0.1, 12), color, [0, length - 0.12, 0])
   moving.bake(arm)
 
   return {
     object,
-    solids: [{ x: 0, z: -0.14, half: [0.42, 0.18], top: pivotY + fan }],
+    solids: [{ x: 0, z: -0.14, half: [0.58, 0.18], top: pivotY + fan }],
     grips: { right: anchor(arm, [0.13, length, 0]), left: anchor(arm, [-0.13, length, 0]) },
     setPosition(value) {
       arm.rotation.z = swing * (0.5 - value)
@@ -143,6 +175,7 @@ export function lever({ length = 1.12, color = PAINT.coral, throw: swing = 1.5 }
   }
 }
 
+/** What a player weighs one side against the other with. */
 export interface Slider extends Prop {
   /** -1 is far left, 1 far right for the person in front of it. */
   setPosition(value: number): void
@@ -156,10 +189,12 @@ export function slider({ length = 2.4, color = PAINT.coral }: { length?: number;
   const mark = against(color, [PAINT.crimson, PAINT.navy])
   const still = new Assembly()
     .add(plinth(0.36, 0.26), PAINT.cream, [0, 0, -0.06], [0, 0, 0], PLASTER)
-    .add(cutout(outline([[-0.15, 0.2], [-0.1, 0.62], [-0.028, beamY - 0.02], [0.028, beamY - 0.02], [0.1, 0.62], [0.15, 0.2]]), 0.1), PAINT.ochre, [0, 0, -0.06])
+    .add(
+      cutout(outline([[-0.15, 0.2], [-0.1, 0.62], [-0.028, beamY - 0.02], [0.028, beamY - 0.02], [0.1, 0.62], [0.15, 0.2]]), 0.1),
+      PAINT.ochre, [0, 0, -0.06],
+    )
     .add(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 14).rotateX(Math.PI / 2), PAINT.bark, [0, beamY - 0.02, -0.02])
     .add(arcBand(0.3, 0.36, -Math.PI / 2 - 0.34, -Math.PI / 2 + 0.34, 0.04, 8), PAINT.bone, [0, beamY - 0.02, 0.08])
-  still.bake(object)
 
   const beam = joint(object, [0, beamY, -0.02])
   const half = length / 2
@@ -173,7 +208,6 @@ export function slider({ length = 2.4, color = PAINT.coral }: { length?: number;
     const big = i === 0 || Math.abs(i) === 5
     scale.add(new THREE.BoxGeometry(big ? 0.05 : 0.026, big ? 0.17 : 0.112, 0.092), i === 0 ? PAINT.gold : PAINT.navy, [(i / 5) * run, 0, 0])
   }
-  scale.bake(beam)
 
   const fish = joint(beam)
   const body = hull(
@@ -198,7 +232,7 @@ export function slider({ length = 2.4, color = PAINT.coral }: { length?: number;
     .add(rod([0.12, 0.15, 0], [0.12, 0.27, 0.02], 0.02, 0.02), PAINT.bark)
     .add(rod([-0.12, 0.15, 0], [-0.12, 0.27, 0.02], 0.02, 0.02), PAINT.bark)
     .add(rod([-0.2, 0.27, 0.02], [0.2, 0.27, 0.02], 0.026, 0.026, 10), PAINT.bone)
-  swimmer.bake(fish)
+  const follow = jointed(object, half + 1.2, [[object, still], [beam, scale], [fish, swimmer]])
 
   return {
     object,
@@ -207,69 +241,81 @@ export function slider({ length = 2.4, color = PAINT.coral }: { length?: number;
     setPosition(value) {
       fish.position.x = value * run
       beam.rotation.z = -value * 0.1
+      follow()
     },
   }
 }
 
+/** What a player winds round and round. */
 export interface Crank extends Prop {
   /** Positive winds anticlockwise for the person in front of it. */
   setAngle(rad: number): void
   readonly grips: Grips
 }
 
-/** An ammonite that is wound by the lip of its own shell. */
+/** An ammonite whose last whorl unrolls into the arm of a crank; both hands share the knob, which stands on top at zero. */
 export function crank({ radius = 0.42, color = PAINT.terracotta }: { radius?: number; color?: string } = {}): Crank {
   const object = new THREE.Group()
-  const height = 1.14
+  const height = 1.26
   const mark = against(color, [PAINT.lemon, PAINT.navy])
+  const size = radius * 0.74
   const still = new Assembly()
-    .add(turned([[0.36, -1.2], [0.36, 0.06], [0.3, 0.1], [0.28, 0.24], [0.18, 0.32], [0.13, 0.5], [0.15, height - radius * 0.6]], 18), PAINT.cream, [0, 0, -0.16], [0, 0, 0], PLASTER)
-    .add(turned([[radius * 0.9, -0.16], [radius * 1.02, -0.13], [radius * 1.02, -0.03], [radius * 0.94, 0], [0.05, 0.005]], 32).rotateX(Math.PI / 2), PAINT.ochre, [0, height, -0.12])
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU
-    const big = i % 3 === 0
-    still.add(new THREE.SphereGeometry(big ? 0.042 : 0.026, 10, 8), i === 0 ? mark : PAINT.bark, [Math.sin(a) * radius * 1.03, height + Math.cos(a) * radius * 1.03, -0.16])
+    .add(
+      turned([[0.36, -1.2], [0.36, 0.06], [0.3, 0.1], [0.28, 0.24], [0.18, 0.32], [0.12, 0.6], [0.15, height - size * 0.6]], 18),
+      PAINT.cream, [0, 0, -0.16], [0, 0, 0], PLASTER,
+    )
+    .add(
+      turned([[size * 0.96, -0.16], [size * 1.14, -0.13], [size * 1.14, -0.02], [size * 1.02, 0], [0.05, 0.002]], 32).rotateX(Math.PI / 2),
+      (_x, _y, z) => (z > -0.005 ? PAINT.bone : PAINT.ochre), [0, height, -0.1],
+    )
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU
+    still.add(
+      new THREE.SphereGeometry(i === 0 ? 0.065 : 0.042, 12, 8), i === 0 ? mark : PAINT.bark,
+      [Math.sin(a) * size * 1.16, height + Math.cos(a) * size * 1.16, -0.17],
+    )
   }
   still.bake(object)
 
   const shell = joint(object, [0, height, 0])
-  const whorl: Knot[] = []
-  const last = 40
-  for (let i = 0; i <= last; i++) {
-    const t = i / last
-    const a = Math.PI / 2 - (1 - t) * 2.4 * TAU
-    const shrink = Math.pow(0.2, 1 - t)
-    const lip = Math.max(0, (t - 0.95) / 0.05)
-    whorl.push({ at: [(Math.cos(a) * shrink * 0.86 - 0.13) * radius, (Math.sin(a) * shrink * 0.86 - 0.14) * radius, 0.02 + 0.09 * (1 - t)], r: (radius * 0.28 * shrink + 0.004) * (1 + 0.25 * lip) })
+  const far = radius * 0.94
+  const bend = size * 0.72
+  const leave = Math.PI / 2 - Math.acos(bend / far)
+  const front = 0.03
+  const whorl: Knot[] = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40
+    const a = leave - (1 - t) * 2.2 * TAU
+    const r = bend * Math.pow(0.15, 1 - t)
+    return { at: [Math.cos(a) * r, Math.sin(a) * r, front + 0.05 * (1 - t)], r: r * 0.4 + 0.004, wide: 0.8 }
+  })
+  const end = (whorl[40] as Knot).at
+  for (const [t, r] of [[0.4, 0.068], [0.75, 0.052], [1, 0.054]] as const) {
+    whorl.push({ at: [end[0] * (1 - t), end[1] + (far - end[1]) * t, front + 0.02 * t], r, wide: 0.8 })
   }
-  const sides = 9
-  const steps = 64
-  const tip = whorl[last] as Knot
-  const lipAt: Vec3 = [tip.at[0] + 0.02, tip.at[1], 0.12]
-  const moving = new Assembly()
-    .add(loft(whorl, { sides, steps, side: [0, 0, 1] }), (_x, _y, _z, face) => {
-      const ring = Math.floor(face / (sides * 2))
-      if (ring >= steps) return PAINT.rose
-      return ring > steps - 4 ? PAINT.gold : ring > steps * 0.4 && ring % 5 === 0 ? PAINT.bone : color
-    })
-    .add(new THREE.SphereGeometry(radius * 0.13, 12, 8), PAINT.gold, [-radius * 0.13, -radius * 0.14, 0.1])
-    .add(rod([0, -radius * 0.55, 0.04], [0, -radius * 1.06, 0.06], 0.036, 0.028), PAINT.gold)
-    .add(turned([[0.024, 0], [0.04, 0.05], [0.036, 0.13], [0.024, 0.17], [0.001, 0.175]], 10).rotateX(Math.PI / 2), PAINT.bone, [0, -radius * 1.0, 0.05])
-    .add(turned([[0.034, -0.03], [0.034, 0.02], [0.056, 0.06], [0.05, 0.15], [0.032, 0.19], [0.001, 0.195]], 12).rotateX(Math.PI / 2), mark, lipAt)
-  moving.bake(shell)
+  const sides = 10
+  const steps = 72
+  new Assembly()
+    .add(loft(whorl, { sides, steps, side: [0, 0, 1] }), (_x, _y, _z, face) => (Math.floor(face / (sides * 2)) >= steps * 0.955 ? PAINT.gold : color))
+    .add(
+      turned([[0.034, 0], [0.038, 0.05], [0.056, 0.08], [0.048, 0.14], [0.064, 0.2], [0.054, 0.24], [0.001, 0.25]], 14).rotateX(Math.PI / 2),
+      mark, [0, far, front + 0.02],
+    )
+    .add(new THREE.SphereGeometry(size * 0.12, 12, 8), PAINT.gold, [0, 0, front + 0.05])
+    .bake(shell)
 
   return {
     object,
-    solids: [{ x: 0, z: -0.18, half: [radius, 0.2], top: height + radius }],
-    grips: { right: anchor(shell, [lipAt[0], lipAt[1], lipAt[2] + 0.11]), left: anchor(shell, [0, -radius, 0.15]) },
+    solids: [{ x: 0, z: -0.12, half: [size * 1.1, 0.24], top: height + size * 1.1 }],
+    grips: { right: anchor(shell, [0, far, front + 0.2]), left: anchor(shell, [0, far, front + 0.12]) },
     setAngle(rad) {
       shell.rotation.z = rad
     },
   }
 }
 
+/** What a player hauls a load up with, hand over hand. */
 export interface Windlass extends Prop {
-  /** Positive winds the rope in; the bucket leaves the well after the first turn. */
+  /** Positive winds the rope in, coil by coil; the bucket stands in the rim of the well after the first turn and hangs free after two. */
   setAngle(rad: number): void
   /** The hands climb from spoke to spoke while it turns. */
   readonly grips: Grips
@@ -283,7 +329,10 @@ export function windlass({ color = PAINT.azure }: { color?: string } = {}): Wind
   const wellZ = -0.3
   const drumR = 0.14
   const still = new Assembly()
-  const half: ReadonlyArray<readonly [number, number]> = [[0.2, -1.2], [0.19, 0.1], [0.13, 0.6], [0.085, 1.0], [0.07, 1.22], [0.16, 1.34], [0.34, 1.42], [0.5, 1.6], [0.36, 1.6], [0.16, 1.54], [0, 1.44]]
+  const half: ReadonlyArray<readonly [number, number]> = [
+    [0.2, -1.2], [0.19, 0.1], [0.13, 0.6], [0.085, 1.0], [0.07, 1.22], [0.16, 1.34], [0.34, 1.42], [0.5, 1.6], [0.36, 1.6],
+    [0.16, 1.54], [0, 1.44],
+  ]
   const fluke = outline([...half, ...[...half].slice(0, -1).reverse().map(([x, y]) => [-x, y] as const)])
   for (const s of [-1, 1]) {
     still.add(cutout(fluke, 0.13), color, [s * post, 0, -0.02])
@@ -291,9 +340,11 @@ export function windlass({ color = PAINT.azure }: { color?: string } = {}): Wind
     still.add(plinth(0.32, 0.16, 14), PAINT.cream, [s * post, 0, -0.02], [0, 0, 0], PLASTER)
   }
   still
-    .add(turned([[0.46, -1.4], [0.46, 0.24], [0.5, 0.28], [0.5, 0.36], [0.36, 0.36], [0.35, 0.1], [0.35, -0.5]], 24), PAINT.cream, [0, 0, wellZ], [0, 0, 0], PLASTER)
+    .add(
+      turned([[0.46, -1.4], [0.46, 0.24], [0.5, 0.28], [0.5, 0.36], [0.36, 0.36], [0.35, 0.1], [0.35, -0.5]], 24), PAINT.cream,
+      [0, 0, wellZ], [0, 0, 0], PLASTER,
+    )
     .add(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 22), PAINT.night, [0, 0.02, wellZ])
-  still.bake(object)
 
   const drum = joint(object, [0, axle, 0])
   const count = 5
@@ -302,26 +353,31 @@ export function windlass({ color = PAINT.azure }: { color?: string } = {}): Wind
   const wheelX = 0.4
   const mark = against(color)
   const roll = new Assembly().add(new THREE.CylinderGeometry(0.045, 0.045, post * 2 + 0.24, 12).rotateZ(Math.PI / 2), PAINT.bark)
-  roll.add(turned([[0.18, -0.29], [0.18, -0.25], [drumR - 0.02, -0.24], [drumR - 0.02, 0.24], [0.18, 0.25], [0.18, 0.29]], 18).rotateZ(Math.PI / 2), PAINT.ochre)
-  for (let i = 0; i < 6; i++) roll.add(new THREE.TorusGeometry(drumR, 0.03, 7, 20).rotateY(Math.PI / 2), PAINT.bone, [-0.15 + i * 0.06, 0, 0])
+  roll.add(
+    turned([[0.18, -0.29], [0.18, -0.25], [drumR - 0.02, -0.24], [drumR - 0.02, 0.24], [0.18, 0.25], [0.18, 0.29]], 18).rotateZ(Math.PI / 2),
+    PAINT.ochre,
+  )
   for (const [n, s] of [1, -1].entries()) {
     roll.add(new THREE.CylinderGeometry(0.1, 0.1, 0.09, 16).rotateZ(Math.PI / 2), PAINT.gold, [s * wheelX, 0, 0])
     for (let k = 0; k < count; k++) {
-      const spoke = turned([[0.022, 0.08], [0.02, arm - 0.12], [0.034, arm - 0.08], [0.036, arm + 0.04], [0.02, arm + 0.08], [0.001, arm + 0.085]], 8)
+      const spoke = turned([[0.034, 0.08], [0.03, arm - 0.12], [0.045, arm - 0.08], [0.05, arm + 0.04], [0.032, arm + 0.08], [0.001, arm + 0.085]], 9)
       roll.add(spoke, n === 0 && k === 0 ? mark : PAINT.bone, [s * wheelX, 0, 0], [(k + n * 0.5) * pitch, 0, 0])
     }
   }
-  roll.bake(drum)
+  const coils = Array.from({ length: 6 }, (_, i) => joint(drum, [-0.2 + i * 0.08, 0, 0]))
+  const coil = new THREE.TorusGeometry(drumR, 0.042, 8, 22).rotateY(Math.PI / 2)
 
   const bucket = joint(object, [0, 0, wellZ + 0.12])
-  new Assembly()
+  const pail = new Assembly()
     .add(turned([[0.001, -0.3], [0.13, -0.3], [0.185, 0], [0.165, 0], [0.12, -0.26], [0.001, -0.26]], 16), PAINT.wood)
     .add(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 16), PAINT.turquoise, [0, -0.05, 0])
-    .add(new THREE.TorusGeometry(0.17, 0.016, 6, 20).rotateX(Math.PI / 2), PAINT.iron, [0, -0.1, 0])
-    .add(new THREE.TorusGeometry(0.17, 0.014, 6, 16, Math.PI), PAINT.iron)
-    .bake(bucket)
+    .add(new THREE.TorusGeometry(0.172, 0.022, 7, 20).rotateX(Math.PI / 2), PAINT.iron, [0, -0.1, 0])
+    .add(new THREE.TorusGeometry(0.17, 0.02, 7, 16, Math.PI), PAINT.iron)
   const rope = joint(object, [0, axle, wellZ + 0.12])
-  new Assembly().add(new THREE.CylinderGeometry(0.02, 0.02, 1, 7).translate(0, -0.5, 0), PAINT.bone).bake(rope)
+  const strand = new Assembly().add(new THREE.CylinderGeometry(0.03, 0.03, 1, 8).translate(0, -0.5, 0), PAINT.bone)
+  const settle = jointed(object, 2.4, [
+    [object, still], [drum, roll], [bucket, pail], [rope, strand], ...coils.map((at) => [at, new Assembly().add(coil, PAINT.bone)] as const),
+  ])
 
   const right = anchor(object, [wheelX, axle, 0])
   const left = anchor(object, [-wheelX, axle, 0])
@@ -339,9 +395,12 @@ export function windlass({ color = PAINT.azure }: { color?: string } = {}): Wind
     drum.rotation.x = rad
     follow(right, rad - 0.42)
     follow(left, rad - 0.42 + pitch * 0.5)
-    const y = clamp(-0.55 + (rad / TAU) * 0.55, -0.55, 0.72)
+    const y = clamp(-0.4 + (rad / TAU) * 0.6, -0.4, 0.72)
     bucket.position.y = y
     rope.scale.y = axle - y - 0.17
+    const wound = 1 + ((y + 0.4) / 1.12) * (coils.length - 1)
+    coils.forEach((at, i) => at.scale.set(1, 0.55 + 0.45 * clamp(wound - i, 0, 1), 0.55 + 0.45 * clamp(wound - i, 0, 1)))
+    settle()
   }
   setAngle(0)
   return {

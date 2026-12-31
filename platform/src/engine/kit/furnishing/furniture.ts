@@ -2,9 +2,9 @@ import * as THREE from 'three'
 import { createRng } from '@/core/rng'
 import { PAINT } from '@/engine/kit/paint'
 import type { Prop } from '@/engine/kit/prop'
-import { CLOTH, FLAT, still, TIMBER, type Assembly, type Fit, type Vec } from './craft'
+import { CLOTH, FLAT, still, TIMBER, type Assembly, type Vec } from './craft'
 import { arc, board, cellOf, feather, hoop, pillow, plate, rod, surface, thrown, tube } from './forms'
-import { book, DYES, fold } from './goods'
+import { book, DYES, fold, openBook } from './goods'
 
 /** Everything with legs stands on round pads, because the floor is sand. */
 export function pad(a: Assembly, x: number, z: number, color: string, radius = 0.09): void {
@@ -31,6 +31,7 @@ function runner(a: Assembly, x: number, width: number, path: ReadonlyArray<reado
   )
 }
 
+/** Table top in metres; a round one takes `width` as its diameter. */
 export interface TableOptions {
   width?: number
   depth?: number
@@ -44,7 +45,7 @@ export function table({ width = 1.7, depth = 0.85, round = false, color = PAINT.
   const r = width / 2
   return still('table', { width, depth, round, color, trim }, [round ? { x: 0, z: 0, radius: r, top: 0.8, walkable: true } : { x: 0, z: 0, half: [r, depth / 2], top: 0.8, walkable: true }], (a) => {
     if (round) {
-      a.add(thrown([[r * 0.9, 0.72], [r, 0.74], [r, 0.8], [0, 0.8]], 32, 0.5), color, TIMBER)
+      a.add(thrown([[0, 0.72], [r * 0.9, 0.72], [r, 0.74], [r, 0.8], [0, 0.8]], 32, 0.5), color, TIMBER)
       a.add(thrown([[r + 0.012, 0.73], [r + 0.02, 0.765], [r + 0.012, 0.795]], 32), trim, CLOTH)
       const star = Array.from({ length: 16 }, (_, i) => {
         const t = (i / 16) * Math.PI * 2
@@ -52,7 +53,7 @@ export function table({ width = 1.7, depth = 0.85, round = false, color = PAINT.
         return [Math.sin(-t) * r * k, Math.cos(t) * r * k] as const
       })
       a.add(plate(star, 0.012).rotateX(-Math.PI / 2), PAINT.cream, FLAT, { at: [0, 0.8, 0] })
-      a.add(thrown([[0.1, 0.1], [0.13, 0.2], [0.065, 0.32], [0.06, 0.45], [0.12, 0.58], [0.2, 0.72]], 16), trim)
+      a.add(thrown([[0, 0.1], [0.1, 0.1], [0.13, 0.2], [0.065, 0.32], [0.06, 0.45], [0.12, 0.58], [0.2, 0.72]], 16), trim)
       a.add(hoop(0.075, 0.03, 6, 16), PAINT.gold, FLAT, { at: [0, 0.4, 0] })
       for (let i = 0; i < 3; i++) {
         const leg = a.within({ turn: [0, (i * Math.PI * 2) / 3 + 0.5, 0] })
@@ -107,7 +108,7 @@ export function bench({ width = 1.8, color = PAINT.wood, trim = PAINT.coral }: {
 
 /** Low stool: three crossed legs and a fat cushion. */
 export function stool({ color = PAINT.gold, trim = PAINT.plum }: { color?: string; trim?: string } = {}): Prop {
-  return still('stool', { color, trim }, [{ x: 0, z: 0, radius: 0.26, top: 0.47, walkable: true }], (a) => {
+  return still('stool', { color, trim }, [{ x: 0, z: 0, radius: 0.22, top: 0.47 }], (a) => {
     for (let i = 0; i < 3; i++) {
       const t = (i / 3) * Math.PI * 2 + 0.4
       a.add(rod([Math.sin(t) * 0.27, 0.02, Math.cos(t) * 0.27], [-Math.sin(t + 0.5) * 0.19, 0.36, -Math.cos(t + 0.5) * 0.19], 0.035), PAINT.wood)
@@ -121,7 +122,7 @@ export function stool({ color = PAINT.gold, trim = PAINT.plum }: { color?: strin
 
 /** Folding sling chair with a high striped back; the sitter looks along +z. */
 export function chair({ color = PAINT.coral, trim = PAINT.cream }: { color?: string; trim?: string } = {}): Prop {
-  const solids = [{ x: 0, z: 0.05, half: [0.33, 0.3] as const, top: 0.47, walkable: true }, { x: 0, z: -0.34, half: [0.33, 0.09] as const, top: 1.2 }]
+  const solids = [{ x: 0, z: 0.05, half: [0.33, 0.3] as const, top: 0.5 }, { x: 0, z: -0.34, half: [0.33, 0.09] as const, top: 1.2 }]
   return still('chair', { color, trim }, solids, (a) => {
     for (const s of [-1, 1]) {
       const x = s * 0.32
@@ -141,10 +142,16 @@ export function chair({ color = PAINT.coral, trim = PAINT.cream }: { color?: str
       (_, f) => (cellOf(f, 7)[0] % 2 ? color : trim),
       CLOTH,
     )
-    a.add(pillow(0.42, 0.2, 0.13, 0.4), PAINT.turquoise, CLOTH, { at: [0, 0.99, -0.31], turn: [-0.25, 0, 0] })
+    // The neck roll is slung from the top bar on two straps.
+    a.add(thrown([[0, -0.27], [0.07, -0.265], [0.095, -0.22], [0.1, 0], [0.095, 0.22], [0.07, 0.265], [0, 0.27]], 14, 1).rotateZ(Math.PI / 2), PAINT.turquoise, CLOTH, { at: [0, 0.98, -0.25] })
+    for (const s of [-1, 1]) {
+      a.add(new THREE.CylinderGeometry(0.106, 0.106, 0.05, 14).rotateZ(Math.PI / 2), PAINT.gold, FLAT, { at: [s * 0.16, 0.98, -0.25] })
+      a.add(board(0.05, 0.2, 0.025), PAINT.gold, FLAT, { at: [s * 0.16, 1.09, -0.325], turn: [-0.6, 0, 0] })
+    }
   })
 }
 
+/** Rug size in metres and its four colours. */
 export interface RugOptions {
   width?: number
   depth?: number
@@ -224,32 +231,12 @@ export function desk({ color = PAINT.turquoise, trim = PAINT.ochre }: { color?: 
       book(a, { at: [0.5 + (i % 2) * 0.03, y, (i % 3) * 0.02 - 0.02], turn: [0, Math.PI / 2 + ((i * 7) % 5) * 0.06 - 0.12, 0] }, c, 0.56, h, 0.66)
       y += h
     })
-    openBook(a.fine(), { at: [-0.05, 0.835, -0.08], turn: [0, Math.PI + 0.12, 0] }, PAINT.crimson)
+    openBook(a, { at: [-0.05, 0.835, -0.08], turn: [0, Math.PI + 0.12, 0] }, PAINT.crimson)
     a.add(thrown([[0, 0], [0.085, 0], [0.1, 0.05], [0.06, 0.11], [0.065, 0.14], [0.04, 0.14]], 14), PAINT.night, FLAT, { at: [0.46, 0.82, -0.2] })
     a.add(feather(0.72, 0.2, 0.34), PAINT.coral, CLOTH, { at: [0.46, 0.9, -0.2], turn: [0.1, 0.5, -0.12] })
     a.add(board(0.26, 0.012, 0.34, 0.004), PAINT.bone, FLAT, { at: [-0.5, 0.825, 0.12], turn: [0, 0.3, 0] })
     a.add(board(0.26, 0.012, 0.34, 0.004), PAINT.rose, FLAT, { at: [-0.44, 0.835, 0.08], turn: [0, -0.1, 0] })
   })
-}
-
-/** An open book with two swelling pages, read from +z. */
-export function openBook(a: Assembly, fit: Fit, cover: string, width = 0.62, depth = 0.42): void {
-  const p = a.within(fit)
-  p.add(board(width * 1.04, 0.02, depth * 1.06, 0.004), cover, FLAT, { at: [0, 0.008, 0] })
-  for (const s of [-1, 1]) {
-    p.add(
-      surface(
-        (u, v) => {
-          const x = u * (width / 2)
-          return [s * x, 0.024 + 0.05 * Math.sin(Math.PI * Math.pow(u, 0.6)) * (1 - u * 0.4), (v - 0.5) * depth * (s > 0 ? 1 : -1)]
-        },
-        6,
-        1,
-      ),
-      PAINT.bone,
-    )
-    for (let i = 0; i < 3; i++) p.add(board(width * (i === 2 ? 0.2 : 0.32), 0.006, 0.022, 0.001), PAINT.slate, FLAT, { at: [s * width * 0.26 - (i === 2 ? 0.05 : 0), 0.073, -depth * 0.24 + i * depth * 0.2], turn: [0, 0, -s * 0.1] })
-  }
 }
 
 /** Sleeping mat with a turned-down blanket and a bolster; the head lies towards -z. */
@@ -342,6 +329,5 @@ export function bookStack({ seed = 1 }: { seed?: number } = {}): Prop {
       y += h
     })
     openBook(a, { at: [0.02, y, 0], turn: [0, rng.range(-0.4, 0.4), 0] }, covers[7] as string, 0.62, 0.44)
-    a.add(board(0.05, 0.006, 0.2, 0.002), PAINT.crimson, CLOTH, { at: [0.02, y + 0.03, 0.28], turn: [0.5, 0, 0] })
   })
 }

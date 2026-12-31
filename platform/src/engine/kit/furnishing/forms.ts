@@ -146,6 +146,23 @@ export function band(profile: ReadonlyArray<readonly [number, number]>, low: num
   )
 }
 
+/** Bends a flat drawing (facing +z, y up) around a thrown form: its origin comes to lie at height `y`, `turn` radians from +z. `shape` repeats the dents of the form. */
+export function wrapped(drawing: THREE.BufferGeometry, profile: ReadonlyArray<readonly [number, number]>, y: number, turn = 0, shape?: (p: THREE.Vector3) => void): THREE.BufferGeometry {
+  const g = subdivided(drawing, 0.08)
+  const position = g.getAttribute('position') as THREE.BufferAttribute
+  const p = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    const height = y + position.getY(i)
+    const r = radiusAt(profile, height) + 0.012
+    const t = turn + position.getX(i) / r
+    p.set(Math.sin(t) * r, height, Math.cos(t) * r)
+    shape?.(p)
+    position.setXYZ(i, p.x, p.y, p.z)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
 /** A flat board of any outline, facing +z; the outline runs anticlockwise. */
 export function plate(outline: ReadonlyArray<readonly [number, number]>, thickness: number, holes: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = []): THREE.BufferGeometry {
   const to2 = (points: ReadonlyArray<readonly [number, number]>): THREE.Vector2[] => points.map(([x, y]) => new THREE.Vector2(x, y))

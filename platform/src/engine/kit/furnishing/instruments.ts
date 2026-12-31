@@ -1,51 +1,51 @@
 import * as THREE from 'three'
 import { PAINT } from '@/engine/kit/paint'
 import type { Prop } from '@/engine/kit/prop'
-import { assemble, CLOTH, FLAT, still, surfaceOf } from './craft'
-import { board, cellOf, cord, feather, hoop, pillow, plate, radiusAt, rod, sunburst, surface, thrown } from './forms'
+import { assemble, CLOTH, dye, FLAT, still, surfaceOf } from './craft'
+import { board, cellOf, cord, feather, hoop, pillow, plate, radiusAt, rod, stone, sunburst, surface, thrown } from './forms'
 import { pad } from './furniture'
 
+/** A telescope that can be pointed. */
 export interface Spyglass extends Prop {
   /** Points the tube, in radians: `yaw` like rotation.y (0 looks along +z), `pitch` upwards. */
   aim(yaw: number, pitch: number): void
 }
 
-/** Telescope on three legs. With its crest and its painted eyes it looks at the horizon like a bird. */
+/** Telescope on three legs, steadied by a stone. With its crest and its painted eyes it looks at the horizon like a bird. */
 export function spyglass({ color = PAINT.coral, trim = PAINT.gold }: { color?: string; trim?: string } = {}): Spyglass {
   const object = new THREE.Group()
-  const height = 1.52
+  const height = 1.55
   const legs = still('spyglass', { color, trim }, [], (a) => {
     for (let i = 0; i < 3; i++) {
       const t = (i / 3) * Math.PI * 2 + Math.PI
       const [s, c] = [Math.sin(t), Math.cos(t)]
-      a.add(rod([s * 0.58, 0.02, c * 0.58], [s * 0.07, 1.26, c * 0.07], 0.034, 0.045), PAINT.wood)
-      a.add(rod([s * 0.32, 0.66, c * 0.32], [0, 0.6, 0], 0.02), PAINT.bark)
-      a.add(hoop(0.05, 0.022, 6, 12), PAINT.crimson, FLAT, { at: [s * 0.32, 0.66, c * 0.32] })
-      pad(a, s * 0.58, c * 0.58, PAINT.bark, 0.08)
+      a.add(rod([s * 0.6, 0.02, c * 0.6], [s * 0.08, 1.2, c * 0.08], 0.042, 0.058), PAINT.wood)
+      pad(a, s * 0.6, c * 0.6, PAINT.bark, 0.1)
     }
-    a.add(thrown([[0, 1.16], [0.09, 1.18], [0.12, 1.24], [0.1, 1.3], [0, 1.3]], 16), trim)
-    a.add(new THREE.SphereGeometry(0.07, 12, 8), PAINT.turquoise, FLAT, { at: [0, 0.6, 0] })
+    a.add(thrown([[0, 1.1], [0.13, 1.12], [0.165, 1.19], [0.13, 1.27], [0, 1.27]], 18), trim)
+    a.add(cord([0, 1.12, 0], [0, 0.6, 0], 0, 0.026, 2), PAINT.bone)
+    a.add(stone(3, 0.3, 0.26, 0.28), PAINT.turquoise, FLAT, { at: [0, 0.48, 0] })
   })
   const yoke = assemble('spyglass:yoke', (a) => {
-    a.add(board(0.3, 0.06, 0.12), PAINT.bark, FLAT, { at: [0, -0.19, 0] })
-    a.add(rod([0, -0.26, 0], [0, -0.18, 0], 0.05), PAINT.bark)
+    a.add(board(0.44, 0.07, 0.15), PAINT.bark, FLAT, { at: [0, -0.24, 0] })
     for (const s of [-1, 1]) {
-      a.add(plate([[-0.06, -0.2], [0.06, -0.2], [0.05, 0.02], [0, 0.07], [-0.05, 0.02]], 0.04).rotateY(Math.PI / 2), PAINT.bark, FLAT, { at: [s * 0.135, 0, 0] })
-      a.add(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 12).rotateZ(Math.PI / 2), trim, FLAT, { at: [s * 0.17, 0, 0] })
+      a.add(plate([[-0.075, -0.26], [0.075, -0.26], [0.06, 0.02], [0, 0.08], [-0.06, 0.02]], 0.05).rotateY(Math.PI / 2), PAINT.bark, FLAT, { at: [s * 0.2, 0, 0] })
+      a.add(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 14).rotateZ(Math.PI / 2), trim, FLAT, { at: [s * 0.24, 0, 0] })
     }
   })
   const tube = assemble('spyglass:tube', (a) => {
-    const along = (profile: ReadonlyArray<readonly [number, number]>): THREE.BufferGeometry => thrown(profile, 18, 0.6).rotateX(Math.PI / 2)
-    a.add(along([[0, -0.7], [0.075, -0.7], [0.085, -0.64], [0.052, -0.58], [0.052, -0.36]]), PAINT.navy)
-    a.add(along([[0.05, -0.4], [0.078, -0.4], [0.078, 0.02], [0.05, 0.02]]), PAINT.cream)
-    a.add(along([[0.07, -0.04], [0.108, -0.04], [0.11, 0.42], [0.145, 0.66], [0.145, 0.72], [0.12, 0.72], [0.11, 0.62]]), color)
-    for (const [z, r] of [[-0.4, 0.084], [-0.03, 0.114], [0.42, 0.117], [0.69, 0.15]] as const) a.add(hoop(r, 0.018, 5, 18).rotateX(Math.PI / 2), trim, FLAT, { at: [0, 0, z] })
-    a.add(new THREE.CircleGeometry(0.125, 20), PAINT.sky, FLAT, { at: [0, 0, 0.66] })
+    const along = (profile: ReadonlyArray<readonly [number, number]>): THREE.BufferGeometry => thrown(profile, 20, 0.6).rotateX(Math.PI / 2)
+    a.add(along([[0, -0.78], [0.1, -0.78], [0.115, -0.7], [0.075, -0.62], [0.075, -0.42]]), PAINT.navy)
+    a.add(along([[0.06, -0.46], [0.118, -0.46], [0.118, 0], [0.06, 0]]), PAINT.cream)
+    a.add(along([[0.09, -0.08], [0.16, -0.08], [0.165, 0.46], [0.21, 0.76]]), color)
+    a.add(along([[0.18, 0.7], [0.232, 0.7], [0.232, 0.82], [0.18, 0.82], [0.18, 0.7]]), trim)
+    a.add(new THREE.CircleGeometry(0.19, 22), PAINT.sky, FLAT, { at: [0, 0, 0.76] })
     for (const s of [-1, 1]) {
-      a.add(new THREE.CylinderGeometry(0.066, 0.066, 0.03, 16).rotateZ(Math.PI / 2), PAINT.cream, FLAT, { at: [s * 0.108, 0.03, 0.27] })
-      a.add(new THREE.CylinderGeometry(0.036, 0.036, 0.045, 12).rotateZ(Math.PI / 2), PAINT.night, FLAT, { at: [s * 0.108, 0.03, 0.285] })
+      a.add(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 20).rotateZ(Math.PI / 2), PAINT.bone, FLAT, { at: [s * 0.16, 0.04, 0.36] })
+      a.add(new THREE.CylinderGeometry(0.052, 0.052, 0.075, 14).rotateZ(Math.PI / 2), PAINT.night, FLAT, { at: [s * 0.16, 0.04, 0.385] })
     }
-    for (const [k, tint] of [PAINT.turquoise, PAINT.gold, PAINT.crimson].entries()) a.add(feather(0.3 - k * 0.04, 0.09, 0).rotateY(Math.PI / 2), tint, CLOTH, { at: [0, 0.1, 0.12 - k * 0.07], turn: [-0.75 - k * 0.32, 0, 0] })
+    // The crest lies back in the wind.
+    for (const [k, tint] of [PAINT.turquoise, PAINT.lemon, PAINT.crimson].entries()) a.add(plate([[-0.03, 0], [0.03, 0], [0.075, 0.24 - k * 0.03], [0, 0.4 - k * 0.05], [-0.06, 0.24 - k * 0.03]], 0.03).rotateY(-Math.PI / 2), tint, FLAT, { at: [0, 0.13, 0.2 - k * 0.1], turn: [-0.5 - k * 0.35, 0, 0] })
   })
   yoke.position.y = tube.position.y = height
   tube.rotation.order = 'YXZ'
@@ -75,6 +75,7 @@ function level(share: number): number {
   return ((i - 1 + (share - from) / Math.max(1e-6, (VOLUME[i] as number) - from)) / 40) * REACH
 }
 
+/** An hourglass whose sand can be set. */
 export interface Hourglass extends Prop {
   /** Sand left in the upper bulb, 1 (just turned) to 0 (time is up). */
   setFraction(fraction: number): void
@@ -90,7 +91,7 @@ export function hourglass({ fraction = 1, color = PAINT.turquoise, trim = PAINT.
     a.add(hoop(0.06, 0.035, 6, 14), trim, FLAT, { at: [0, neck, 0] })
     const low = neck - REACH - gap
     const high = neck + REACH + gap
-    a.add(thrown([[0.44, low - 0.1], [0.5, low - 0.08], [0.5, low - 0.02], [0.44, low], [0, low]], 26, 0.5), PAINT.navy)
+    a.add(thrown([[0, low - 0.1], [0.44, low - 0.1], [0.5, low - 0.08], [0.5, low - 0.02], [0.44, low], [0, low]], 26, 0.5), PAINT.navy)
     a.add(thrown([[0.27, low - 0.01], [0.25, low + 0.05], [0, low + 0.05]], 20), color)
     a.add(thrown([[0, high - 0.05], [0.25, high - 0.05], [0.27, high + 0.01]], 20), color)
     a.add(sunburst(0.62, 0.45, 0.08, 12).rotateX(-Math.PI / 2), trim, FLAT, { at: [0, high + 0.04, 0] })
@@ -107,9 +108,7 @@ export function hourglass({ fraction = 1, color = PAINT.turquoise, trim = PAINT.
   const sides = 24
   const rows = 9
   const sand = [1, -1].map((s) => {
-    const mesh = new THREE.Mesh(surface(() => [0, 0, 0], sides, rows), surfaceOf(FLAT))
-    mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array((mesh.geometry.getAttribute('position') as THREE.BufferAttribute).count * 3), 3))
-    tint(mesh.geometry, PAINT.gold)
+    const mesh = new THREE.Mesh(dye(surface((u, v) => [u, v, 0], sides, rows), PAINT.gold), surfaceOf(FLAT))
     mesh.position.y = neck
     mesh.receiveShadow = true
     object.add(mesh)
@@ -140,12 +139,7 @@ export function hourglass({ fraction = 1, color = PAINT.turquoise, trim = PAINT.
   return { object, solids: [{ x: 0, z: 0, radius: 0.5, top: 1.64 }], setFraction }
 }
 
-function tint(geometry: THREE.BufferGeometry, color: string): void {
-  const c = new THREE.Color().setStyle(color, THREE.LinearSRGBColorSpace)
-  const attribute = geometry.getAttribute('color') as THREE.BufferAttribute
-  for (let i = 0; i < attribute.count; i++) attribute.setXYZ(i, c.r, c.g, c.b)
-}
-
+/** Scales that weigh what they are told to. */
 export interface Scales extends Prop {
   /** Weight difference, -1..1: positive lets the pan at +x sink. The beam swings there on its own. */
   setBalance(balance: number): void
@@ -226,6 +220,7 @@ export function scales({ color = PAINT.azure, trim = PAINT.gold }: { color?: str
   }
 }
 
+/** How many tokens, in which colours. */
 export interface TokenPileOptions {
   color?: string
   trim?: string
@@ -237,8 +232,7 @@ export function tokenPile({ color = PAINT.coral, trim = PAINT.cream, count = 12 
   const r = 0.13
   const h = 0.055
   const places = nest(Math.ceil(count / 5), r * 2.12)
-  const reach = Math.max(0, ...places.map(([x, z]) => Math.hypot(x, z))) + r
-  return still('tokenPile', { color, trim, count }, count > 0 ? [{ x: 0, z: 0, radius: reach, top: Math.min(5, count) * h }] : [], (all) => {
+  return still('tokenPile', { color, trim, count }, [], (all) => {
     const a = all.fine()
     places.forEach(([x, z], s) => {
       const high = Math.min(5, count - s * 5)

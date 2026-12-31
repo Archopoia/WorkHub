@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import type { Rng } from '@/core/rng'
 import { PAINT } from '@/engine/kit/paint'
-import { CLOTH, FLAT, type Assembly, type Fit, type Vec } from './craft'
-import { band, blade, board, hoop, pillow, plate, rod, thrown, tube } from './forms'
+import { CLOTH, FLAT, PAPER, type Assembly, type Fit, type Vec } from './craft'
+import { band, blade, board, cellOf, crescent, hoop, pillow, plate, rod, surface, thrown, tube } from './forms'
 
 /** What is sold, carried, spilled and stored. Everything here stands on y = 0 of its place. */
 export type Goods = 'fruit' | 'cloth' | 'pottery' | 'tools' | 'books' | 'fish'
@@ -10,7 +10,7 @@ export type Goods = 'fruit' | 'cloth' | 'pottery' | 'tools' | 'books' | 'fish'
 /** Dyes that sit well next to each other on a counter. */
 export const DYES = [PAINT.coral, PAINT.turquoise, PAINT.gold, PAINT.plum, PAINT.cream, PAINT.azure, PAINT.crimson, PAINT.lavender, PAINT.jade] as const
 
-export type FruitKind = 'orange' | 'melon' | 'pomegranate' | 'fig'
+type FruitKind = 'orange' | 'melon' | 'pomegranate' | 'fig'
 
 /** One fruit resting at a point. `sides` can stay low in a heap and should go up for a fruit on its own. */
 export function fruit(a: Assembly, kind: FruitKind, [x, y, z]: Vec, r = 0.1, sides = 10): void {
@@ -50,6 +50,29 @@ export function book(a: Assembly, fit: Fit, color: string, width = 0.32, height 
   p.add(board(width * 0.93, height - t * 2, depth * 0.92, 0.002), PAINT.bone, FLAT, { at: [-width * 0.01, height / 2, 0] })
 }
 
+/** An open book with two swelling pages, a picture on the left and text on the right, read from +z. */
+export function openBook(a: Assembly, fit: Fit, cover: string, width = 0.62, depth = 0.42): void {
+  const p = a.within(fit)
+  p.add(board(width * 1.04, 0.02, depth * 1.06, 0.004), cover, FLAT, { at: [0, 0.008, 0] })
+  for (const s of [-1, 1]) {
+    p.add(
+      surface(
+        (u, v) => {
+          const x = u * (width / 2)
+          return [s * x, 0.024 + 0.05 * Math.sin(Math.PI * Math.pow(u, 0.6)) * (1 - u * 0.4), (v - 0.5) * depth * (s > 0 ? 1 : -1)]
+        },
+        6,
+        1,
+      ),
+      PAINT.bone,
+      PAPER,
+    )
+    if (s < 0) p.add(board(width * 0.3, 0.006, depth * 0.46, 0.001), PAINT.turquoise, PAPER, { at: [-width * 0.26, 0.073, -depth * 0.12], turn: [0, 0, 0.1] })
+    for (let i = s < 0 ? 3 : 0; i < 4; i++) p.add(board(width * (i === 2 ? 0.2 : 0.32), 0.006, 0.03, 0.001), PAINT.slate, PAPER, { at: [s * width * 0.26 - (i === 2 ? 0.05 : 0), 0.073, depth * (i * 0.19 - 0.3)], turn: [0, 0, -s * 0.1] })
+  }
+  p.add(board(0.026, 0.01, depth * 1.2, 0.002), PAINT.crimson, FLAT, { at: [0, 0.03, depth * 0.06] })
+}
+
 /** A fish lying on its side, head towards +x. */
 export function fish(a: Assembly, fit: Fit, color: string, belly: string, length = 0.5): void {
   const p = a.within(fit)
@@ -75,12 +98,13 @@ export function fish(a: Assembly, fit: Fit, color: string, belly: string, length
   p.add(blade(l * 0.16, l * 0.12, 0.2, 0.1, 3), PAINT.gold, CLOTH, { at: [l * 0.17, l * 0.152, l * 0.02], turn: [-Math.PI / 2 + 0.2, 0, 1.9] })
 }
 
+/** Tall for oil, round for grain, flask for whatever needs a stopper. */
 export type JarShape = 'tall' | 'round' | 'flask'
 
 const JARS: Record<JarShape, ReadonlyArray<readonly [number, number]>> = {
-  tall: [[0.11, -0.02], [0.13, 0.03], [0.21, 0.24], [0.265, 0.5], [0.25, 0.66], [0.17, 0.8], [0.105, 0.87], [0.1, 0.92], [0.15, 0.985], [0.155, 1.0], [0.12, 0.99]],
-  round: [[0.2, -0.02], [0.24, 0.02], [0.4, 0.26], [0.45, 0.48], [0.39, 0.72], [0.25, 0.84], [0.23, 0.9], [0.29, 0.98], [0.29, 1.0], [0.24, 0.99]],
-  flask: [[0.22, -0.02], [0.25, 0.02], [0.33, 0.18], [0.31, 0.34], [0.18, 0.5], [0.085, 0.62], [0.075, 0.82], [0.12, 0.9], [0.12, 0.93], [0.08, 0.92]],
+  tall: [[0, -0.02], [0.11, -0.02], [0.13, 0.03], [0.21, 0.24], [0.265, 0.5], [0.25, 0.66], [0.17, 0.8], [0.105, 0.87], [0.1, 0.92], [0.15, 0.985], [0.155, 1.0], [0.12, 0.99]],
+  round: [[0, -0.02], [0.2, -0.02], [0.24, 0.02], [0.4, 0.26], [0.45, 0.48], [0.39, 0.72], [0.25, 0.84], [0.23, 0.9], [0.29, 0.98], [0.29, 1.0], [0.24, 0.99]],
+  flask: [[0, -0.02], [0.22, -0.02], [0.25, 0.02], [0.33, 0.18], [0.31, 0.34], [0.18, 0.5], [0.085, 0.62], [0.075, 0.82], [0.12, 0.9], [0.12, 0.93], [0.08, 0.92]],
 }
 
 /** A thrown pot of a given height, with a painted belt. */
@@ -128,22 +152,58 @@ export function heap(a: Assembly, goods: Goods, radius: number, rng: Rng): void 
     ring(3, radius * 0.32, r * 0.45, (at, i) => fruit(a, kinds[(i + 1) % 4] as FruitKind, at, r))
     fruit(a, kinds[0] as FruitKind, [0, r * 1.7, 0], r * 0.9)
   } else if (goods === 'cloth') {
+    // Rolls lean outwards and show their coiled ends; one length has slipped over the rim.
     const dyes = rng.shuffle(DYES)
-    ring(4, radius * 0.42, -0.03, ([x, y, z], i, t) => a.add(new THREE.CylinderGeometry(radius * 0.26, radius * 0.26, radius * 1.5, 12), dyes[i] as string, CLOTH, { at: [x, y + radius * 0.5, z], turn: [Math.cos(t) * 0.22, 0, -Math.sin(t) * 0.22] }))
-    a.add(pillow(radius * 1.2, radius * 0.6, radius * 1.1, 0.2), dyes[5] as string, CLOTH, { at: [0, 0, 0] })
+    ring(4, radius * 0.42, -0.2, ([x, y, z], i, t) => {
+      const p = a.within({ at: [x, y, z], turn: [Math.cos(t) * 0.36, 0, -Math.sin(t) * 0.36] })
+      const [r, h] = [radius * 0.32, radius * (1.5 + (i % 2) * 0.4)]
+      p.add(new THREE.CylinderGeometry(r, r, h, 14), dyes[i] as string, CLOTH, { at: [0, h / 2, 0] })
+      p.add(new THREE.CylinderGeometry(r * 1.04, r * 1.04, h * 0.1, 14), PAINT.cream, CLOTH, { at: [0, h * 0.84, 0] })
+      p.add(new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.012, 14), PAINT.cream, FLAT, { at: [0, h, 0] })
+      p.add(new THREE.CylinderGeometry(r * 0.3, r * 0.3, 0.024, 10), dyes[i] as string, FLAT, { at: [0, h, 0] })
+    })
+    const path = [[0.1, 0.1], [0.5, 0.13], [1.0, 0.11], [1.24, 0.07], [1.33, -0.05], [1.32, -0.22], [1.36, -0.5], [1.34, -0.72], [1.38, -0.8]] as const
+    a.add(
+      surface(
+        (u, v) => {
+          const [out, y] = path[Math.round(v * 8)] as readonly [number, number]
+          return [(u - 0.5) * radius * (1.05 + 0.1 * v), y * radius, out * radius + 0.012 * Math.sin(u * 9) * v]
+        },
+        6,
+        8,
+      ),
+      (_, f) => (cellOf(f, 6)[1] === 6 ? PAINT.gold : cellOf(f, 6)[1] === 7 ? PAINT.cream : (dyes[4] as string)),
+      CLOTH,
+      { turn: [0, 0.5, 0] },
+    )
   } else if (goods === 'pottery') {
     ring(3, radius * 0.45, -0.12, ([x, y, z], i, t) => pot(a, { at: [x, y, z], turn: [Math.cos(t) * 0.3, 0, -Math.sin(t) * 0.3] }, (['flask', 'round', 'tall'] as const)[i] as JarShape, radius * 1.3, [PAINT.terracotta, PAINT.jade, PAINT.cream][i] as string, [PAINT.gold, PAINT.bone, PAINT.coral][i] as string))
   } else if (goods === 'tools') {
-    ring(5, radius * 0.36, -0.1, ([x, y, z], i, t) => {
-      const lean: Vec = [Math.cos(t) * 0.24, 0, -Math.sin(t) * 0.24]
-      const p = a.within({ at: [x, y, z], turn: lean })
-      const h = radius * (2.1 + (i % 3) * 0.25)
-      p.add(rod([0, 0, 0], [0, h, 0], 0.026), i % 2 ? PAINT.wood : PAINT.ochre)
-      if (i % 2) p.add(board(0.24, 0.11, 0.11), PAINT.iron, FLAT, { at: [0, h, 0] })
-      else p.add(plate([[-0.08, 0], [0.08, 0], [0.09, 0.14], [0, 0.24], [-0.09, 0.14]], 0.03), DYES[i % 3] as string, FLAT, { at: [0, h - 0.02, 0] })
+    // Heads up and facing out: spade, mallet, pick, saw and a rolled plan.
+    const heads: ReadonlyArray<(p: Assembly, h: number) => void> = [
+      (p, h) => p.add(plate([[-0.05, 0], [0.05, 0], [0.14, 0.04], [0.15, 0.17], [0.1, 0.29], [0, 0.35], [-0.1, 0.29], [-0.15, 0.17], [-0.14, 0.04]], 0.04), PAINT.azure, FLAT, { at: [0, h - 0.03, 0] }),
+      (p, h) => p.add(board(0.32, 0.17, 0.17), PAINT.crimson, FLAT, { at: [0, h + 0.04, 0] }),
+      (p, h) => p.add(crescent(0.21, 0.07), PAINT.gold, FLAT, { at: [0, h - 0.12, 0], turn: [0, 0, Math.PI] }),
+      (p, h) => p.add(plate([[-0.07, 0], [0.05, 0], [0.1, 0.05], [0.05, 0.1], [0.1, 0.15], [0.05, 0.2], [0.1, 0.25], [0.05, 0.3], [0.05, 0.4], [-0.07, 0.36]], 0.03), PAINT.bone, FLAT, { at: [0, h - 0.04, 0] }),
+      (p, h) => {
+        p.add(rod([0, h - 0.3, 0], [0, h + 0.22, 0], 0.075, 0.075, 12), PAINT.bone)
+        p.add(rod([0, h + 0.02, 0], [0, h + 0.09, 0], 0.082, 0.082, 12), PAINT.crimson)
+      },
+    ]
+    ring(5, radius * 0.5, -0.22, ([x, y, z], i, t) => {
+      const p = a.within({ at: [x, y, z], turn: [Math.cos(t) * 0.3, 0, -Math.sin(t) * 0.3] }).within({ turn: [0, t, 0] })
+      const h = radius * (1.25 + ((i * 2) % 5) * 0.12)
+      p.add(rod([0, 0, 0], [0, h, 0], 0.032), PAINT.wood)
+      heads[i]?.(p, h)
     })
   } else if (goods === 'books') {
-    ring(4, radius * 0.4, -0.06, ([x, y, z], i, t) => book(a, { at: [x, y + radius * 0.75, z], turn: [0, t, Math.PI / 2 - 0.2 * (i % 2)] }, DYES[(i * 2) % 9] as string, radius * 1.2, 0.09, radius * 0.9))
+    // A pile that fills the basket to the rim, with one left open on top and one stuck in behind.
+    const dyes = rng.shuffle(DYES)
+    const turn = rng.range(-0.3, 0.3)
+    book(a, { at: [0.02, -0.02, 0.02], turn: [0, turn, 0.03] }, dyes[0] as string, radius * 1.4, 0.13, radius * 1.05)
+    book(a, { at: [-0.02, 0.11, 0.04], turn: [0.02, turn + 1.2, 0] }, dyes[1] as string, radius * 1.2, 0.11, radius * 0.95)
+    openBook(a, { at: [0, 0.23, 0.05], turn: [0.06, turn - 0.35, 0.05] }, dyes[2] as string, radius * 1.45, radius * 0.95)
+    book(a, { at: [radius * 0.36, -0.06, -radius * 0.62], turn: [0, 0.2, Math.PI / 2 - 0.12] }, dyes[3] as string, radius * 1.25, 0.1, radius * 0.6)
   } else {
     // Every other fish went in head first.
     ring(6, radius * 0.5, 0, (at, i, t) => {

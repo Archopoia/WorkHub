@@ -18,8 +18,10 @@ function wheel(a: Assembly, fit: Fit, r: number, color: string, trim: string): v
   p.add(new THREE.CylinderGeometry(r * 0.1, r * 0.13, 0.32, 10), PAINT.gold)
 }
 
+/** What a cart carries. */
 export type CartLoad = 'sacks' | 'jars' | 'crates'
 
+/** State, load and colours of a handcart. */
 export interface CartOptions {
   /** One wheel off, the load spilled. */
   broken?: boolean
@@ -36,7 +38,7 @@ export function cart({ broken = false, load = 'sacks', color = PAINT.coral, trim
   const roll = broken ? 0.33 : 0
   const pitch = broken ? 0.07 : 0.2
   const axle = broken ? r * Math.cos(roll) - gauge * Math.sin(roll) : r
-  const solids: LocalSolid[] = [{ x: 0, z: -0.05, half: [0.94, 1.08], top: load ? 1.35 : 1.0 }, { x: 0, z: 1.75, half: [0.46, 0.75], top: 0.35, walkable: true }]
+  const solids: LocalSolid[] = [{ x: 0, z: -0.05, half: [0.94, 1.08], top: load ? 1.35 : 1.0 }, { x: 0, z: 1.35, half: [0.42, 0.32], top: 0.5 }]
   if (broken) solids.push({ x: -1.3, z: 0.75, half: [0.6, 0.2], top: 1.1 })
   return still('cart', { broken, load, color, trim }, solids, (a) => {
     const body = a.within({ at: [0, axle, 0], turn: [0, 0, roll] }).within({ turn: [pitch, 0, 0] })
@@ -126,7 +128,7 @@ export function wagon({ color = PAINT.turquoise, trim = PAINT.crimson }: { color
   ]
   return still('wagon', { color, trim }, solids, (a) => {
     trunk(a, color, trim)
-    wardrobe(a)
+    wardrobe(a.shaded())
     roofHat(a, trim)
     for (const x of [-1.36, 1.36]) {
       a.add(rod([x, 0.52, -DEEP - 0.3], [x, 0.52, DEEP + 0.3], 0.055), PAINT.bark)
@@ -155,7 +157,6 @@ function trunk(a: Assembly, color: string, trim: string): void {
   a.add(board(HALF * 2, 0.16, DEEP * 2, 0.008), PAINT.bark, FLAT, { at: [0, FLOOR - 0.08, 0] })
   a.add(board(HALF * 2, 0.1, DEEP * 2, 0.008), color, FLAT, { at: [0, CEILING - 0.05, 0] })
   a.add(board(HALF * 2, high, 0.09, 0.008), color, TIMBER, { at: [0, middle, -DEEP] })
-  a.add(board(HALF * 1.94, high * 0.96, 0.04, 0.004), PAINT.rose, FLAT, { at: [0, middle, -DEEP + 0.07] })
   for (const s of [-1, 1]) {
     a.add(board(0.09, high, DEEP * 2, 0.008), color, TIMBER, { at: [s * HALF, middle, 0] })
     a.add(board(0.74, high, 0.09, 0.008), color, TIMBER, { at: [s * (HALF - 0.36), middle, DEEP] })
@@ -202,6 +203,7 @@ const HATS: ReadonlyArray<readonly [HatShape, string, string]> = [
 /** What it is all for: a rail of coats, a shelf of hats, drawers below and a mirror on the door. */
 function wardrobe(a: Assembly): void {
   const rail = FLOOR + 1.28
+  a.add(board(HALF * 1.94, (CEILING - FLOOR) * 0.96, 0.04, 0.004), PAINT.rose, FLAT, { at: [0, (CEILING + FLOOR) / 2, -DEEP + 0.07] })
   a.add(rod([-HALF + 0.05, rail, -0.42], [HALF - 0.05, rail, -0.42], 0.03), PAINT.gold)
   COATS.forEach(([color, trim, length], i) => coat(a, { at: [-1.5 + i * 0.6, rail - 0.02, -0.4], turn: [0, 0.62, 0] }, color, trim, length))
   a.add(board(HALF * 1.94, 0.06, 0.56, 0.006), PAINT.bark, FLAT, { at: [0, rail + 0.13, -0.5] })

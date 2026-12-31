@@ -11,7 +11,8 @@ import { studio } from './viewer'
 
 /**
  * Furnishings on show.
- * ?show=<name>[,<name>...]  one prop or a few side by side, with a person for scale (yaw turns them, person=0 hides the person)
+ * ?show=<name>[,<name>...]  one prop or a few side by side, with a person for scale (yaw turns them, person=0 hides the person);
+ *                           tent:yurt is one version of a prop, tent alone shows them all
  * ?show=sheet&page=0..n     contact sheets
  * ?show=camp, ?show=market  composed scenes
  * ?show=emblems             all emblems on banners
@@ -32,14 +33,26 @@ function put(prop: Prop, x: number, z: number, yaw = 0): Prop {
   return prop
 }
 
+/** The edges of a solid as thin bars; mere lines would drown in their own contours. */
 function cage(solid: LocalSolid): THREE.Object3D {
   const bottom = solid.bottom ?? 0
   const h = solid.top - bottom
-  const g = solid.radius !== undefined ? new THREE.CylinderGeometry(solid.radius, solid.radius, h, 20) : new THREE.BoxGeometry((solid.half?.[0] ?? 0) * 2, h, (solid.half?.[1] ?? 0) * 2)
-  const lines = new THREE.LineSegments(new THREE.EdgesGeometry(g), ink({ color: solid.walkable ? PAINT.navy : PAINT.crimson, glow: 1, line: 0 }))
-  lines.position.set(solid.x, bottom + h / 2, solid.z)
-  lines.rotation.y = solid.yaw ?? 0
-  return lines
+  const g = solid.radius !== undefined ? new THREE.CylinderGeometry(solid.radius, solid.radius, h, 12) : new THREE.BoxGeometry((solid.half?.[0] ?? 0) * 2, h, (solid.half?.[1] ?? 0) * 2)
+  const edges = new THREE.EdgesGeometry(g, 40).getAttribute('position') as THREE.BufferAttribute
+  const paintwork = ink({ color: solid.walkable ? PAINT.azure : PAINT.crimson, glow: 1, line: 0 })
+  const bars = new THREE.Group()
+  const [a, b] = [new THREE.Vector3(), new THREE.Vector3()]
+  for (let i = 0; i < edges.count; i += 2) {
+    a.fromBufferAttribute(edges, i)
+    b.fromBufferAttribute(edges, i + 1)
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, a.distanceTo(b), 5), paintwork)
+    bar.position.addVectors(a, b).multiplyScalar(0.5)
+    bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize())
+    bars.add(bar)
+  }
+  bars.position.set(solid.x, bottom + h / 2, solid.z)
+  bars.rotation.y = solid.yaw ?? 0
+  return bars
 }
 
 /** Draw calls and triangles of a prop as it stands. */
@@ -269,7 +282,7 @@ function camp(): void {
       [kit.letterCase(), -2.1, 1.3, 30, 0.03],
       [kit.lantern({ on: true }), 9.0, 2.2],
       [kit.bucket(), 1.4, -1.3],
-      [kit.cairn(), -11.5, -4.5],
+      [kit.cairn(), -10.4, -9.2],
     ],
     [
       [2.9, 2.2, -135, 'give'],
@@ -277,7 +290,7 @@ function camp(): void {
       [1.45, 0.72, -120, 'sit'],
       [-1.9, 0.6, 105, 'think'],
       [-5.0, 2.2, 25, 'spyglass'],
-      [3.9, -2.7, -20, 'beckon'],
+      [3.5, 5.4, 176, 'wave'],
     ],
     { dist: 17, up: 2.4, ty: 2.7, tx: -0.6, tz: 0.4 },
   )
@@ -302,15 +315,15 @@ function market(): void {
       [kit.wagon(), -1.4, -13.2, 4],
       [kit.banner({ color: PAINT.jade, trim: PAINT.lemon, emblem: 'scales', height: 6 }), -5.6, 3.2, 10],
       [kit.banner({ color: PAINT.navy, trim: PAINT.coral, emblem: 'shell', height: 6 }), 5.6, 3.2, -10],
-      [kit.bunting({ from: [-5.5, 5, 0], to: [5.5, 5, 0] }), 0, 3.2],
+      [kit.bunting({ from: [-5.5, 6.1, 0], to: [5.5, 6.1, 0] }), 0, 3.2],
       [kit.table({ round: true, width: 1.5 }), 0.2, -1.2],
       [kit.tokenPile({ count: 14 }), 0.45, -1.1, 0, 0.8],
       [kit.bowl(), -0.2, -1.2, 0, 0.8],
       [kit.scales(), -2.4, -2.4, 15],
       [kit.chair(), 1.5, -1.0, -110],
-      [kit.awning({ width: 4.4, depth: 2.6 }), 13.4, 4.2, -72],
-      [kit.table(), 11.9, 4.0, -72],
-      [kit.scrollRack(), 13.0, 2.8, -72],
+      [kit.awning({ width: 4.4, depth: 2.6 }), 14.6, 3.6, -72],
+      [kit.table(), 13.1, 3.4, -72],
+      [kit.scrollRack(), 14.2, 2.2, -72],
       [kit.lanternPost({ on: true }), -10.8, 4.6, 60],
       [kit.lanternPost(), 9.2, 5.6, -60],
       [kit.cart({ load: 'jars', color: PAINT.jade, trim: PAINT.crimson }), 6.9, 0.2, 140],
@@ -336,7 +349,7 @@ function market(): void {
       [-1.2, -7.2, 170, 'give'],
       [9.9, 3.4, 60, 'crossed'],
     ],
-    { dist: 19, up: 4.2, ty: 2.1, tx: 0, tz: 0 },
+    { dist: 20, up: 2.2, ty: 3, tx: 0, tz: 0 },
   )
 }
 
@@ -347,6 +360,15 @@ function emblems(): void {
   })
   const names = EMBLEMS.map(({ id }) => `arms:${id}`)
   display([names.slice(0, 8), names.slice(8, 16), names.slice(16)], 0.42)
+}
+
+/** The samples a name stands for: one version, or every version of a prop. */
+function versions(name: string): string[] {
+  if (samples[name]) return [name]
+  const all = Object.keys(samples)
+  const found = all.filter((key) => key.startsWith(`${name}:`))
+  if (!found.length) throw new Error(`No furnishing called ${name}. There are ${all.join(', ')}`)
+  return found
 }
 
 /** Rows of props that never hide each other, seen by a camera that takes them all in. */
@@ -438,7 +460,7 @@ if (show === 'camp') camp()
 else if (show === 'market') market()
 else if (show === 'emblems') emblems()
 else if (show === 'sheet') display(sheets[s.num('page', 0)] ?? [], 0.5)
-else display([show.split(',')], 0.24)
+else display([show.split(',').flatMap(versions)], 0.24)
 
 s.shoot((dt, time) => {
   for (const p of moving) p.update?.(dt, time)

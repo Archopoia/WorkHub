@@ -3,6 +3,7 @@ import { PAINT } from '@/engine/kit/paint'
 import { CLOTH, FLAT, type Assembly, type Fit } from './craft'
 import { board, curve, hoop, plate, rod, thrown, tube } from './forms'
 
+/** Hats worn along the trade roads. */
 export type HatShape = 'cone' | 'wide' | 'turban' | 'fez' | 'bowl'
 
 /** A hat without a head in it; the brim lies at y = 0. */

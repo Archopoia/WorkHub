@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { shadows } from '@/engine/kit/bake'
 import type { Prop } from '@/engine/kit/prop'
 import { PAINT } from '@/engine/kit/paint'
 import { turned } from '@/engine/kit/shapes'
@@ -45,7 +44,10 @@ const EXHIBITS: Record<string, () => Exhibit> = {
     return { prop, set: (v) => prop.setAngle(v * Math.PI * 2), dist: 4.5, ty: 0.9 }
   },
   gauge: () => {
-    const prop = works.gauge({ bands: [{ from: 0, to: 0.3, color: PAINT.sky }, { from: 0.3, to: 0.7, color: PAINT.leaf }, { from: 0.7, to: 1, color: PAINT.coral }] })
+    const prop = works.gauge({ bands: [
+      { from: 0, to: 0.3, color: PAINT.sky }, { from: 0.3, to: 0.7, color: PAINT.leaf },
+      { from: 0.7, to: 1, color: PAINT.coral },
+    ] })
     prop.setTarget(0.62)
     return { prop, set: prop.setValue, dist: 5, ty: 1.4 }
   },
@@ -129,7 +131,7 @@ const EXHIBITS: Record<string, () => Exhibit> = {
   },
   orrery: () => {
     const prop = works.orrery()
-    return { prop, set: prop.setSpeed, dist: 7, ty: 1.2, room: 1.7 }
+    return { prop, set: (v) => prop.setSpeed(v * 2), dist: 8, ty: 1.5, room: 2.1 }
   },
   crane: () => {
     const prop = works.crane()
@@ -175,7 +177,12 @@ const EXHIBITS: Record<string, () => Exhibit> = {
   },
 }
 
-const PAGES = [['valve', 'lever', 'slider', 'crank', 'windlass'], ['gauge', 'column', 'waterClock', 'orrery', 'sundial'], ['basin', 'channel', 'sluice'], ['waterfall', 'leak', 'plank', 'cloth', 'plate', 'flood'], ['pipes', 'waterwheel'], ['gears', 'pump', 'bellows'], ['spring', 'engine'], ['crane', 'mast'], ['heliograph', 'signalArms', 'signalLamp', 'alarmHorn'], ['gong', 'sealDoor']]
+const PAGES = [
+  ['valve', 'lever', 'slider', 'crank', 'windlass'], ['gauge', 'column', 'waterClock', 'orrery', 'sundial'],
+  ['basin', 'channel', 'sluice'], ['waterfall', 'leak', 'plank', 'cloth', 'plate', 'flood'], ['pipes', 'waterwheel'],
+  ['gears', 'pump', 'bellows'], ['spring', 'engine'], ['crane', 'mast'], ['heliograph', 'signalArms', 'signalLamp', 'alarmHorn'],
+  ['gong', 'sealDoor'],
+]
 
 const query = new URLSearchParams(location.search)
 if (query.get('sun') !== 'back') sunDirection.set(-0.62, 0.56, 0.5).normalize()
@@ -187,7 +194,6 @@ const counted = new THREE.Group()
 s.scene.add(counted)
 
 function add<P extends Prop>(prop: P, x: number, z = 0, yaw = 0): P {
-  shadows(prop.object)
   prop.object.position.set(x, 0, z)
   prop.object.rotation.y = yaw
   counted.add(prop.object)
@@ -223,6 +229,15 @@ function aim(defaults: Record<string, number>): void {
   for (const [k, value] of Object.entries(defaults)) if (!s.query.has(k)) s.query.set(k, String(value))
 }
 
+/** Distance from which a box of this size fits the picture, seen from an angle in degrees. */
+function fit(size: THREE.Vector3, around: number): number {
+  const a = THREE.MathUtils.degToRad(around)
+  const [cos, sin] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))]
+  const across = (size.x * cos + size.z * sin) / 2
+  const towards = (size.x * sin + size.z * cos) / 2
+  return towards + (1.05 * Math.max(across / s.camera.aspect, size.y / 2)) / Math.tan(THREE.MathUtils.degToRad(s.camera.fov / 2))
+}
+
 const HALL = { x: 0, z: 3.4, radius: 9 }
 
 /** Bare hall to judge a cistern in: a low round wall and the ribs of a whale. */
@@ -230,12 +245,21 @@ function hall(): void {
   const stone = { pattern: 'stone', scale: 0.6, local: false } as const
   const all = new Assembly()
     .add(turned([[HALL.radius, -0.6], [HALL.radius, 0.012], [0.001, 0.012]], 60), PAINT.sand, [HALL.x, 0, HALL.z], [0, 0, 0], stone)
-    .add(turned([[HALL.radius + 0.5, -0.6], [HALL.radius + 0.4, 1.2], [HALL.radius + 0.5, 1.3], [HALL.radius, 1.3], [HALL.radius + 0.1, 0]], 60), PAINT.cream, [HALL.x, 0, HALL.z], [0, 0, 0], stone)
+    .add(
+      turned([[HALL.radius + 0.5, -0.6], [HALL.radius + 0.4, 1.2], [HALL.radius + 0.5, 1.3], [HALL.radius, 1.3], [HALL.radius + 0.1, 0]], 60),
+      PAINT.cream, [HALL.x, 0, HALL.z], [0, 0, 0], stone,
+    )
   for (let i = -4; i <= 4; i++) {
-    const rib = loft([{ at: [0, -0.4, -9.2], r: 0.46 }, { at: [0, 2.6, -9.6], r: 0.4 }, { at: [0, 5.6, -8.6], r: 0.32 }, { at: [0, 7.9, -6.2], r: 0.22 }, { at: [0, 8.9, -3.6], r: 0.06 }], { sides: 10, steps: 26 })
+    const rib = loft(
+      [
+        { at: [0, -0.4, -9.2], r: 0.46 }, { at: [0, 2.6, -9.6], r: 0.4 }, { at: [0, 5.6, -8.6], r: 0.32 },
+        { at: [0, 7.9, -6.2], r: 0.22 }, { at: [0, 8.9, -3.6], r: 0.06 },
+      ],
+      { sides: 10, steps: 26 },
+    )
     all.add(rib, PAINT.bone, [HALL.x, 0, HALL.z], [0, i * 0.42, 0], { pattern: 'bone', scale: 0.2 })
   }
-  s.scene.add(shadows(all.bake()))
+  s.scene.add(all.bake())
 }
 
 /** An engine with three valves in front of it, three columns that answer, and the pipes to a basin. */
@@ -259,7 +283,7 @@ function cistern(): void {
     const low = [0.68, 0.38, 0.55][i] ?? 0.5
     column.setTarget({ low, high: low + 0.14 })
   })
-  add(works.pipeRun({ points: [[-9.6, 2.3, -0.7], [-4.9, 2.3, -0.7], [-4.9, 0.5, -0.7], [-2.9, 0.5, -0.7]], color: PAINT.jade }), 0).setFlow(v)
+  add(works.pipeRun({ points: [[-9.6, 2.3, -0.7], [-4.9, 2.3, -0.7], [-4.9, 0.5, -0.7], [-2.9, 0.5, -0.7]] }), 0).setFlow(v)
   add(works.pipeRun({ points: [[2.9, 0.5, -0.5], [5.6, 0.5, -0.5], [5.6, 1.45, -0.5], [5.6, 1.45, 3.9]], color: PAINT.coral }), 0).setFlow(v)
   add(works.basin({ radius: 1.5 }), 5.6, 5.3).setLevel(v)
   const mine = s.num('at', 0)
@@ -280,7 +304,7 @@ function awakening(): void {
     const reach = (d: number): [number, number] => [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d]
     add(works.channel({ length, width: 1.2, seed: i + 3 }), ...reach(length / 2), yaw).setFlow(late)
     if (i === 0) add(works.waterwheel({ radius: 1.4, width: 1.08 }), ...reach(4.6), yaw).setSpeed(late * 1.6)
-    if (i === 0) add(works.sluice({ width: 1.2, height: 0.95, color: PAINT.jade }), ...reach(length + 0.3), yaw).setOpen(late)
+    if (i === 0) add(works.sluice({ width: 1.2, height: 0.95 }), ...reach(length + 0.3), yaw).setOpen(late)
     else add(works.flood({ radius: 2.6 }), ...reach(length + 1.7), yaw).setLevel(late)
   })
   s.person(-2.6, 3, 140)
@@ -298,7 +322,11 @@ if (show === 'sheet') {
     if (query.has('hands')) hold(s, e.prop, x)
     x += room
   })
-  aim({ dist: 10, ty: 1, around: 15, up: 1.2 })
+  const box = new THREE.Box3().setFromObject(counted)
+  box.min.y = 0
+  const middle = box.getCenter(new THREE.Vector3())
+  aim({ tx: middle.x, ty: middle.y, tz: middle.z, around: 15, up: 1.2 })
+  aim({ dist: fit(box.getSize(new THREE.Vector3()), s.num('around', 15)) })
 } else if (show === 'cistern') {
   cistern()
 } else if (show === 'awakening') {

@@ -11,6 +11,7 @@ import { paint } from '@/engine/render/palette'
  * machine after a creature of the vanished sea, so each one can be told apart by its outline.
  */
 
+/** A place or a turn as x, y, z. */
 export type Vec3 = readonly [number, number, number]
 
 /** Where the hands of the person working a machine go; both objects travel with the moving part. */
@@ -20,11 +21,12 @@ export interface Grips {
 }
 
 /** One colour, or a colour for every face from the middle of that face and its number. */
-export type Coat = string | ((x: number, y: number, z: number, face: number) => string)
+type Coat = string | ((x: number, y: number, z: number, face: number) => string)
 
 /** How a painted piece is drawn. The colour comes from the piece, not from here. */
 export type Surface = Omit<InkOptions, 'color' | 'vertexColors'>
 
+/** A full turn in radians. */
 export const TAU = Math.PI * 2
 const HERE: Vec3 = [0, 0, 0]
 const UP = new THREE.Vector3(0, 1, 0)
@@ -48,6 +50,13 @@ export class Assembly {
     parent?.add(group)
     return group
   }
+}
+
+/** For a mesh that is not baked: it takes shadows, and casts one unless it is water lying flat, light, or tiny. */
+export function shaded<T extends THREE.Mesh>(mesh: T, casts = true): T {
+  mesh.castShadow = casts
+  mesh.receiveShadow = true
+  return mesh
 }
 
 /** Copy of a shape that carries its colours, ready for a material with vertex colours. */
@@ -105,6 +114,7 @@ export function rod(a: Vec3, b: Vec3, r0: number, r1 = r0, sides = 8): THREE.Buf
   return g.translate(...a)
 }
 
+/** One point on the spine of a `loft`. */
 export interface Knot {
   at: Vec3
   /** Half thickness of the body here. */
@@ -166,6 +176,7 @@ export function loft(knots: readonly Knot[], { sides = 12, steps = knots.length 
   return creased(g, 1)
 }
 
+/** Outline of a `petal`, apart from how it bends. */
 export interface PetalShape {
   length: number
   width: number
@@ -176,8 +187,8 @@ export interface PetalShape {
   blunt?: number
 }
 
-/** Cross rows of points in every petal, root and tip included. */
-export const PETAL_ROWS = 10
+/** Where the cross rows of points in every petal lie, 0 = root, 1 = tip; closer together where the tip is round. */
+export const PETAL_ROWS: readonly number[] = [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.82, 0.91, 0.975, 1]
 
 /**
  * A thin petal or fin: rooted at the origin, growing along +z, its slope rising by `curl` radians.
@@ -185,21 +196,26 @@ export const PETAL_ROWS = 10
  */
 export function petal({ length, width, curl, cup = 0.2, thick = 0.03, blunt = 1.8 }: PetalShape & { curl: number }): THREE.BufferGeometry {
   const across = 6
-  const along = PETAL_ROWS - 1
+  const along = PETAL_ROWS.length - 1
+  const row = (j: number): number => PETAL_ROWS[j] ?? 1
   const spine: Array<{ y: number; z: number; a: number }> = []
   let y = 0
   let z = 0
   for (let j = 0; j <= along; j++) {
-    const a = curl * Math.pow(j / along, 1.25)
+    const a = curl * Math.pow(row(j), 1.25)
     spine.push({ y, z, a })
-    y += (Math.sin(a) * length) / along
-    z += (Math.cos(a) * length) / along
+    const step = (row(j + 1) - row(j)) * length
+    y += Math.sin(a) * step
+    z += Math.cos(a) * step
   }
-  const half = (t: number): number => (width / 2) * (t < 0.45 ? 0.42 + 0.58 * Math.sin((t / 0.45) * Math.PI * 0.5) : Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.45) / 0.55, blunt))))
+  const half = (t: number): number => {
+    const swell = t < 0.45 ? 0.42 + 0.58 * Math.sin((t / 0.45) * Math.PI * 0.5) : Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.45) / 0.55, blunt)))
+    return (width / 2) * swell
+  }
   const at = (i: number, j: number, lift: number): Vec3 => {
     const s = spine[j] as { y: number; z: number; a: number }
     const u = (i / across) * 2 - 1
-    const w = half(j / along)
+    const w = half(row(j))
     const up = cup * w * u * u + lift
     return [u * w, s.y + Math.cos(s.a) * up, s.z - Math.sin(s.a) * up]
   }
@@ -222,7 +238,10 @@ export function petal({ length, width, curl, cup = 0.2, thick = 0.03, blunt = 1.
   }
   const half1 = rim.length / 2
   const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute([...quads(-thick / 2, false), ...rim.slice(0, half1), ...quads(thick / 2, true), ...rim.slice(half1)], 3))
+  g.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([...quads(-thick / 2, false), ...rim.slice(0, half1), ...quads(thick / 2, true), ...rim.slice(half1)], 3),
+  )
   return creased(g, 0.9)
 }
 
@@ -230,7 +249,9 @@ export function petal({ length, width, curl, cup = 0.2, thick = 0.03, blunt = 1.
  * A straight twisted horn growing along +y from the origin. Its columns of faces wind around it, so a
  * coat can paint clean spiral stripes with `twistOf`.
  */
-export function tusk({ length, r0, r1, sides = 12, steps = 16, turns = 2 }: { length: number; r0: number; r1: number; sides?: number; steps?: number; turns?: number }): THREE.BufferGeometry {
+export function tusk({
+  length, r0, r1, sides = 12, steps = 16, turns = 2,
+}: { length: number; r0: number; r1: number; sides?: number; steps?: number; turns?: number }): THREE.BufferGeometry {
   const position: number[] = []
   const index: number[] = []
   for (let i = 0; i <= steps; i++) {

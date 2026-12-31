@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { inkGlobals } from '@/engine/render/InkMaterial'
-import { CLOTH, dye, surfaceOf, type Painter } from './craft'
+import { CLOTH, dye, surfaceOf, type Finish, type Painter } from './craft'
 
 /** One layer of a cloth, cut flat: x runs to the right from 0, y runs down from 0 to minus the height. */
 export interface Piece {
@@ -29,11 +29,14 @@ export class WindCloth {
   private readonly place: Float32Array
   private readonly position: THREE.BufferAttribute
   private readonly normal: THREE.BufferAttribute
+  private readonly room = new THREE.Box3()
+  private readonly sphere = new THREE.Sphere()
 
   constructor(
     private readonly across: readonly number[],
     private readonly down: readonly number[],
     pieces: readonly Piece[],
+    finish: Finish = CLOTH,
   ) {
     const layers = pieces.map(({ geometry, color, lift = 0 }) => ({ cut: dye(geometry, color), lift }))
     const count = layers.reduce((sum, { cut }) => sum + (cut.getAttribute('position') as THREE.BufferAttribute).count, 0)
@@ -67,7 +70,8 @@ export class WindCloth {
     g.setAttribute('color', new THREE.BufferAttribute(tint, 3))
     g.setAttribute('part', new THREE.BufferAttribute(part, 1))
     g.setIndex(index)
-    this.mesh = new THREE.Mesh(g, surfaceOf(CLOTH))
+    g.boundingSphere = this.sphere
+    this.mesh = new THREE.Mesh(g, surfaceOf(finish))
     this.mesh.castShadow = true
     this.mesh.receiveShadow = true
   }
@@ -112,12 +116,9 @@ export class WindCloth {
     }
     this.position.needsUpdate = true
     this.normal.needsUpdate = true
-    // Room for later gusts, so the cloth is not culled while it still shows.
-    if (!this.mesh.geometry.boundingSphere) {
-      this.mesh.geometry.computeBoundingSphere()
-      const sphere = this.mesh.geometry.boundingSphere as THREE.Sphere | null
-      if (sphere) sphere.radius *= 1.4
-    }
+    // What is culled follows the cloth: a kite flies far from where it was first hung.
+    this.room.setFromArray(net).getBoundingSphere(this.sphere)
+    this.sphere.radius += 0.1
   }
 }
 

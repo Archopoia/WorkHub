@@ -4,12 +4,13 @@ import type { EmblemId } from '@/data/emblems'
 import { PAINT } from '@/engine/kit/paint'
 import type { Prop } from '@/engine/kit/prop'
 import { buildBasket } from './containers'
-import { CANVAS, CLOTH, FLAT, still, TIMBER, wall, type Assembly, type Vec } from './craft'
+import { CANVAS, CLOTH, FLAT, still, wall, type Assembly, type Vec } from './craft'
 import { emblemFace } from './emblem'
 import { arc, board, cellOf, cord, hoop, plate, rod, sunburst, surface, tube } from './forms'
-import { bolt, book, DYES, fish, fold, fruit, handTool, pot, type Goods } from './goods'
-import { openBook, pad } from './furniture'
+import { bolt, book, DYES, fish, fold, fruit, handTool, openBook, pot, type Goods } from './goods'
+import { pad } from './furniture'
 
+/** What a stall sells and the two colours of its shell. */
 export interface StallOptions {
   goods?: Goods
   color?: string
@@ -24,14 +25,15 @@ const COUNTER = 0.97
 export function stall({ goods = 'fruit', color = PAINT.cream, trim = PAINT.coral }: StallOptions = {}): Prop {
   const solids = [
     { x: 0, z: 0.45, half: [1.34, 0.42] as const, top: COUNTER, walkable: true },
-    { x: 1.3, z: 1.32, radius: 0.4, top: 0.5 },
-    { x: -1.3, z: 1.32, radius: 0.4, top: 0.5 },
+    { x: 1.3, z: 1.32, radius: 0.34, top: 0.5 },
+    { x: -1.3, z: 1.32, radius: 0.34, top: 0.5 },
     ...[-1, 1].flatMap((s) => [wall([0, -1.36], [s * 0.85, -1.42], 0.16, 2.2), wall([s * 0.85, -1.42], [s * 1.66, -0.85], 0.16, 1.6), wall([s * 1.66, -0.85], [s * 2.02, 0.7], 0.16, 1.2)]),
   ]
   return still('stall', { goods, color, trim }, solids, (a) => {
-    const rib = shell(a, color, trim)
-    counter(a.fine(), color, trim, SIGN[goods])
-    display(a.fine(), goods, rib)
+    const shade = a.shaded()
+    const rib = shell(shade, color, trim)
+    counter(shade.fine(), color, trim, SIGN[goods])
+    display(shade.fine(), goods, rib)
   })
 }
 
@@ -64,7 +66,7 @@ function shell(a: Assembly, color: string, trim: string): Rib {
   const rib: Rib = (number, along) => at((number / gores - 0.5) * 2 * spread, along)
   for (let i = 0; i <= gores; i++) {
     const line = Array.from({ length: 9 }, (_, k) => rib(i, 0.03 + (k / 8) * 0.9)).map((p) => [p.x, p.y, p.z] as const)
-    a.add(tube(line, (t) => 0.042 - 0.014 * t, 5), PAINT.bark)
+    a.add(tube(line, (t) => 0.046 - 0.012 * t, 6), PAINT.wood)
   }
   // The hinge of the shell, with its two ears, on a block of stone.
   a.add(plate([[-0.82, 0.02], [-0.3, -0.3], [0.3, -0.3], [0.82, 0.02], [0.7, 0.34], [0.34, 0.5], [-0.34, 0.5], [-0.7, 0.34]], 0.24), PAINT.gold, FLAT, { at: [0, 0.42, -1.34] })
@@ -83,7 +85,7 @@ function counter(a: Assembly, color: string, trim: string, sign: EmblemId): void
   const w = 2.6
   const front = 0.83
   for (const [i, width] of [w, w * 1.02, w * 0.985].entries()) a.add(board(width, 0.06, 0.265, 0.006), i === 1 ? PAINT.ochre : PAINT.wood, FLAT, { at: [(i - 1) * 0.02, COUNTER - 0.03, 0.18 + i * 0.27] })
-  for (const s of [-1, 1]) a.add(board(0.08, 1.2, 0.72), PAINT.wood, TIMBER, { at: [s * (w / 2 - 0.08), 0.33, 0.45] })
+  for (const s of [-1, 1]) a.add(board(0.08, 1.2, 0.72), PAINT.wood, FLAT, { at: [s * (w / 2 - 0.08), 0.33, 0.45] })
   a.add(board(w * 0.94, 0.06, 0.6), PAINT.wood, FLAT, { at: [0, 0.36, 0.42] })
   const folds = 9
   a.add(
@@ -177,10 +179,10 @@ function display(a: Assembly, goods: Goods, rib: Rib): void {
     buildBasket(beside(-1), {}, 'books', PAINT.ochre, PAINT.turquoise, 3)
     buildBasket(beside(1), {}, 'books', PAINT.wood, PAINT.coral, 5)
   } else {
-    const slab = top.within({ at: [0, 0.14, 0.42], turn: [0.38, 0, 0] })
+    const slab = top.within({ at: [0, 0.21, 0.42], turn: [0.58, 0, 0] })
     slab.add(board(2.36, 0.05, 0.74), PAINT.sky)
     const catches = [[PAINT.azure, PAINT.bone], [PAINT.coral, PAINT.cream], [PAINT.gold, PAINT.bone], [PAINT.plum, PAINT.rose]] as const
-    catches.forEach(([color, belly], i) => fish(slab, { at: [-0.84 + i * 0.55, 0.025, 0], turn: [0, -Math.PI / 2 + 0.3, 0] }, color, belly, 0.74))
+    catches.forEach(([color, belly], i) => fish(slab, { at: [-0.86 + i * 0.57, 0.025, 0.02], turn: [0, -Math.PI / 2 + 0.42, 0] }, color, belly, 0.92))
     // The best of the morning hangs from the ribs.
     for (const [i, number] of [3, 6].entries()) {
       const { x, y, z } = rib(number, 0.86)

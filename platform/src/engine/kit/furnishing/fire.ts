@@ -54,7 +54,7 @@ export function lantern({ on = false, color = PAINT.coral, trim = PAINT.navy }: 
     a.add(hoop(0.075, 0.018, 6, 16), trim, FLAT, { at: [0, 0.635, 0], turn: [Math.PI / 2, 0, 0.12] })
   })
   object.add(frame.object, glass.mesh)
-  return { object, solids: [{ x: 0, z: 0, radius: 0.18, top: 0.6 }], setOn: glass.setOn }
+  return { object, solids: [], setOn: glass.setOn }
 }
 
 /** Street lamp grown like a fern: the stalk uncurls and lets a lantern hang. */
@@ -81,12 +81,13 @@ export function lanternPost({ on = false, color = PAINT.jade, trim = PAINT.gold 
   return { object, solids: [{ x: 0, z: 0, radius: 0.24, top: 2.9 }], setOn: glass.setOn }
 }
 
+/** A hearth lies in its own shade: it is hatched sparingly, or a cold one would turn into a black hole. */
 function fire(name: string, solids: LocalSolid[], lit: boolean, at: number, flame: Flame, cold: (a: Assembly) => void, hot: (a: Assembly) => void): Fire {
   const object = new THREE.Group()
   const glow = assemble(`${name}:embers`, hot)
   glow.traverse((o) => (o.castShadow = false))
   flame.mesh.position.y = at
-  object.add(still(name, {}, [], cold).object, glow, flame.mesh)
+  object.add(still(name, {}, [], (a) => cold(a.shaded())).object, glow, flame.mesh)
   const setLit = (value: boolean): void => {
     flame.mesh.visible = value
     glow.visible = value
@@ -124,13 +125,13 @@ export function campfire({ lit = true, seed = 1 }: { lit?: boolean; seed?: numbe
         const t = (i / 9) * Math.PI * 2
         a.add(stone(40 + i, rng.range(0.27, 0.36), rng.range(0.24, 0.32), rng.range(0.22, 0.28)), tints[i % 5] as string, FLAT, { at: [Math.sin(t) * 0.56, 0.05, Math.cos(t) * 0.56], turn: [0, t, 0] })
       }
-      a.add(thrown([[0.5, 0], [0.4, 0.05], [0, 0.08]], 18), PAINT.slate)
+      a.add(thrown([[0.5, 0], [0.4, 0.05], [0, 0.08]], 18), PAINT.bone)
       for (let i = 0; i < 5; i++) {
         const t = (i / 5) * Math.PI * 2 + 0.35
         const s = Math.sin(t)
         const c = Math.cos(t)
-        a.add(rod([s * 0.46, 0.07, c * 0.46], [s * 0.05, 0.34, c * 0.05], 0.062, 0.055, 9), PAINT.bark)
-        a.add(rod([s * 0.13, 0.285, c * 0.13], [s * 0.035, 0.352, c * 0.035], 0.064, 0.05, 9), PAINT.night)
+        a.add(rod([s * 0.46, 0.07, c * 0.46], [s * 0.1, 0.31, c * 0.1], 0.066, 0.06, 9), PAINT.bark)
+        a.add(rod([s * 0.1, 0.305, c * 0.1], [s * 0.03, 0.355, c * 0.03], 0.066, 0.045, 9), PAINT.slate)
       }
     },
     (a) => {
@@ -159,7 +160,8 @@ export function brazier({ lit = true, seed = 1 }: { lit?: boolean; seed?: number
         const petal = a.within({ turn: [0, (i * Math.PI) / 4 + 0.2, 0] })
         petal.add(blade(0.44, 0.3, 0.12, -0.2), i % 2 ? PAINT.gold : PAINT.coral, CLOTH, { at: [0, 0.64, 0.19], turn: [0.74, 0, 0] })
       }
-      a.add(thrown([[0.3, 0.84], [0.18, 0.89], [0, 0.9]], 16), PAINT.night)
+      a.add(thrown([[0.31, 0.84], [0.18, 0.88], [0, 0.89]], 16), PAINT.bone)
+      for (const [x, z] of [[0, 0.02], [0.15, 0.08], [-0.13, 0.12], [0.05, -0.17], [-0.16, -0.08]] as const) a.add(stone(Math.round(x * 90 + z * 40) + 60, 0.15, 0.1, 0.13), PAINT.slate, FLAT, { at: [x, 0.9, z] })
     },
     (a) => {
       embers(a, 0.2, 0.89)

@@ -7,6 +7,7 @@ import { emblemFace } from './emblem'
 import { band, blade, board, cellOf, cord, crescent, hoop, plate, rod, stone, subdivided, sunburst, surface, thrown } from './forms'
 import { even, gust, WindCloth, windOn, type Piece } from './wind'
 
+/** Cloth colour, colour of hem and emblem, the emblem itself, and the height of the pole in metres. */
 export interface BannerOptions {
   color?: string
   trim?: string
@@ -14,7 +15,7 @@ export interface BannerOptions {
   height?: number
 }
 
-const PLANTER: ReadonlyArray<readonly [number, number]> = [[0.22, -0.3], [0.25, 0], [0.35, 0.14], [0.37, 0.3], [0.29, 0.46], [0.32, 0.52], [0.26, 0.52], [0.25, 0.46], [0, 0.46]]
+const OIL_JAR: ReadonlyArray<readonly [number, number]> = [[0.22, -0.3], [0.25, 0], [0.35, 0.14], [0.37, 0.3], [0.29, 0.46], [0.32, 0.52], [0.26, 0.52], [0.25, 0.46], [0, 0.46]]
 
 /** Tall standard, planted in an old oil jar. Its cloth hangs from a yard, moves in the wind and shows the emblem on both sides. */
 export function banner({ color = PAINT.azure, trim = PAINT.gold, emblem = 'wave', height = 5 }: BannerOptions = {}): Prop {
@@ -24,8 +25,8 @@ export function banner({ color = PAINT.azure, trim = PAINT.gold, emblem = 'wave'
   const hem = 0.1
   const object = still('banner', { color, trim, height }, [], (a) => {
     a.add(rod([0, 0.1, 0], [0, height - 0.28, 0], 0.062, 0.046, 10), PAINT.bark)
-    a.add(thrown(PLANTER, 20), PAINT.terracotta)
-    a.add(band(PLANTER.slice(0, 5), 0.18, 0.31, 0.01, 20), (_, f) => (f % 2 ? PAINT.cream : PAINT.navy))
+    a.add(thrown(OIL_JAR, 20), PAINT.terracotta)
+    a.add(band(OIL_JAR.slice(0, 5), 0.18, 0.31, 0.01, 20), (_, f) => (f % 2 ? PAINT.cream : PAINT.navy))
     a.add(thrown([[0.27, 0.47], [0.12, 0.52], [0, 0.54]], 14), PAINT.sand)
     a.add(rod([-width * 0.56, yard + 0.03, 0.11], [width * 0.56, yard + 0.03, 0.11], 0.034), PAINT.wood)
     for (const s of [-1, 1]) {
@@ -85,6 +86,7 @@ export function banner({ color = PAINT.azure, trim = PAINT.gold, emblem = 'wave'
   return { object, solids: [{ x: 0, z: 0, radius: 0.36, top: 0.52 }, { x: 0, z: 0, radius: 0.08, top: height }], update }
 }
 
+/** Where a string of flags hangs and which colours it repeats. */
 export interface BuntingOptions {
   /** Both ends of the rope, in the coordinates of the prop. */
   from?: Vec
@@ -92,27 +94,32 @@ export interface BuntingOptions {
   colors?: readonly string[]
 }
 
-/** A rope of little flags between two points; hang it from poles, roofs or masts. */
+/** A rope of flags between two points; hang it from poles, roofs or masts. */
 export function bunting({ from = [-3, 3, 0], to = [3, 3, 0], colors = [PAINT.coral, PAINT.cream, PAINT.turquoise, PAINT.gold] }: BuntingOptions = {}): Prop {
   const a = new THREE.Vector3(...from)
   const b = new THREE.Vector3(...to)
   const length = a.distanceTo(b)
   const sag = length * 0.07
-  const drop = 0.58
+  const drop = 0.74
   const object = still('bunting', { from, to }, [], (p) => {
-    p.add(cord(from, to, sag, 0.018, Math.max(6, Math.round(length * 1.6))), PAINT.bark)
-    for (const end of [from, to]) p.add(hoop(0.05, 0.022, 6, 12), PAINT.crimson, FLAT, { at: end, turn: [Math.PI / 2, 0, 0] })
+    p.add(cord(from, to, sag, 0.026, Math.max(6, Math.round(length * 1.6))), PAINT.crimson, { line: 0.6 })
+    for (const end of [from, to]) p.add(hoop(0.06, 0.026, 6, 12), PAINT.crimson, FLAT, { at: end, turn: [Math.PI / 2, 0, 0] })
   }).object
-  const flags = Math.max(2, Math.round(length / 0.56))
+  const flags = Math.max(2, Math.round(length / 0.72))
   const step = length / flags
-  const pieces = Array.from({ length: flags }, (_, i): Piece => {
+  const pieces = Array.from({ length: flags }, (_, i): Piece[] => {
     const x = (i + 0.5) * step
-    const w = step * 0.4
-    // Every third flag is a swallowtail, the others are plain pennants.
-    const cut = i % 3 === 2 ? plate([[-w, 0], [-w, -drop], [0, -drop * 0.7], [w, -drop], [w, 0]], 0) : plate([[-w, 0], [0, -drop], [w, 0]], 0)
-    return { geometry: front(cut).translate(x, 0, 0), color: colors[i % colors.length] as string }
+    const w = step * 0.44
+    const color = colors[i % colors.length] as string
+    // Every third flag is a swallowtail with a spot in the colour of the flag after next; the others are plain pennants.
+    if (i % 3 !== 1) return [{ geometry: front(plate([[-w, 0], [0, -drop], [w, 0]], 0)).translate(x, 0, 0), color }]
+    const spot = new THREE.CircleGeometry(step * 0.17, 12).translate(x, -drop * 0.36, 0)
+    return [
+      { geometry: front(plate([[-w, 0], [-w, -drop], [0, -drop * 0.72], [w, -drop], [w, 0]], 0)).translate(x, 0, 0), color },
+      ...[0.012, -0.012].map((lift) => ({ geometry: spot, color: colors[(i + 2) % colors.length] as string, lift })),
+    ]
   })
-  const cloth = new WindCloth(even(length, flags * 2), even(drop, 3), pieces)
+  const cloth = new WindCloth(even(length, flags * 2), even(drop, 3), pieces.flat())
   const beside = new THREE.Vector3(0, 1, 0).cross(b.clone().sub(a)).normalize()
   const wind = new THREE.Vector2()
   const update = (_dt: number, time: number): void => {
@@ -120,7 +127,9 @@ export function bunting({ from = [-3, 3, 0], to = [3, 3, 0], colors = [PAINT.cor
     const push = wind.x * beside.x + wind.y * beside.z
     cloth.hang((x, y, out) => {
       const t = x / length
-      const angle = push * 0.75 * gust(time, x * 0.35) + 0.22 * Math.sin(time * 5.2 - x * 1.9) + 0.16 * Math.sin(time * 8.1 + x * 3.3 - y * 6)
+      const v = y / drop
+      // Heavy enough to hang: the wind lifts mostly the points, so the flags never stand edge-on.
+      const angle = push * gust(time, x * 0.35) * (0.16 + 0.2 * v) + (0.1 * Math.sin(time * 5.2 - x * 1.9) + 0.09 * Math.sin(time * 8.1 + x * 3.3 - v * 4)) * (0.4 + v)
       out.copy(a).lerp(b, t)
       out.y -= sag * 4 * t * (1 - t) + Math.cos(angle) * y
       out.addScaledVector(beside, Math.sin(angle) * y)
@@ -187,8 +196,8 @@ export function kite({ color = PAINT.coral, trim = PAINT.lemon }: { color?: stri
     color: (_, face) => ((face >> 1) % 5 === 4 ? PAINT.cream : tint),
   })
   const tails = new WindCloth(even(1, 4), even(TAIL, 18), [ribbon(0.22, PAINT.plum), ribbon(0.78, trim)])
-  // Three-sided, so it shows from everywhere.
-  const string = new WindCloth(even(3, 3), even(1, 12), [{ geometry: surface((u, v) => [u * 3, -v, 0], 3, 12), color: PAINT.night }])
+  // Three-sided, so it shows from everywhere, and with light contours: a single stroke of the pen that neither breaks up nor turns into a rod.
+  const string = new WindCloth(even(3, 3), even(1, 12), [{ geometry: surface((u, v) => [u * 3, -v, 0], 3, 12), color: PAINT.night }], { line: 0.5, side: THREE.DoubleSide })
   string.mesh.castShadow = false
   body.scale.setScalar(1.35)
   object.add(body, tails.mesh, string.mesh)
@@ -225,5 +234,5 @@ export function kite({ color = PAINT.coral, trim = PAINT.lemon }: { color?: stri
     })
   }
   update(0, 0)
-  return { object, solids: [{ x: 0, z: 0, radius: 0.3, top: 0.34 }], update }
+  return { object, solids: [], update }
 }

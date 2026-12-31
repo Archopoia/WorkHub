@@ -2,24 +2,34 @@ import * as THREE from 'three'
 import { createRng } from '@/core/rng'
 import { PAINT } from '@/engine/kit/paint'
 import { paint } from '@/engine/render/palette'
-import { LIGHT, surfaceOf } from './craft'
+import { surfaceOf } from './craft'
 
 interface Tongue {
+  /** Where it stands across the picture, and its layer: red behind, lemon in front. */
   x: number
   z: number
   height: number
-  radius: number
+  half: number
   phase: number
-  /** Which way the tip bends, radians. */
-  lean: number
 }
 
-const SIDES = 6
-const RINGS = 8
+/** The tongues of each colour, from the back to the front: place across, height and half width in parts of the whole fire. */
+const LAYERS = [
+  { color: PAINT.coral, tongues: [[-0.94, 0.44, 0.36], [-0.5, 0.74, 0.48], [0.05, 1, 0.58], [0.56, 0.66, 0.46], [0.95, 0.4, 0.34]] },
+  { color: PAINT.gold, tongues: [[-0.6, 0.33, 0.33], [-0.1, 0.62, 0.45], [0.46, 0.42, 0.37]] },
+  { color: PAINT.lemon, tongues: [[-0.28, 0.24, 0.26], [0.12, 0.35, 0.31]] },
+] as const
+
+const ROWS = 9
+const VERTICES = ROWS * 2 + 1
+
+const eye = new THREE.Vector3()
+const foot = new THREE.Vector3()
+const stretch = new THREE.Vector3()
 
 /**
- * A drawn fire: flat tongues, pale at the foot and red at the tips, that lick upwards.
- * Low tongues stand outside and tall ones inside, so it reads the same from every side.
+ * A drawn fire: three flat shapes, lemon within gold within red, whose tongues lick upwards.
+ * The drawing turns to whoever looks at it, so it keeps one clean outline from every side.
  */
 export class Flame {
   readonly mesh: THREE.Mesh
@@ -28,81 +38,66 @@ export class Flame {
 
   constructor(radius: number, height: number, seed = 1) {
     const rng = createRng(seed)
-    const colors: string[] = []
-    const ring = (count: number, at: number, tall: number, wide: number, color: string): void => {
-      for (let i = 0; i < count; i++) {
-        const t = ((i + rng.range(-0.18, 0.18)) / count) * Math.PI * 2
-        this.tongues.push({ x: Math.sin(t) * at * radius, z: Math.cos(t) * at * radius, height: tall * height * rng.range(0.86, 1.14), radius: wide * radius, phase: rng.range(0, 6.28), lean: t + rng.range(-0.6, 0.6) })
-        colors.push(color)
-      }
-    }
-    ring(1, 0, 1, 0.66, PAINT.coral)
-    ring(3, 0.5, 0.74, 0.46, PAINT.coral)
-    ring(5, 0.66, 0.52, 0.38, PAINT.gold)
-    ring(6, 0.86, 0.32, 0.29, PAINT.lemon)
-
-    const vertices = SIDES * RINGS + 1
-    const count = this.tongues.length * vertices
-    const g = new THREE.BufferGeometry()
-    this.position = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage)
-    const color = new Float32Array(count * 3)
-    const part = new Float32Array(count)
-    const normal = new Float32Array(count * 3)
+    const color: number[] = []
+    const part: number[] = []
     const index: number[] = []
-    this.tongues.forEach((_, k) => {
-      const base = k * vertices
-      const c = paint(colors[k] as string)
-      for (let i = 0; i < vertices; i++) {
-        color.set([c.r, c.g, c.b], (base + i) * 3)
-        normal[(base + i) * 3 + 1] = 1
-        part[base + i] = k + 1
-      }
-      for (let r = 0; r < RINGS; r++) {
-        for (let s = 0; s < SIDES; s++) {
-          const a = base + r * SIDES + s
-          const b = base + r * SIDES + ((s + 1) % SIDES)
-          if (r === RINGS - 1) index.push(a, base + vertices - 1, b)
-          else index.push(a, a + SIDES, b, b, a + SIDES, b + SIDES)
+    LAYERS.forEach((layer, k) => {
+      const c = paint(layer.color)
+      for (const [x, tall, wide] of layer.tongues) {
+        const base = this.tongues.length * VERTICES
+        this.tongues.push({ x: x * radius, z: k * 0.02, height: tall * height * rng.range(0.92, 1.08), half: wide * radius, phase: rng.range(0, 6.28) })
+        for (let i = 0; i < VERTICES; i++) {
+          color.push(c.r, c.g, c.b)
+          part.push(k + 1)
         }
+        for (let r = 0; r < ROWS - 1; r++) {
+          const a = base + r * 2
+          index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+        }
+        index.push(base + VERTICES - 3, base + VERTICES - 2, base + VERTICES - 1)
       }
     })
+    const count = this.tongues.length * VERTICES
+    this.position = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage)
+    const g = new THREE.BufferGeometry()
     g.setAttribute('position', this.position)
-    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
-    g.setAttribute('color', new THREE.BufferAttribute(color, 3))
-    g.setAttribute('part', new THREE.BufferAttribute(part, 1))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [0, 1, 0]).flat(), 3))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+    g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1))
     g.setIndex(index)
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), height * 1.2)
-    this.mesh = new THREE.Mesh(g, surfaceOf(LIGHT))
+    this.mesh = new THREE.Mesh(g, surfaceOf({ glow: 1, line: 0.5 }))
+    this.mesh.onBeforeRender = (_renderer, _scene, camera) => this.face(camera)
     this.update(0)
   }
 
   update(time: number): void {
     let k = 0
     for (const t of this.tongues) {
-      const beat = 1 + 0.16 * Math.sin(time * 7.3 + t.phase) + 0.1 * Math.sin(time * 12.7 + t.phase * 2.3)
-      const h = t.height * beat
-      const dx = Math.sin(t.lean)
-      const dz = Math.cos(t.lean)
-      for (let r = 0; r < RINGS; r++) {
-        const u = r / RINGS
-        const fat = t.radius * Math.sin(Math.PI * Math.pow(u * 0.86 + 0.14, 0.62)) * Math.pow(1 - u, 0.3)
-        const [cx, cz] = this.spine(t, u, time, dx, dz)
-        for (let s = 0; s < SIDES; s++) {
-          const a = (s / SIDES) * Math.PI * 2
-          this.position.setXYZ(k++, cx + Math.cos(a) * fat, u * h, cz + Math.sin(a) * fat)
-        }
+      const h = t.height * (1 + 0.13 * Math.sin(time * 7.3 + t.phase) + 0.08 * Math.sin(time * 12.7 + t.phase * 2.3))
+      for (let r = 0; r < ROWS; r++) {
+        const u = r / ROWS
+        const half = t.half * Math.sin(Math.PI * Math.pow(u * 0.86 + 0.14, 0.62)) * Math.pow(1 - u, 0.3)
+        const x = this.spine(t, u, time)
+        this.position.setXYZ(k++, x - half, u * h, t.z)
+        this.position.setXYZ(k++, x + half, u * h, t.z)
       }
-      const [tx, tz] = this.spine(t, 1, time, dx, dz)
-      this.position.setXYZ(k++, tx, h, tz)
+      this.position.setXYZ(k++, this.spine(t, 1, time), h, t.z)
     }
     this.position.needsUpdate = true
   }
 
-  /** The middle of a tongue at height u: an S that runs upwards. */
-  private spine(t: Tongue, u: number, time: number, dx: number, dz: number): [number, number] {
-    const wave = Math.sin(time * 6.1 - u * 4.6 + t.phase) * u * u * 1.15 + Math.sin(time * 3.3 + t.phase * 1.7) * u * 0.35
-    const w = wave * t.radius * 1.25
-    const inward = 1 - 0.55 * u
-    return [t.x * inward + dx * w, t.z * inward + dz * w]
+  /** The middle of a tongue at height u: it leans to the middle of the fire, and an S runs up it. */
+  private spine(t: Tongue, u: number, time: number): number {
+    const lick = Math.sin(time * 6.1 - u * 4.4 + t.phase) * u * u * 0.95 + Math.sin(time * 3.3 + t.phase * 1.7) * u * 0.3
+    return t.x * (1 + 0.3 * u - 0.6 * u * u) + lick * t.half
+  }
+
+  private face(camera: THREE.Camera): void {
+    const world = this.mesh.matrixWorld
+    stretch.setScalar(world.getMaxScaleOnAxis())
+    foot.setFromMatrixPosition(world)
+    eye.setFromMatrixPosition(camera.matrixWorld)
+    world.makeRotationY(Math.atan2(eye.x - foot.x, eye.z - foot.z)).scale(stretch).setPosition(foot)
   }
 }

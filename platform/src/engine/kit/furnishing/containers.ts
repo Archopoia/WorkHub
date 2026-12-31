@@ -6,9 +6,10 @@ import type { LocalSolid, Prop } from '@/engine/kit/prop'
 import { hat } from './clothes'
 import { CLOTH, FLAT, still, TIMBER, WICKER, type Assembly, type Fit } from './craft'
 import { emblemFace } from './emblem'
-import { arc, band, board, cord, hoop, pillow, plate, radiusAt, rod, sunburst, surface, thrown, tube } from './forms'
+import { arc, band, board, cord, hoop, pillow, plate, rod, sunburst, thrown, tube, wrapped } from './forms'
 import { fold, fruit, heap, pot, type Goods, type JarShape } from './goods'
 
+/** Size is the edge in metres; `mark` is the emblem stencilled on two of the sides. */
 export interface CrateOptions {
   size?: number
   open?: boolean
@@ -23,14 +24,15 @@ export function crate({ size = 0.85, open = false, color = PAINT.wood, trim = PA
   return still('crate', { size, open, color, trim, mark }, solids, (a) => buildCrate(a, {}, size, color, trim, mark, open))
 }
 
+/** A crate as part of something bigger: a pile, a cart. */
 export function buildCrate(a: Assembly, fit: Fit, s: number, color: string, trim: string, mark: EmblemId, open = false): void {
   const p = a.within(fit)
   for (let k = 0; k < 4; k++) {
     const side = p.within({ turn: [0, (k * Math.PI) / 2, 0] })
     side.add(board(s * 0.92, s * 1.1, s * 0.05), color, TIMBER, { at: [0, s * 0.42, s * 0.45] })
-    side.add(board(s * 0.98, s * 0.15, s * 0.05), trim, FLAT, { at: [0, s * 0.1, s * 0.475] })
-    side.add(board(s * 0.98, s * 0.15, s * 0.05), trim, FLAT, { at: [0, s * 0.82, s * 0.475] })
-    side.add(board(s * 0.14, s * 1.08, s * 0.14), color, TIMBER, { at: [s * 0.44, s * 0.4, s * 0.44] })
+    // The bands end at the corner posts, so their ends never show around a corner.
+    for (const y of [0.1, 0.82]) side.add(board(s * 0.75, s * 0.15, s * 0.05), trim, FLAT, { at: [0, s * y, s * 0.475] })
+    side.add(board(s * 0.15, s * 1.08, s * 0.15), color, TIMBER, { at: [s * 0.44, s * 0.4, s * 0.44] })
     if (k % 2) side.add(tube(arc(0, s * 0.62, s * 0.16, 0, -Math.PI, 8).map(([x, y]) => [x, y, s * (0.5 + (s * 0.62 - y) * 0.25)] as const), s * 0.03, 6), PAINT.crimson)
     else side.add(emblemFace(mark, s * 0.46), trim, FLAT, { at: [0, s * 0.46, s * 0.475 + 0.014] })
   }
@@ -86,6 +88,7 @@ export function barrel({ color = PAINT.ochre, trim = PAINT.azure }: { color?: st
   })
 }
 
+/** Height in metres; every shape has a default that suits it. */
 export interface JarOptions {
   shape?: JarShape
   height?: number
@@ -96,11 +99,12 @@ export interface JarOptions {
 /** Thrown pot with a painted belt: tall for oil, round for grain, flask for whatever is worth a stopper. */
 export function jar({ shape = 'tall', height = shape === 'tall' ? 1 : shape === 'round' ? 0.72 : 0.62, color = PAINT.terracotta, trim = PAINT.bone }: JarOptions = {}): Prop {
   const radius = height * { tall: 0.25, round: 0.44, flask: 0.32 }[shape]
-  return still('jar', { shape, height, color, trim }, [{ x: 0, z: 0, radius, top: height }], (a) => pot(a, {}, shape, height, color, trim))
+  return still('jar', { shape, height, color, trim }, height < 0.65 ? [] : [{ x: 0, z: 0, radius, top: height }], (a) => pot(a, {}, shape, height, color, trim))
 }
 
 const SACK: ReadonlyArray<readonly [number, number]> = [[0.0, -0.04], [0.24, -0.04], [0.33, 0.06], [0.36, 0.2], [0.33, 0.4], [0.24, 0.56], [0.11, 0.66], [0.075, 0.7], [0.11, 0.76], [0.17, 0.84], [0.13, 0.83], [0.04, 0.72]]
 
+/** A tied sack as part of something bigger. */
 export function buildSack(a: Assembly, fit: Fit, color: string, trim: string): void {
   const p = a.within(fit)
   const slump = (v: THREE.Vector3): void => {
@@ -112,28 +116,21 @@ export function buildSack(a: Assembly, fit: Fit, color: string, trim: string): v
   p.add(thrown(SACK, 22, 1, slump), color, CLOTH)
   p.add(hoop(0.082, 0.026, 6, 14), trim, FLAT, { at: [0.015, 0.7, 0], turn: [0.1, 0, 0.1] })
   p.add(cord([0.02, 0.7, 0.09], [0.12, 0.5, 0.3], 0.02, 0.018, 5), trim)
-  const patch = surface(
-    (u, v) => {
-      const t = 0.75 - u * 0.62
-      const y = 0.16 + v * 0.24
-      const q = new THREE.Vector3(Math.sin(t) * (radiusAt(SACK, y) + 0.012), y, Math.cos(t) * (radiusAt(SACK, y) + 0.012))
-      slump(q)
-      return [q.x, q.y, q.z]
-    },
-    5,
-    3,
-  )
-  p.add(patch, trim, CLOTH)
+  p.add(wrapped(emblemFace('seed', 0.34), SACK, 0.27, -0.15, slump), trim, CLOTH)
+  const patch = plate([[-0.07, -0.06], [0.07, -0.07], [0.08, 0.06], [-0.06, 0.07]], 0)
+  p.add(wrapped(patch, SACK, 0.42, 0.95, slump), PAINT.turquoise, CLOTH)
 }
 
-/** Grain sack, tied at the neck and patched once. */
+/** Grain sack, tied at the neck: a seed is stencilled on its belly, and it has been patched once. */
 export function sack({ color = PAINT.cream, trim = PAINT.coral }: { color?: string; trim?: string } = {}): Prop {
-  return still('sack', { color, trim }, [{ x: 0, z: 0, radius: 0.34, top: 0.72 }], (a) => buildSack(a, {}, color, trim))
+  return still('sack', { color, trim }, [{ x: 0, z: 0, radius: 0.3, top: 0.72 }], (a) => buildSack(a, {}, color, trim))
 }
 
 const BASKET: ReadonlyArray<readonly [number, number]> = [[0.0, 0], [0.27, 0], [0.31, 0.06], [0.39, 0.3], [0.41, 0.4], [0.36, 0.4], [0.33, 0.28], [0, 0.26]]
 
+/** What a basket is filled with; `seed` shuffles how it lies. */
 export interface BasketOptions {
+  /** `null` leaves it empty. */
   goods?: Goods | null
   color?: string
   trim?: string
@@ -142,9 +139,10 @@ export interface BasketOptions {
 
 /** Two-handled market basket, empty or heaped with goods. */
 export function basket({ goods = 'fruit', color = PAINT.ochre, trim = PAINT.turquoise, seed = 1 }: BasketOptions = {}): Prop {
-  return still('basket', { goods, color, trim, seed }, [{ x: 0, z: 0, radius: 0.4, top: 0.45 }], (a) => buildBasket(a.fine(), {}, goods, color, trim, seed))
+  return still('basket', { goods, color, trim, seed }, [{ x: 0, z: 0, radius: 0.34, top: 0.5 }], (a) => buildBasket(a.fine(), {}, goods, color, trim, seed))
 }
 
+/** A filled basket as part of something bigger. */
 export function buildBasket(a: Assembly, fit: Fit, goods: Goods | null, color: string, trim: string, seed: number): void {
   const p = a.within(fit)
   p.add(thrown(BASKET, 22), color, WICKER)
@@ -188,10 +186,10 @@ const BUCKET: ReadonlyArray<readonly [number, number]> = [[0, 0], [0.19, 0], [0.
 
 /** Well bucket; when it is full the handle stands ready. */
 export function bucket({ full = true, color = PAINT.wood, trim = PAINT.coral }: { full?: boolean; color?: string; trim?: string } = {}): Prop {
-  return still('bucket', { full, color, trim }, [{ x: 0, z: 0, radius: 0.25, top: 0.43 }], (a) => {
+  return still('bucket', { full, color, trim }, [], (a) => {
     a.add(thrown(BUCKET, 20, 0.6), color, { pattern: 'plank', scale: 0.1 })
-    a.add(band(BUCKET.slice(0, 4), 0.06, 0.13, 0.012, 20), trim, CLOTH)
-    a.add(band(BUCKET.slice(0, 4), 0.3, 0.37, 0.012, 20), trim, CLOTH)
+    a.add(band(BUCKET.slice(0, 4), 0.06, 0.13, 0.012, 20), trim)
+    a.add(band(BUCKET.slice(0, 4), 0.3, 0.37, 0.012, 20), trim)
     for (const s of [-1, 1]) a.add(board(0.05, 0.13, 0.08), PAINT.iron, FLAT, { at: [s * 0.255, 0.4, 0] })
     const handle = a.within({ at: [0, 0.42, 0], turn: [full ? 0.12 : 1.72, 0, 0] })
     handle.add(tube(arc(0, 0, 0.26, Math.PI, 0, 14).map(([x, y]) => [x, y * 1.05, 0] as const), 0.018, 6), PAINT.iron)
@@ -200,6 +198,7 @@ export function bucket({ full = true, color = PAINT.wood, trim = PAINT.coral }: 
   })
 }
 
+/** How full a bowl is and of what colour. */
 export interface BowlOptions {
   /** How full, 0..1. */
   fill?: number
@@ -210,7 +209,7 @@ export interface BowlOptions {
 /** Serving bowl; `fill` is readable from across a room. */
 export function bowl({ fill = 0.6, color = PAINT.azure, contents = PAINT.gold }: BowlOptions = {}): Prop {
   const inner = (y: number): number => 0.09 + 0.2 * Math.pow(Math.min(1, y / 0.2), 0.55)
-  return still('bowl', { fill, color, contents }, [{ x: 0, z: 0, radius: 0.32, top: 0.24 }], (a) => {
+  return still('bowl', { fill, color, contents }, [], (a) => {
     a.add(thrown([[0, 0], [0.14, 0], [0.13, 0.03], [0.2, 0.06], [0.29, 0.14], [0.325, 0.24]], 26), color)
     a.add(thrown([[0.325, 0.24], [0.3, 0.24], [0.27, 0.15], [0.17, 0.075], [0, 0.06]], 26), PAINT.bone)
     a.add(hoop(0.312, 0.018, 6, 26), PAINT.gold, FLAT, { at: [0, 0.24, 0] })
