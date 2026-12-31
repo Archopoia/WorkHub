@@ -113,7 +113,6 @@ export const vergerHaut: ExampleHouse = {
         },
       ],
       level: 2,
-      minutes: 50,
       needs: [
         {
           facet: 'flexibility',

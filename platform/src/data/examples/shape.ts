@@ -35,8 +35,6 @@ export interface ExampleJob {
   /** The first hour, what is dull, what goes wrong most often. */
   ordinaryDay: readonly [Text, Text, Text]
   level: 1 | 2 | 3
-  /** The longest quest this House asks for, where it is more than the usual. A quest of three places has a night in the middle and can be played on two days. */
-  minutes?: number
   needs: readonly ExampleNeed[]
   unseen: readonly Text[]
   dayOne: readonly Text[]

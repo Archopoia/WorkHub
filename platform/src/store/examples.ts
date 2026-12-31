@@ -31,7 +31,7 @@ export function exampleOffers(places: readonly PlaceCard[], now: string): Offer[
   const all = EXAMPLE_HOUSES.flatMap((house) => house.jobs.map((job) => ({ house, job })))
   return all.flatMap(({ house, job }, i): Offer[] => {
     const wanted = job.needs.map(({ facet, task, main = false, reason = null }): Need => ({ facet: standsFor(facet), task, main, reason }))
-    const { stops, nightAfter, minutes, coverage } = assemble(wanted, job.level, { places, near, minutes: job.minutes })
+    const { stops, nightAfter, minutes, coverage } = assemble(wanted, job.level, { places, near })
     if (stops.length === 0) return []
     const story = storyFor({ front: house.front, stops }, taken)
     taken.push(story)

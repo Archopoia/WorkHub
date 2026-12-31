@@ -2,6 +2,7 @@ import { said, type Phrase } from '@/core/schema'
 import { propose, type Understood } from '@/hiring/brief'
 import { sourceOf } from '@/hiring/roles'
 import { plural, trIn, type Lang, type Text } from '@/i18n/text'
+import { SKILLS_AT_MOST } from '@/quests/model'
 import { domain, DOMAIN_IDS, facet, type DomainId, type FacetId } from '@/science/taxonomy'
 
 /**
@@ -51,13 +52,13 @@ const T = {
   greeting: { en: 'What will this person do? Describe a normal day in three sentences.', fr: 'Que fera cette personne ? Décrivez une journée normale en trois phrases.' },
   one: { en: 'Your text speaks of one skill. Does the job really need it?', fr: 'Votre texte parle d’une compétence. Le poste la demande-t-il vraiment ?' },
   several: { en: 'Your text speaks of these skills. Which ones can the job not do without?', fr: 'Votre texte parle de ces compétences. Desquelles le poste ne peut-il pas se passer ?' },
-  many: { en: 'Your text speaks of {n} skills. Which four matter most?', fr: 'Votre texte parle de {n} compétences. Quelles sont les quatre qui comptent le plus ?' },
+  many: { en: 'Your text speaks of {n} skills. Which two or three matter most?', fr: 'Votre texte parle de {n} compétences. Quelles sont les deux ou trois qui comptent le plus ?' },
   oneMore: { en: 'Now your text speaks of one more skill. Does the job really need it?', fr: 'Votre texte parle maintenant d’une compétence de plus. Le poste la demande-t-il vraiment ?' },
   severalMore: { en: 'Now your text speaks of {n} more skills. Which ones can the job not do without?', fr: 'Votre texte parle maintenant de {n} compétences de plus. Desquelles le poste ne peut-il pas se passer ?' },
   titleOnly: { en: 'From the title alone, these skills often stand out in this job. Which ones does yours need?', fr: 'D’après le seul intitulé, ces compétences ressortent souvent dans ce métier. Lesquelles votre poste demande-t-il ?' },
   mixed: { en: 'The first one is in your text, the others often stand out in this job. Which ones does yours need?', fr: 'La première est dans votre texte, les autres ressortent souvent dans ce métier. Lesquelles votre poste demande-t-il ?' },
   often: { en: 'Often stands out for “{job}”. Source: {source}.', fr: 'Ressort souvent pour « {job} ». Source : {source}.' },
-  tooMany: { en: 'A quest shows four skills at most. Which ones can wait for the interview?', fr: 'Une quête montre quatre compétences au plus. Lesquelles peuvent attendre l’entretien ?' },
+  tooMany: { en: 'A quest shows three skills at most. Which ones can wait for the interview?', fr: 'Une quête montre trois compétences au plus. Lesquelles peuvent attendre l’entretien ?' },
   task: { en: 'Which task needs “{skill}”? People who apply will read your sentence.', fr: 'Quelle tâche demande « {skill} » ? Les personnes qui postulent liront votre phrase.' },
   nothing: { en: 'No skill in these words yet. What comes closest to the work?', fr: 'Ces mots ne parlent encore d’aucune compétence. Qu’est-ce qui se rapproche le plus du travail ?' },
   near: { en: 'This sentence did not lead to a skill. Is it about one of these?', fr: 'Cette phrase n’a mené à aucune compétence. Parle-t-elle de l’une de celles-ci ?' },
@@ -152,8 +153,6 @@ export function remarks(understood: Understood, before: Understood | null = null
 
 /** As many skills as one need to choose from. The rest of a long advert is not worth a fifth bubble. */
 const OFFERS_AT_MOST = 8
-/** A job has at most four needs. */
-const NEEDS_AT_MOST = 4
 
 const COUNT: Record<Lang, readonly string[]> = {
   en: ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'],
@@ -183,12 +182,12 @@ function nextList(understood: Understood, settled: Settled): Turn | null {
   if (offers.length === 0) return null
 
   const again = seen.length > 0
-  const say = usual.length > 0 ? (named.length > 0 ? T.mixed : T.titleOnly) : named.length === 1 ? (again ? T.oneMore : T.one) : again ? T.severalMore : named.length > NEEDS_AT_MOST ? T.many : T.several
+  const say = usual.length > 0 ? (named.length > 0 ? T.mixed : T.titleOnly) : named.length === 1 ? (again ? T.oneMore : T.one) : again ? T.severalMore : named.length > SKILLS_AT_MOST ? T.many : T.several
   return { kind: 'skills', say: trIn(lang, say, { n: COUNT[lang][named.length] ?? named.length }), offers }
 }
 
-/** With three skills the picture is clear. Before that, a sentence nobody could read is worth a question. */
-const ENOUGH = 3
+/** With two skills the picture is clear. Before that, a sentence nobody could read is worth a question. */
+const ENOUGH = 2
 const GUESSES_AT_MOST = 3
 
 /** Asks about the next sentence that led nowhere. Null when none is left, or when all it could be about has been decided. */
@@ -213,7 +212,7 @@ export function ask(understood: Understood, settled: Settled): Turn {
   const { needs, meant } = settled
   const list = nextList(understood, settled)
   if (list) return list
-  const open = needs.length < NEEDS_AT_MOST ? understood.asks.find((a) => !meant.includes(a.words) && !a.choices.some((c) => needs.some((n) => n.facet === c.facet))) : undefined
+  const open = needs.length < SKILLS_AT_MOST ? understood.asks.find((a) => !meant.includes(a.words) && !a.choices.some((c) => needs.some((n) => n.facet === c.facet))) : undefined
   if (open) {
     const offers = open.choices.map((c): Offer => ({ facet: c.facet, name: trIn(lang, facet(c.facet).name), because: trIn(lang, c.text), task: null }))
     return { kind: 'meaning', say: trIn(lang, open.question), about: open.words, offers }
@@ -221,7 +220,7 @@ export function ask(understood: Understood, settled: Settled): Turn {
   const unread = nextUnread(understood, settled)
   if (unread) return unread
   if (needs.length === 0) return directions(lang, settled.seen.length > 0 ? T.unticked : T.nothing, null)
-  if (needs.length > NEEDS_AT_MOST) {
+  if (needs.length > SKILLS_AT_MOST) {
     const offers = needs.map((n): Offer => ({ facet: n.facet, name: trIn(lang, facet(n.facet).name), because: trIn(lang, facet(n.facet).definition), task: n.task === null ? null : said(n.task, lang) }))
     return { kind: 'too-many', say: trIn(lang, T.tooMany), offers }
   }

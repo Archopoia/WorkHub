@@ -46,7 +46,6 @@ export const lift: ExampleJob = {
     },
   ],
   level: 2,
-  minutes: 40,
   needs: [
     { facet: 'cause', main: true, task: { en: 'Finds out why a lift has stopped before starting it again.', fr: 'Trouve pourquoi une installation s’est arrêtée avant de la remettre en marche.' } },
     {

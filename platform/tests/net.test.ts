@@ -151,7 +151,7 @@ describe('a job in a link', () => {
   })
 
   it('is short enough for any mail program when a job is written in one language, and fits into a file when it is written in two', () => {
-    expect(jobLink(dairy, milkRound, base).length).toBe(1388)
+    expect(jobLink(dairy, milkRound, base).length).toBe(1343)
     // Complete jobs of many trades, by somebody who did not have links in mind.
     const offers = exampleOffers(PLACES, NOW).map(({ house, job }) => ({ house: { ...house, key: dairy.key }, job }))
     const lengths = (['en', 'fr'] as const).flatMap((lang) => offers.map(({ house, job }) => jobLink(House.parse(spokenIn(lang, house)), Job.parse(spokenIn(lang, job)), base).length))

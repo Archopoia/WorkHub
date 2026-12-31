@@ -55,21 +55,21 @@ describe('the interview kit', () => {
 })
 
 describe('the first draft of an interview', () => {
-  it('asks twice about main skills, once about the others and once about everything the quest cannot show', () => {
+  it('asks twice about every skill where there is room, and once about everything the quest cannot show', () => {
     const guide = draftGuide(milkRound)
     expect(Guide.parse(guide)).toEqual(guide)
-    expect(guide.questions.map((q) => q.id)).toEqual(['cause.past', 'cause.situation', 'sequencing.past', 'sequencing.situation', 'briefing.past', 'precision.past', 'unseen.1', 'unseen.2', 'unseen.3'])
-    expect(guide.questions.map((q) => q.weight)).toEqual([2, 2, 2, 2, 1, 1, 1, 1, 1])
+    expect(guide.questions.map((q) => q.id)).toEqual(['cause.past', 'cause.situation', 'sequencing.past', 'sequencing.situation', 'briefing.past', 'briefing.situation', 'unseen.1', 'unseen.2', 'unseen.3'])
+    expect(guide.questions.map((q) => q.weight)).toEqual([2, 2, 1, 1, 1, 1, 1, 1, 1])
     // 3 to say hello, 9 times 4, 4 for the two moments, 5 for the person's own questions.
     expect(guide).toMatchObject({ lockedOn: null, minutes: 48 })
     expect(guide.questions[0]?.ask).toEqual(kit.skills.cause.past)
     expect(guide.questions[1]?.anchors).toEqual(kit.skills.cause.anchors)
   })
 
-  it('takes 40 minutes for three skills and 48 for four, as the kit was planned', () => {
-    const four = [need('cause', true), need('briefing'), need('precision'), need('ideas')]
-    expect(draftGuide({ needs: four.slice(0, 3), unseen: ['Le permis C'] }).minutes).toBe(40)
-    expect(draftGuide({ needs: four, unseen: ['Le permis C'] }).minutes).toBe(48)
+  it('takes 40 minutes for three skills, as the kit was planned, and 32 for two', () => {
+    const three = [need('cause', true), need('briefing'), need('precision')]
+    expect(draftGuide({ needs: three, unseen: ['Le permis C'] }).minutes).toBe(40)
+    expect(draftGuide({ needs: three.slice(0, 2), unseen: ['Le permis C'] }).minutes).toBe(32)
     expect([1, 7, 9, 12].map(minutesFor)).toEqual([16, 40, 48, 60])
   })
 

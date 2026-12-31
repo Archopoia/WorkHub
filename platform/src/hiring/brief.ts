@@ -7,6 +7,7 @@ import { readClause, speaks, type Clue, type Kind, type Place, type Reading } fr
 import type { Unshown } from '@/hiring/words-limits'
 import { clausesOf, foreignSentences, languageOf, sentencesOf, wordsOf, type Clause, type Stretch, type Word } from '@/hiring/words-text'
 import { trBoth, type Lang, type Text } from '@/i18n/text'
+import { SKILLS_AT_MOST } from '@/quests/model'
 import { FACETS, facet as facetOf, type DomainId, type FacetId } from '@/science/taxonomy'
 
 /**
@@ -320,17 +321,16 @@ function experienceIn(reads: readonly Read[], quote: Quote): Experience | null {
   return best ? { level: best.level, words: quote(best) } : null
 }
 
-const AT_MOST = 4
 /** Two skills of one direction tell much the same story, so a third needs a strong case. */
 const SAME_DIRECTION = 2
 const STRONG_CASE = 0.9
 
 /**
- * The skills to put forward, strongest first: two main ones and up to two more. A record that
+ * The skills to put forward, strongest first, as many as a quest can show. A record that
  * names every skill comes from a job on file; there, skills that only some jobs consist of are left
  * out. A shorter one comes from a text, and what it names it has called for.
  */
-export function suggest(weights: Partial<Record<FacetId, number>>, most: number = AT_MOST): FacetId[] {
+export function suggest(weights: Partial<Record<FacetId, number>>, most: number = SKILLS_AT_MOST): FacetId[] {
   const onFile = FACETS.every((f) => weights[f.id] !== undefined)
   const strongest = new Map<FacetId, number>()
   for (const { id, offer, mergedWith } of FACETS) {
@@ -356,7 +356,7 @@ export function suggest(weights: Partial<Record<FacetId, number>>, most: number 
  * What to put before the person who writes: skills their own words name, and, apart from them,
  * skills that often stand out in the job they named. The second list is only ever shown with its source.
  */
-export function propose({ facets, role, notNeeded }: Pick<Understood, 'facets' | 'role' | 'notNeeded'>, most: number = AT_MOST): { named: FacetId[]; usual: FacetId[] } {
+export function propose({ facets, role, notNeeded }: Pick<Understood, 'facets' | 'role' | 'notNeeded'>, most: number = SKILLS_AT_MOST): { named: FacetId[]; usual: FacetId[] } {
   const named = suggest(Object.fromEntries(facets.map((f) => [f.facet, f.weight])), most)
   const usual = role ? suggest(role.role.weights, most + named.length + notNeeded.length).filter((id) => !named.includes(id) && !notNeeded.includes(id)) : []
   return { named, usual: usual.slice(0, most) }

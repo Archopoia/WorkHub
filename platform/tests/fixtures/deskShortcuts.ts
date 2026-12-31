@@ -221,7 +221,7 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
   },
   lockedAlready: { tries: (life) => [lockGuide(life.at('locked').desk, MAUDE.name, at('02-19'))] },
   slot: { says: { slot: on('[A machine, a report or a service]', '[Une machine, un rapport ou un service]') }, tries: (life) => [lockGuide(life.at('movedUp').desk, MAUDE.name, at('02-19'))] },
-  noQuestionFor: { says: { need: facet('precision').name }, tries: (life) => [lockGuide(after(life.at('locked').desk, (d) => writeGuide(d, d.guide.questions.filter((q) => q.about !== 'precision'))), MAUDE.name, at('02-19'))] },
+  noQuestionFor: { says: { need: facet('briefing').name }, tries: (life) => [lockGuide(after(life.at('locked').desk, (d) => writeGuide(d, d.guide.questions.filter((q) => q.about !== 'briefing'))), MAUDE.name, at('02-19'))] },
   unseenFirst: { says: { n: 3 }, tries: (life) => [lockGuide(after(life.at('locked').desk, (d) => writeGuide(d, d.guide.questions.filter((q) => q.id !== 'unseen.2'))), MAUDE.name, at('02-19'))] },
   anchors: {
     says: { ask: 'Montrez-nous comment vous répartissez trois camions.' },

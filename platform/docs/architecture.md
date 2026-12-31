@@ -21,7 +21,8 @@ One word per thing, in code, in tests and in conversation.
 | Road | a quest dealt to one person: every form drawn and sealed before the first step | instance |
 | Deal, Form | how a station is dealt (seed, band, family), and what comes out | level |
 | Visit | one person at one station, once | session, attempt |
-| Evidence, Fact, Moment | successes out of chances; a counted sentence; a small scene without a number | score |
+| Evidence, Fact, Moment | successes out of chances; a counted sentence, with its count; a small scene without a number | score |
+| Echo | the one thing somebody did at a place that comes back at the camp and in the letter. Never whether it was right | highlight |
 | Candidacy | an application on the applicant's side | |
 | Application, Desk | an application on the House's side, and the job it lies on | pipeline, ATS |
 | Card, Dossier | what was seen of one skill; everything that travels to the House, sealed | report, profile |
@@ -108,6 +109,8 @@ Data that crosses a border is checked with the zod schema of its model: `quests/
 ## The compass, the land and the quests
 
 The eight domains are the eight directions. A place lies in the direction of the skills it speaks about, a job's spring in the direction of what the job needs (`taxonomy.direction`). The order round the compass is a map convention and claims nothing about how skills are related.
+
+**A quest asks for two skills, three at most, at no more than three places, in 45 minutes at most, or 35 for a single skill** (`SKILLS_AT_MOST` and `PLACES_AT_MOST` in `quests/model.ts`, `TIME` in `quests/assemble.ts`). The skill that matters most is looked at in two places. Every further place has to earn its minutes, and a House can ask for a shorter quest, never for a longer one. Each stop says what it is asked `about`; a House hears about that and nothing else. With three places night falls after the second, and the quest can be put down there until another day.
 
 The land is drawn once (`data/land.json`, by `tools/plan-land.ts`): 22 places for 14 stations, 32 springs, and one dry river joining everything. **The river is the node graph of all quests.** Publishing a job picks a free spring and a course through its stops along the river (`world/land.course`). Quests of different Houses share stretches and places wherever they can:
 

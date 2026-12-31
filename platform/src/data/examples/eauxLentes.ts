@@ -117,7 +117,6 @@ export const eauxLentes: ExampleHouse = {
         },
       ],
       level: 3,
-      minutes: 40,
       needs: [
         {
           facet: 'judgement',

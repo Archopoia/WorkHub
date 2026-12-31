@@ -857,7 +857,6 @@ describe('an application that comes in', () => {
       { ...cards[0], seen: seen('caravan'), silent: added(cause.silent, trBoth(NOTE.placeDiffers, { place: name('cistern') })) },
       { ...cards[1], status: 'set-aside', because: NOTE.countDiffers, seen: [], silent: NOTE.empty, otherwise: null },
       { ...cards[2], silent: added(briefing.silent, trBoth(NOTE.notCounted, { place: name('herald') })) },
-      { facet: 'precision', task: milkRound.needs[3]?.task, status: 'not-measured', because: NOTE.noCard, seen: [], silent: NOTE.empty, otherwise: null, rung: 'E0', remark: null },
     ])
     expect(back.moments.map((m) => m.text.en)).toEqual(['B'])
   })
@@ -865,11 +864,11 @@ describe('an application that comes in', () => {
   it('brings one card for each skill of the job, in its order, and none about anything else', () => {
     const [first] = notesBy('awa').cards
     if (!first) throw new Error('a card is needed')
-    const cards = [...notesBy('awa').cards.toReversed().slice(0, 3), { ...first, facet: 'vigilance' as const }]
+    const cards = [...notesBy('awa').cards.toReversed().slice(0, 2), { ...first, facet: 'vigilance' as const }]
     const moments: Moment[] = [{ facet: 'vigilance', station: 'cistern', tone: 'strong', text: { en: 'A', fr: 'A' } }]
     const back = last(after(desk, (d) => receive(d, { ...nora(), cards, moments }, counted, at('02-14'))))
-    expect(back.cards.map((c) => c.facet)).toEqual(['cause', 'sequencing', 'briefing', 'precision'])
-    expect(back.cards[0]?.because).toEqual(NOTE.noCard)
+    expect(back.cards.map((c) => c.facet)).toEqual(['cause', 'sequencing', 'briefing'])
+    expect(back.cards[0]).toEqual({ facet: 'cause', task: milkRound.needs[0]?.task, status: 'not-measured', because: NOTE.noCard, seen: [], silent: NOTE.empty, otherwise: null, rung: 'E0', remark: null })
     expect(back.moments).toEqual([])
   })
 
@@ -939,7 +938,7 @@ describe('a letter', () => {
     const letter = allowed(letterTo(life.at('invited').desk, idFor('awa')))
     expect(letter).toMatchObject({ kind: 'invited', on: at('02-19'), words: MEETING_PLACE, quest: null, reviewUntil: null })
     expect(letter.meeting).toMatchObject({ on: at('02-22'), minutes: 48, with: 'Maude Corminboeuf et Yvan Pasquier' })
-    expect(letter.meeting?.topics.map((t) => t.fr)).toEqual([...(['cause', 'sequencing', 'briefing', 'precision'] as const).map((id) => facet(id).name.fr), ...milkRound.unseen])
+    expect(letter.meeting?.topics.map((t) => t.fr)).toEqual([...(['cause', 'sequencing', 'briefing'] as const).map((id) => facet(id).name.fr), ...milkRound.unseen])
     // The two moments are the ones that the House sees after its last rating, unless a place has been stopped since.
     expect(letter.meeting?.moments).toHaveLength(2)
     expect(letter.meeting?.moments).toEqual(allowed(momentsOf(life.at('rated').desk, idFor('awa'), MAUDE.name)))

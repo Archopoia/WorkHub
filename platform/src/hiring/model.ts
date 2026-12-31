@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { Both, Day, idOf, Instant, Phrase } from '@/core/schema'
-import { DealSchema, Quest } from '@/quests/model'
+import { DealSchema, Quest, SKILLS_AT_MOST } from '@/quests/model'
 import { STATION_IDS } from '@/science/evidence'
 import { RUNGS } from '@/science/rungs'
 import { FACET_IDS } from '@/science/taxonomy'
@@ -106,7 +106,7 @@ export const Job = z.object({
   ordinaryDay: z.tuple([Phrase, Phrase, Phrase]),
   /** 1 a first job, 2 some experience, 3 a lot. Decides how demanding the places are, for everybody alike. */
   level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  needs: z.array(Need).min(1).max(4),
+  needs: z.array(Need).min(1).max(SKILLS_AT_MOST),
   /** Things the job needs and no quest can show. Each becomes a question in the interview. */
   unseen: z.array(Phrase).max(8),
   /** What must be true on the first day. Shown before anybody plays; never an automatic refusal. */
@@ -164,7 +164,7 @@ export const Dossier = z.object({
   answers: z.array(z.object({ question: z.string(), text: z.string().max(3000) })),
   /** For each fact of the first day: true, or something to talk about. */
   dayOne: z.array(z.object({ fact: Phrase, answer: z.enum(['yes', 'talk']), words: z.string().max(400) })),
-  cards: z.array(Card).min(1).max(4),
+  cards: z.array(Card).min(1).max(SKILLS_AT_MOST),
   /** Everybody has the same number of moments at hand; which ones are used is decided after the last rating. */
   moments: z.array(Moment),
   proof: z.array(Proof),

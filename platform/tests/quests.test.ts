@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { createRng, type Rng } from '@/core/rng'
 import roles from '@/data/roles.json'
 import { FRONT_IDS } from '@/hiring/model'
-import type { Text } from '@/i18n/text'
+import { same, type Text } from '@/i18n/text'
 import { assemble, bearing, type Assembly, type Wish } from '@/quests/assemble'
 import { drawAtlas, redrawAtlas, type Atlas, type PlacedJob } from '@/quests/atlas'
 import { catalogue, placeCard, type PlaceCard } from '@/quests/catalogue'
 import { Quest, STORY_IDS, type StoryId } from '@/quests/model'
+import { certaintyAfter } from '@/quests/outlook'
 import { STORIES, storyFor } from '@/quests/stories'
+import { calibrationOf, declareObservables, difficultyAt, observable } from '@/science/calibration'
 import { STATION_IDS, type StationId } from '@/science/evidence'
 import { logistic } from '@/science/gaussian'
 import { facetStanding, newProfile, takeIn } from '@/science/measure'
@@ -32,7 +34,7 @@ function wish(...skills: string[]): Wish[] {
 const stations = (a: Assembly): StationId[] => a.stops.map((s) => s.station)
 const askable = FACETS.filter((f) => f.offer !== 'no' && f.report !== 'player').map((f) => f.id)
 
-function randomWishes(rng: Rng, most = 4): Wish[] {
+function randomWishes(rng: Rng, most = 3): Wish[] {
   return rng.shuffle(askable).slice(0, rng.int(1, most)).map((id) => ({ facet: id, main: rng.chance(0.4) }))
 }
 
@@ -85,37 +87,65 @@ describe('the catalogue', () => {
 })
 
 describe('putting a quest together', () => {
+  /** Only these places of the land. */
+  const only = (...ids: StationId[]): PlaceCard[] => PLACES.filter((p) => ids.includes(p.station))
+
   it('adds up the minutes as one would on paper', () => {
-    // Story 7.5, 9.5, 12, 14.5 minutes for one to four places, two minutes of first tries at each, then the places.
+    // The story takes 7.5, 9.5 or 12 minutes with one, two or three places. The first tries are part of a place.
     const one = assemble(wish('vigilance'), 2, { places: PLACES })
     expect(stations(one)).toEqual(['watch'])
-    expect(one.minutes).toBe(Math.round(7.5 + (9 + 2)))
-    const two = assemble(wish('support*', 'sharing'), 2, { places: PLACES })
-    expect([...stations(two)].sort()).toEqual(['heliograph', 'tales'])
-    expect(two.minutes).toBe(Math.round(9.5 + (12 + 2) + (6 + 2)))
-    const three = assemble(wish('sequencing', 'precision', 'cause'), 1, { places: PLACES, minutes: 45 })
+    expect(one.minutes).toBe(Math.round(7.5 + 12))
+    const two = assemble(wish('cause', 'sequencing'), 1, { places: only('cistern', 'caravan') })
+    expect([...stations(two)].sort()).toEqual(['caravan', 'cistern'])
+    expect(two.minutes).toBe(Math.round(9.5 + 9 + 10))
+    const three = assemble(wish('cause', 'sequencing', 'precision'), 1, { places: only('cistern', 'caravan', 'aqueduct') })
     expect([...stations(three)].sort()).toEqual(['aqueduct', 'caravan', 'cistern'])
-    expect(three.minutes).toBe(12 + (9 + 2) + (7 + 2) + (9 + 2))
-    const four = assemble(wish('leading', 'negotiation', 'cause', 'ideas'), 3, { places: PLACES, minutes: 90 })
-    expect([...stations(four)].sort()).toEqual(['cistern', 'crossing', 'mast', 'treaty'])
-    expect(four.minutes).toBe(Math.round(14.5 + (10 + 2) + (12 + 2) + (13 + 2) + (10 + 2)))
+    expect(three.minutes).toBe(12 + 9 + 10 + 11)
   })
 
-  it('takes a second place for a main skill, and only for a main one', () => {
-    expect(stations(assemble(wish('cause'), 2, { places: PLACES }))).toEqual(['cistern'])
-    const twice = assemble(wish('cause*'), 2, { places: PLACES })
-    expect([...stations(twice)].sort()).toEqual(['cistern', 'oasis'])
-    expect(twice.coverage).toHaveLength(1)
-    // 9.5 + 14 + 11 = 34.5 minutes just fit; with one minute less there is no second place.
-    expect(stations(assemble(wish('cause*'), 2, { places: PLACES, minutes: 34 }))).toEqual(['cistern'])
+  it('takes a second place for a main skill, and for a skill that is asked for alone', () => {
+    expect(stations(assemble(wish('cause'), 2, { places: PLACES })).sort()).toEqual(['cistern', 'oasis'])
+    // 9.5 + 12 + 11 = 32.5 minutes just fit; with less there is no second place.
+    expect(stations(assemble(wish('cause'), 2, { places: PLACES, minutes: 32.5 }))).toHaveLength(2)
+    expect(stations(assemble(wish('cause'), 2, { places: PLACES, minutes: 32 }))).toEqual(['cistern'])
+    const both = (...skills: string[]): StationId[] => stations(assemble(wish(...skills), 2, { places: only('cistern', 'oasis', 'caravan') })).sort()
+    expect(both('cause*', 'sequencing')).toEqual(['caravan', 'cistern'])
+    expect(assemble(wish('support*', 'sharing'), 2, { places: PLACES }).coverage.find((c) => c.facet === 'support')?.stations.length).toBeGreaterThanOrEqual(2)
+    // Without a main one, each of the two skills has its best place, and one of them a second one, because that place is there anyway.
+    expect(stations(assemble(wish('support', 'sharing'), 2, { places: PLACES })).sort()).toEqual(['heliograph', 'mast'])
+  })
+
+  it('keeps to 35 minutes for one skill and to 45 for more, and a House can only make it shorter', () => {
+    const rng = createRng('time')
+    for (let round = 0; round < 60; round++) {
+      const wishes = randomWishes(rng)
+      const level = rng.pick(LEVELS)
+      const skills = new Set(wishes.map((w) => facet(w.facet).mergedWith ?? w.facet)).size
+      const usual = assemble(wishes, level, { places: PLACES })
+      expect(usual.minutes).toBeLessThanOrEqual(skills > 1 ? 45 : 35)
+      expect(assemble(wishes, level, { places: PLACES, minutes: 500 })).toEqual(usual)
+      expect(assemble(wishes, level, { places: PLACES, minutes: 25 }).minutes).toBeLessThanOrEqual(25)
+    }
+  })
+
+  it('asks for more minutes only where they tell something', () => {
+    // The Mast looks at judgement too, but not much more than the Carpet does alone. Ten minutes for a hundredth are too many.
+    const places = PLACES.map((p) => (p.station === 'mast' ? { ...p, yields: () => [] } : p))
+    expect(stations(assemble(wish('negotiation', 'judgement'), 2, { places }))).toEqual(['treaty'])
+    // The same skills, and a neighbour that tells a lot about one of them.
+    const rich = PLACES.map((p) => (p.station === 'mast' ? { ...p, yields: (band: Level) => [{ observable: 'planned.treaty.3', level: band, of: 40 }] } : p))
+    expect(stations(assemble(wish('negotiation', 'judgement'), 2, { places: rich })).sort()).toEqual(['mast', 'treaty'])
   })
 
   it('says what it leaves out and why', () => {
-    expect(assemble(wish('learning', 'cause'), 2, { places: PLACES }).left).toEqual([{ facet: 'learning', why: 'no-place' }])
+    expect(assemble(wish('flexibility'), 2, { places: PLACES, without: new Set<StationId>(['caravan', 'oasis']) }).left).toEqual([{ facet: 'flexibility', why: 'no-place' }])
     expect(assemble(wish('cause'), 2, { places: PLACES, minutes: 15 })).toEqual({ stops: [], nightAfter: 0, minutes: 0, coverage: [], left: [{ facet: 'cause', why: 'no-time' }] })
-    // Support has two places close to sharing; reliability would need a third one, and 45 minutes.
-    expect(assemble(wish('support*', 'sharing', 'reliability'), 2, { places: PLACES }).left).toEqual([{ facet: 'reliability', why: 'no-time' }])
-    expect(assemble(wish('support*', 'sharing', 'reliability'), 2, { places: PLACES, minutes: 45 }).left).toEqual([])
+    // Each of the three has a place of its own, and three places do not fit into half an hour.
+    const short = assemble(wish('leading*', 'negotiation', 'ideas'), 2, { places: PLACES, minutes: 32 })
+    expect(stations(short)).toHaveLength(2)
+    expect(short.left).toHaveLength(1)
+    expect(short.left[0]?.why).toBe('no-time')
+    expect(assemble(wish('leading*', 'negotiation', 'ideas'), 2, { places: PLACES }).left).toEqual([])
     expect(assemble([], 2, { places: PLACES })).toEqual({ stops: [], nightAfter: 0, minutes: 0, coverage: [], left: [] })
   })
 
@@ -129,12 +159,12 @@ describe('putting a quest together', () => {
   it('never slips in a place that only some jobs are about', () => {
     // The watch also shows precision, the storm also shows priorities: neither comes unless somebody asks for what it is about.
     for (const level of LEVELS) {
-      expect(stations(assemble(wish('precision*', 'flexibility'), level, { places: PLACES, minutes: 120 }))).not.toContain('watch')
-      expect(stations(assemble(wish('prioritising*'), level, { places: PLACES, minutes: 120 }))).toEqual(['caravan'])
+      expect(stations(assemble(wish('precision*', 'flexibility'), level, { places: PLACES }))).not.toContain('watch')
+      expect(stations(assemble(wish('prioritising'), level, { places: PLACES }))).toEqual(['caravan'])
     }
-    expect(assemble(wish('flexibility'), 2, { places: PLACES, without: new Set<StationId>(['caravan']) }).left).toEqual([{ facet: 'flexibility', why: 'no-place' }])
-    const asked = assemble(wish('pressure', 'prioritising'), 2, { places: PLACES })
-    expect(asked.stops).toEqual([{ station: 'storm', band: 2, about: ['prioritising', 'pressure'] }])
+    const asked = assemble(wish('pressure'), 2, { places: PLACES })
+    expect(asked.stops).toEqual([{ station: 'storm', band: 2, about: ['pressure'] }])
+    expect(assemble(wish('pressure', 'prioritising'), 2, { places: PLACES }).stops.find((s) => s.station === 'storm')?.about).toEqual(['prioritising', 'pressure'])
   })
 
   it('refuses the two skills that only the player is told about, and no other', () => {
@@ -145,12 +175,12 @@ describe('putting a quest together', () => {
     }
   })
 
-  it('never holds more than six places, however much is asked and however much time there is', () => {
+  it('never holds more than three places, however much is asked and however short they are', () => {
     const everything = askable.map((id) => ({ facet: id, main: true }))
-    const a = assemble(everything, 3, { places: PLACES, minutes: Number.POSITIVE_INFINITY })
-    expect(a.stops).toHaveLength(6)
+    const places = PLACES.map((p): PlaceCard => ({ ...p, minutes: [2, 2, 2] }))
+    const a = assemble(everything, 3, { places, minutes: Number.POSITIVE_INFINITY })
+    expect(a.stops).toHaveLength(3)
     expect(a.left.length).toBeGreaterThan(0)
-    expect(Quest.safeParse({ story: 'bell', stops: a.stops, nightAfter: a.nightAfter, minutes: a.minutes }).success).toBe(true)
   })
 
   it('asks about two skills as one while nobody can tell them apart', () => {
@@ -162,85 +192,90 @@ describe('putting a quest together', () => {
   })
 
   it('prefers a place for the skill itself to one for a skill it stands for', () => {
-    // The Steps are built for systems, which stands under causes until a pilot separates the two. They are shorter, and still come second.
-    for (const level of LEVELS) expect(stations(assemble(wish('cause', 'sequencing'), level, { places: PLACES, minutes: 60 })).sort()).toEqual(['caravan', 'cistern'])
-    expect(stations(assemble(wish('cause', 'resources'), 2, { places: PLACES, minutes: 60 })), 'one place that shows both is enough').toEqual(['oasis'])
+    // The Melon Tree is built for systems, which stands under causes until a pilot separates the two. It says less about causes.
+    for (const level of LEVELS) expect(stations(assemble(wish('cause', 'sequencing'), level, { places: PLACES })).sort()).toEqual(['caravan', 'cistern'])
   })
 
-  it('prefers places that open quests use, where nothing else speaks against it', () => {
-    // Judgement is touched on by four places. Alone, the shortest of those that tell most wins; a neighbour wins over that.
-    const alone = stations(assemble(wish('judgement'), 2, { places: PLACES }))
-    for (const id of ['aqueduct', 'treaty', 'heliograph', 'mast'] as const) expect(stations(assemble(wish('judgement'), 2, { places: PLACES, near: new Set([id]) }))).toEqual([id])
-    expect(alone).toHaveLength(1)
-    // But a neighbour is no reason for a longer quest or for a place that is less about the skill.
-    expect(stations(assemble(wish('precision'), 2, { places: PLACES, near: new Set<StationId>(['herald']) }))).toEqual(['aqueduct'])
+  it('prefers places that open quests use, where nothing much speaks against it', () => {
+    /** Three places that tell the same in the same time. */
+    const alike = PLACES.filter((p) => ['aqueduct', 'crossing', 'spans'].includes(p.station)).map((p): PlaceCard => ({ ...p, claims: { sequencing: 1 }, minutes: [10, 10, 10], yields: (level) => [{ observable: 'planned.caravan.0', level, of: 14 }] }))
+    const first = (places: PlaceCard[], ...near: StationId[]): StationId[] => stations(assemble(wish('sequencing', 'cause'), 2, { places: [...places, ...only('cistern')], near: new Set(near), minutes: 35 })).filter((id) => id !== 'cistern')
+    expect(first(alike)).toHaveLength(1)
+    for (const id of ['aqueduct', 'crossing', 'spans'] as const) expect(first(alike, id)).toEqual([id])
+    // But a neighbour is no reason for a place that tells much less.
+    const poor = alike.map((p) => (p.station === 'spans' ? { ...p, yields: (level: Level) => [{ observable: 'planned.caravan.0', level, of: 1 }] } : p))
+    expect(first(poor, 'spans')).not.toEqual(['spans'])
   })
 
   it('stays away from places that rest', () => {
-    const a = assemble(wish('support*'), 2, { places: PLACES, without: new Set<StationId>(['tales']), minutes: 45 })
+    const a = assemble(wish('support'), 2, { places: PLACES, without: new Set<StationId>(['tales']) })
     expect([...stations(a)].sort()).toEqual(['heliograph', 'mast'])
   })
 
   it('finds the best set there is, checked against every set', () => {
-    const story = [0, 7.5, 9.5, 12, 14.5, 17, 19.5]
     const speaks = (p: PlaceCard, id: FacetId): number => (id === 'cause' ? Math.max(p.claims.cause ?? 0, p.claims.systems ?? 0) : (p.claims[id] ?? 0))
     const rng = createRng('every set')
-    let several = 0
-    for (let round = 0; round < 160; round++) {
+    const known = new Map<string, (id: FacetId) => number>()
+    const surely = (set: readonly PlaceCard[], level: Level): ((id: FacetId) => number) => {
+      const key = `${level} ${set.map((p) => p.station).join(' ')}`
+      const sure = known.get(key) ?? certaintyAfter(set, level)
+      known.set(key, sure)
+      return sure
+    }
+    let weighed = 0
+    for (let round = 0; round < 120; round++) {
       const wishes = randomWishes(rng)
       const level = rng.pick(LEVELS)
-      const minutes = rng.pick([20, 28, 35, 45, 60, 90])
+      const minutes = rng.pick([20, 28, 35, 45, 90])
       const near = new Set(rng.shuffle(PLACES).slice(0, rng.int(0, 5)).map((p) => p.station))
       const without = new Set(rng.shuffle(PLACES).slice(0, rng.int(0, 3)).map((p) => p.station))
-      // One skill for the two that cannot be told apart, main if either is.
+      // One skill for the two that cannot be told apart, main if either is. A skill alone is the main one.
       const needs = new Map<FacetId, boolean>()
       for (const w of wishes) needs.set(w.facet === 'systems' ? 'cause' : w.facet, w.main || (needs.get(w.facet === 'systems' ? 'cause' : w.facet) ?? false))
+      if (needs.size === 1) for (const id of needs.keys()) needs.set(id, true)
+      const room = Math.min(minutes, needs.size > 1 ? 45 : 35)
+      const at = (p: PlaceCard): number => p.minutes[([0, 1, 2] as const)[level - 1] ?? 0]
+      const length = (set: readonly PlaceCard[]): number => set.reduce((t, p) => t + at(p), [0, 7.5, 9.5, 12][set.length] ?? 999)
       const open = PLACES.filter((p) => !without.has(p.station) && (p.station !== 'watch' || needs.has('vigilance')) && (p.station !== 'storm' || needs.has('pressure')) && [...needs.keys()].some((id) => speaks(p, id) > 0))
       let left: PlaceCard[][] = []
       for (let bits = 0; bits < 2 ** open.length; bits++) {
         const set = open.filter((_, i) => bits & (1 << i))
-        if (set.length <= 6 && set.reduce((t, p) => t + 2 + p.minutes[([0, 1, 2] as const)[level - 1] ?? 0], story[set.length] ?? 999) <= minutes) left.push(set)
+        if (set.length <= 3 && length(set) <= room) left.push(set)
       }
       const count = (set: PlaceCard[], times: number, mainOnly: boolean): number => [...needs].filter(([id, main]) => (main || !mainOnly) && set.filter((p) => speaks(p, id) > 0).length >= times).length
       // One reason after the other, each time keeping only the best.
-      const reasons: Array<(set: PlaceCard[]) => number> = [
-        (set) => count(set, 1, true),
-        (set) => count(set, 1, false),
-        (set) => count(set, 2, true),
-        (set) => [...needs.keys()].reduce((t, id) => t + Math.max(0, ...set.map((p) => speaks(p, id))), 0),
-        (set) => -set.length,
-        (set) => set.filter((p) => near.has(p.station)).length,
-        (set) => [...needs.keys()].reduce((t, id) => t + Math.max(0, ...set.map((p) => p.claims[id] ?? 0)), 0),
-      ]
-      for (const reason of reasons) {
+      for (const reason of [(set: PlaceCard[]) => count(set, 1, true), (set: PlaceCard[]) => count(set, 1, false), (set: PlaceCard[]) => count(set, 2, true)]) {
         const top = Math.max(...left.map(reason))
         left = left.filter((set) => reason(set) === top)
       }
-      // What is still equal is told apart by how much the sets are expected to tell, in whole hundredths, and then by their length.
-      let alone = left.map((set) => assemble(wishes, level, { places: set, minutes, near }))
-      if (alone.length > 1) several++
-      for (const reason of [(a: Assembly) => Math.round(a.coverage.reduce((t, c) => t + 100 * c.certainty, 0)), (a: Assembly) => -a.minutes]) {
-        const top = Math.max(...alone.map(reason))
-        alone = alone.filter((a) => reason(a) === top)
+      // Then what it is expected to tell, a main skill counting double, against a hundredth for every minute; shared places cost half.
+      const worth = (set: readonly PlaceCard[]): number => {
+        const sure = surely(set, level)
+        const told = [...needs].reduce((t, [id, main]) => t + (set.some((p) => speaks(p, id) > 0) ? (main ? 2 : 1) * sure(id) : 0), 0)
+        return told - 0.01 * (length(set) - set.reduce((t, p) => t + (near.has(p.station) ? at(p) / 2 : 0), 0))
       }
+      if (left.length > 1) weighed++
       const found = assemble(wishes, level, { places: PLACES, minutes, near, without })
-      expect(alone.map((a) => [...stations(a)].sort().join(' ')), JSON.stringify({ wishes, level, minutes })).toContain([...stations(found)].sort().join(' '))
+      const mine = PLACES.filter((p) => stations(found).includes(p.station))
+      expect(left.map((set) => set.map((p) => p.station).sort().join(' ')), JSON.stringify({ wishes, level, minutes })).toContain([...stations(found)].sort().join(' '))
+      expect(worth(mine), JSON.stringify({ wishes, level, minutes })).toBeGreaterThan(Math.max(...left.map(worth)) - 0.0011)
     }
-    expect(several, 'the cases should include ties').toBeGreaterThan(10)
+    expect(weighed, 'the cases should include sets that have to be weighed').toBeGreaterThan(40)
   })
 
   it('takes the place that tells more, and the shorter one when both tell the same', () => {
     /** Two places built for the same skill, which differ only in how many chances they give and in how long they take. */
     const winner = (crossing: { chances: number; minutes: number }, spans: { chances: number; minutes: number }): StationId[] =>
-      stations(assemble(wish('persistence'), 2, {
+      stations(assemble(wish('sequencing'), 2, {
+        minutes: 20,
         places: Object.entries({ crossing, spans }).flatMap(([id, { chances, minutes }]) =>
-          PLACES.filter((p) => p.station === id).map((p): PlaceCard => ({ ...p, claims: { persistence: 1 }, minutes: [minutes, minutes, minutes], yields: (level) => [{ observable: 'planned.spans.0', level, of: chances }] })),
+          PLACES.filter((p) => p.station === id).map((p): PlaceCard => ({ ...p, claims: { sequencing: 1 }, minutes: [minutes, minutes, minutes], yields: (level) => [{ observable: 'planned.caravan.0', level, of: chances }] })),
         ),
       }))
-    expect(winner({ chances: 12, minutes: 10 }, { chances: 4, minutes: 8 })).toEqual(['crossing'])
-    expect(winner({ chances: 4, minutes: 8 }, { chances: 12, minutes: 10 })).toEqual(['spans'])
-    expect(winner({ chances: 12, minutes: 8 }, { chances: 12, minutes: 10 })).toEqual(['crossing'])
-    expect(winner({ chances: 12, minutes: 10 }, { chances: 12, minutes: 8 })).toEqual(['spans'])
+    expect(winner({ chances: 14, minutes: 10 }, { chances: 4, minutes: 8 })).toEqual(['crossing'])
+    expect(winner({ chances: 4, minutes: 8 }, { chances: 14, minutes: 10 })).toEqual(['spans'])
+    expect(winner({ chances: 14, minutes: 8 }, { chances: 14, minutes: 10 })).toEqual(['crossing'])
+    expect(winner({ chances: 14, minutes: 10 }, { chances: 14, minutes: 8 })).toEqual(['spans'])
   })
 
   it('gives the same quest whatever the order of wishes and places', () => {
@@ -248,7 +283,7 @@ describe('putting a quest together', () => {
     for (let round = 0; round < 40; round++) {
       const wishes = randomWishes(rng)
       const level = rng.pick(LEVELS)
-      const minutes = rng.pick([35, 45, 60])
+      const minutes = rng.pick([25, 35, 45])
       const first = assemble(wishes, level, { places: PLACES, minutes })
       expect(assemble(rng.shuffle(wishes), level, { places: rng.shuffle(PLACES), minutes })).toEqual(first)
     }
@@ -259,7 +294,7 @@ describe('putting a quest together', () => {
     for (let round = 0; round < 60; round++) {
       const wishes = randomWishes(rng)
       const level = rng.pick(LEVELS)
-      const a = assemble(wishes, level, { places: PLACES, minutes: rng.pick([20, 35, 60]) })
+      const a = assemble(wishes, level, { places: PLACES, minutes: rng.pick([20, 35, 45]) })
       const asked = [...new Set(wishes.map((w) => (w.facet === 'systems' ? 'cause' : w.facet)))].sort()
       expect([...a.coverage, ...a.left].map((c) => c.facet).sort()).toEqual(asked)
       for (const c of a.coverage) expect(c.stations).toEqual(a.stops.filter((s) => s.about.includes(c.facet)).map((s) => s.station))
@@ -272,10 +307,10 @@ describe('putting a quest together', () => {
     }
   })
 
-  it('lets night fall after half, and only on roads of three places or more', () => {
-    const skills = ['cause', 'sequencing', 'precision', 'leading', 'ideas', 'persistence']
-    for (const [i, night] of [0, 0, 0, 2, 2, 3, 3].entries()) {
-      const a = assemble(wish(...skills.slice(0, i)), 1, { places: PLACES, minutes: 120 })
+  it('lets night fall after the second of three places, and never on a shorter road', () => {
+    const skills = ['cause', 'sequencing', 'precision']
+    for (const [i, night] of [0, 0, 0, 2].entries()) {
+      const a = assemble(wish(...skills.slice(0, i)), 1, { places: only('cistern', 'caravan', 'aqueduct') })
       expect(a.stops, `${i} skills`).toHaveLength(i)
       expect(a.nightAfter, `${i} places`).toBe(night)
     }
@@ -290,11 +325,15 @@ describe('the order of the places', () => {
   }
   const repeats = (list: readonly StationId[]): number => list.filter((id, i) => i > 0 && KIND[id]?.some((k) => KIND[list[i - 1] ?? 'baseline']?.includes(k))).length
 
+  /** The same tasks at every place: planning ahead, as often and as hard as told here. */
+  const tasks = (level: Level, of = 14): Array<{ observable: string; level: number; of: number }> => [{ observable: 'planned.caravan.0', level, of }]
+
   it('changes the kind of work from place to place, then takes the shortest way', () => {
     const rng = createRng('orders')
+    const alike = PLACES.map((p): PlaceCard => ({ ...p, yields: () => tasks(2) }))
     for (let round = 0; round < 40; round++) {
       const wishes = randomWishes(rng)
-      const a = stations(assemble(wishes, 2, { places: PLACES, minutes: 60 }))
+      const a = stations(assemble(wishes, 2, { places: alike }))
       // The springs point outwards from the hub; the road ends at the one closest to where the job points.
       const off = (id: string): number => {
         const { x, z } = spot(id)
@@ -306,36 +345,41 @@ describe('the order of the places', () => {
       const all = permutations(a)
       const fewest = Math.min(...all.map(repeats))
       expect(repeats(a)).toBe(fewest)
-      // All places of the fixture are equally gentle, so only the way is left to decide.
+      // All places are equally gentle here, so only the way is left to decide.
       expect(metres(a)).toBe(Math.min(...all.filter((o) => repeats(o) === fewest).map(metres)))
     }
   })
 
   it('begins with a gentle place', () => {
-    // The same land, except that one place at a time offers only its hardest tasks, and the others only easy ones or none that count.
-    for (const hard of ['heliograph', 'tales'] as const) for (const others of [(p: PlaceCard) => p.yields(1), () => []]) {
-      const places = PLACES.map((p) => ({ ...p, yields: () => (p.station === hard ? p.yields(3) : others(p)) }))
-      const order = stations(assemble(wish('support*', 'sharing'), 2, { places }))
-      expect(order).toHaveLength(2)
-      expect(order[1]).toBe(hard)
+    const order = (yields: (station: StationId) => ReturnType<typeof tasks>): StationId[] =>
+      stations(assemble(wish('support*', 'sharing'), 2, { places: PLACES.filter((p) => p.station === 'heliograph' || p.station === 'tales').map((p): PlaceCard => ({ ...p, yields: () => yields(p.station) })) }))
+    // One place at a time offers only hard tasks, and the other only easy ones or none that count.
+    for (const hard of ['heliograph', 'tales'] as const) for (const other of [tasks(1), []]) {
+      const way = order((station) => (station === hard ? tasks(3) : other))
+      expect(way).toHaveLength(2)
+      expect(way[1]).toBe(hard)
     }
-    // One hard chance among many easy ones does not make a place hard: then the shorter way decides again, and it leads past the Mirror Towers first.
-    const easy = PLACES.map((p) => ({ ...p, yields: () => p.yields(1) }))
-    const mixed = easy.map((p) => (p.station === 'heliograph' ? { ...p, yields: () => p.yields().map((y, i) => (i === 0 ? y : { ...y, level: 3, of: 1 })) } : p))
-    for (const places of [easy, mixed]) expect(stations(assemble(wish('support*', 'sharing'), 2, { places }))).toEqual(['heliograph', 'tales'])
+    // One hard chance among many easy ones does not make a place hard: then the shorter way decides again, and it leads past the Last Light first.
+    for (const mixed of [tasks(1), [...tasks(3, 1), ...tasks(1)]]) expect(order((station) => (station === 'heliograph' ? mixed : tasks(1)))).toEqual(['heliograph', 'tales'])
   })
 })
 
 describe('what a quest is expected to tell', () => {
   it('agrees with the tools of the measurement study', () => {
-    // support* and sharing at level 2: the Mirror Towers (24 chances of sharing, 8 of support) and the Evening Fire (16 of support, 8 of initiative).
+    // Two places as the study had them: one with 24 chances of sharing and 8 of support, the other with 16 of support and 8 of initiative.
     // Reference: research/r10-tools/measure.ts with ease .35, a knack of .95 per place, a form of .85 per visit and the prior of the taxonomy.
     //   Belief.updateLikelihood on what 3000 drawn strangers do, on average:          support .5125, sharing .4197
     //   plannedCertainty, the noise of each block averaged over the people who come:  support .4984, sharing .3945
     // The second reads every block along a straight line and so gets a little less out of it. Fed with the noise of
     // somebody exactly average it says .5956 and .5120, which is more than people get.
-    const { coverage } = assemble(wish('support*', 'sharing'), 2, { places: PLACES })
-    const sure = (id: FacetId): number => coverage.find((c) => c.facet === id)?.certainty ?? 0
+    declareObservables((['sharing', 'support', 'initiative'] as const).map((id) => ({
+      id: `study.${id}`, name: same(id), counts: same('Study.'), loads: { [id]: 1 }, kind: 'ability', use: 'scored', guess: 0.1, start: { slope: 1.2, difficulty: [-0.8, -0.2, 0.4] }, sources: [],
+    })))
+    const place = (station: StationId, chances: Partial<Record<'sharing' | 'support' | 'initiative', number>>): PlaceCard => ({
+      ...(PLACES.find((p) => p.station === station) as PlaceCard),
+      yields: (level) => Object.entries(chances).map(([id, of]) => ({ observable: `study.${id}`, level, of })),
+    })
+    const sure = certaintyAfter([place('heliograph', { sharing: 24, support: 8 }), place('tales', { support: 16, initiative: 8 })], 2)
     expect(Math.abs(sure('support') - 0.5125)).toBeLessThan(0.01)
     expect(Math.abs(sure('sharing') - 0.4197)).toBeLessThan(0.01)
     expect(Math.abs(sure('support') - 0.4984)).toBeLessThan(0.03)
@@ -359,19 +403,20 @@ describe('what a quest is expected to tell', () => {
       }
       return sum
     }
-    /** The place with only its chances for one skill, or for the skill this one stands for. */
+    /** The place with only its first chances that are most of all about one skill, or about the skill this one stands for. */
     const only = (station: StationId, id: FacetId): PlaceCard => {
       const place = PLACES.find((p) => p.station === station)
-      const at = PLANNED.find((p) => p.station === station)?.gives.findIndex((g) => Object.keys(g.loads).every((f) => isFacetId(f) && (facet(f).mergedWith ?? f) === id)) ?? -1
+      const at = PLANNED.find((p) => p.station === station)?.gives.findIndex((g) => {
+        const [most] = Object.entries(g.loads).toSorted((a, b) => b[1] - a[1])
+        return most !== undefined && isFacetId(most[0]) && (facet(most[0]).mergedWith ?? most[0]) === id
+      }) ?? -1
       if (!place || at < 0) throw new Error(`${station} ${id}`)
       return { ...place, claims: { [id]: 1 }, yields: (band) => place.yields(band).slice(at, at + 1) }
     }
     const cases: Array<[FacetId, StationId[]]> = [['cause', ['oasis']], ['sequencing', ['caravan']], ['precision', ['aqueduct']], ['negotiation', ['treaty']], ['ideas', ['crossing']], ['support', ['tales', 'mast']], ['cause', ['cistern', 'oasis']]]
     for (const [id, list] of cases) for (const level of LEVELS) {
       const places = list.map((station) => only(station, id))
-      const { coverage } = assemble([{ facet: id, main: true }], level, { places, minutes: 60 })
-      expect(coverage[0]?.stations.toSorted()).toEqual(list.toSorted())
-      expect(Math.abs((coverage[0]?.certainty ?? 0) - average(id, places, level)), `${id} at ${list.join(' and ')}, level ${level}`).toBeLessThan(0.01)
+      expect(Math.abs(certaintyAfter(places, level)(id) - average(id, places, level)), `${id} at ${list.join(' and ')}, level ${level}`).toBeLessThan(0.01)
     }
   })
 
@@ -384,17 +429,18 @@ describe('what a quest is expected to tell', () => {
   })
 
   it('is the share of real differences that comes out when synthetic people play it', () => {
-    const quest = assemble(wish('support*', 'sharing', 'prioritising'), 2, { places: PLACES, minutes: 60 })
+    const quest = assemble(wish('support*', 'sharing', 'prioritising'), 2, { places: PLACES })
     expect(quest.stops).toHaveLength(3)
     const rng = createRng('played')
     const people = Array.from({ length: 1500 }, (_, i) => {
       const person = drawPerson(rng.fork(`person ${i}`))
       const profile = quest.stops.reduce((before, { station }) => {
         const who = present(person, station, 0, rng.fork(`day ${i} ${station}`))
-        const evidence = (PLANNED.find((p) => p.station === station)?.gives ?? []).map((g, k) => {
-          const u = Object.entries(g.loads).reduce((sum, [f, w]) => sum + (isFacetId(f) ? w * who.on(f) : 0), 0)
-          const p = 0.1 + 0.9 * logistic(1.2 * (u + 0.2))
-          return { observable: `planned.${station}.${k}`, episode: k, level: 2, of: g.of, hits: Array.from({ length: g.of }, () => rng.chance(p)).filter(Boolean).length }
+        const evidence = (PLACES.find((p) => p.station === station)?.yields(2) ?? []).map((y, k) => {
+          const o = observable(y.observable)
+          const c = calibrationOf(y.observable)
+          const p = o.guess + (1 - o.guess) * logistic(c.slope * (who.behind(o) - difficultyAt(c, y.level)))
+          return { ...y, episode: k, hits: Array.from({ length: y.of }, () => rng.chance(p)).filter(Boolean).length }
         })
         return takeIn(before, { station, day: 0, familiar: 0, evidence }).profile
       }, newProfile())
@@ -407,8 +453,8 @@ describe('what a quest is expected to tell', () => {
   })
 
   it('promises more for two places than for one', () => {
-    const one = assemble(wish('support'), 2, { places: PLACES }).coverage[0]?.certainty ?? 0
-    const two = assemble(wish('support*'), 2, { places: PLACES }).coverage[0]?.certainty ?? 0
+    const one = assemble(wish('support'), 2, { places: PLACES, minutes: 20 }).coverage[0]?.certainty ?? 0
+    const two = assemble(wish('support'), 2, { places: PLACES }).coverage[0]?.certainty ?? 0
     expect(two).toBeGreaterThan(one + 0.05)
     expect(two).toBeLessThan(1)
   })

@@ -43,7 +43,6 @@ export const aubrelles: ExampleHouse = {
         },
       ],
       level: 3,
-      minutes: 55,
       needs: [
         { facet: 'leading', main: true, task: { en: 'Brings 19 people with very different trades to dig one trench, once.', fr: 'Amène 19 personnes aux métiers très différents à creuser une seule tranchée, une seule fois.' } },
         { facet: 'negotiation', task: { en: 'Settles with a farmer where the pipe may cross his field, so that both still greet each other afterwards.', fr: 'Convient avec un agriculteur de l’endroit où la conduite peut traverser son champ, et tous deux se saluent encore après.' } },

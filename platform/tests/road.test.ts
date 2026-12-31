@@ -10,9 +10,11 @@ import { averagePerson, present } from '@/science/people'
 import type { Play } from '@/science/practice'
 import { cistern } from '@/stations/cistern'
 import { replay } from '@/stations/contract'
-import { PLACES } from './fixtures/places'
+import { PLACES as PLANNED } from './fixtures/places'
 
-/** Two sets of rules at the first place, three at each of the others. */
+/** The planned land with a third set of rules at every place but the cistern: dealing must not count on there being two. */
+const PLACES = PLANNED.map((p) => (p.station === 'cistern' ? p : { ...p, families: [...p.families, { en: 'Family 3', fr: 'Family 3' }] }))
+
 const quest: Quest = {
   story: 'bell',
   stops: [

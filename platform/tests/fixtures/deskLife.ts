@@ -209,6 +209,7 @@ export const REASONS = {
 const FILLED: Readonly<Record<string, Text>> = {
   'cause.situation': { en: 'The pump at the depot', fr: 'La pompe du dépôt' },
   'sequencing.situation': { en: 'The plan for a holiday week', fr: 'Le plan d’une semaine de fête' },
+  'briefing.situation': { en: 'the round of the third lorry', fr: 'la tournée du troisième camion' },
 }
 
 export function ownQuestions(questions: readonly GuideQuestion[]): GuideQuestion[] {

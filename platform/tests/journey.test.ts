@@ -182,7 +182,7 @@ describe('before somebody applies', () => {
   it('tells what they will find on the road, in plain sentences', () => {
     const fresh = mayApply(newJourney(BORN), milkRound, NOW, LAND)
     expect(fresh).toMatchObject({ open: true, says: { en: 'Everything on this road is new to you.', fr: 'Tout est nouveau pour vous sur cette route.' } })
-    expect(fresh.stops.map((s) => [s.station, s.state, s.from, s.answer, s.says.en])).toEqual([['cistern', 'new', null, null, 'The Cistern: new to you.'], ['caravan', 'new', null, null, 'One Day of Water: new to you.'], ['herald', 'new', null, null, 'The Two Ribbons: new to you.']])
+    expect(fresh.stops.map((s) => [s.station, s.state, s.from, s.answer, s.says.en])).toEqual([['cistern', 'new', null, null, 'The Cistern: new to you.'], ['caravan', 'new', null, null, 'One Day of Water: new to you.'], ['herald', 'new', null, null, 'The Three Ledges: new to you.']])
 
     const waiting = mayApply(been(10), milkRound, NOW, LAND)
     expect(waiting.says.en).toBe('You know 1 of the 3 places on this road.')
@@ -302,7 +302,7 @@ describe('an application', () => {
       // The device is switched off, and everything comes back from what was written down.
       journey = Journey.parse(JSON.parse(JSON.stringify(journey)))
       const next = await takeUp(mine(journey, id))
-      expect(next).toMatchObject({ index, stop: milkRound.quest.stops[index], leg: started.candidacy.road.legs[index], night: false })
+      expect(next).toMatchObject({ index, stop: milkRound.quest.stops[index], leg: started.candidacy.road.legs[index], night: index === milkRound.quest.nightAfter })
       journey = playOn(journey, id, later(day))
     }
     expect(await takeUp(mine(journey, id))).toBeNull()
@@ -656,7 +656,7 @@ describe('the notice', () => {
   const ASKED: Array<[string, RegExp, RegExp]> = [
     ['who hires, where, and since when', /Responsable de la tournée du lait, Laiterie du Vallon, Bulle et les fermes autour\. Published on 18 January 2027/, /Publié le 18 janvier 2027/],
     ['who made the quest', /The quest is made by WorkHub/, /La quête est faite par WorkHub/],
-    ['what is recorded', /Your choices and what came of them, in these places: The Cistern, One Day of Water, The Two Ribbons/, /Vos choix et ce qu’ils ont donné, dans ces lieux/],
+    ['what is recorded', /Your choices and what came of them, in these places: The Cistern, One Day of Water, The Three Ledges/, /Vos choix et ce qu’ils ont donné, dans ces lieux/],
     ['what is never recorded', /your voice, your face, where you are/, /votre voix, votre visage, l’endroit où vous êtes/],
     ['who reads what, and when', /The people who hire at Laiterie du Vallon\. They read your written answers first, without your name\. Short notes on these skills are opened after the interviews\. The notes have no total/, /Elles lisent d’abord vos réponses écrites, sans votre nom\. Des notes courtes sur ces compétences s’ouvrent après les entretiens/],
     ['who decides, and that the quest does not', /Maude Corminboeuf, Cheffe d’exploitation\. An invitation depends on your written answers, never on the quest\.[^]*The quest alone never decides/, /Une invitation dépend de vos réponses écrites, jamais de la quête\.[^]*La quête seule ne décide jamais/],
@@ -665,7 +665,7 @@ describe('the notice', () => {
     ['when all of this happens', /From 15 February 2027, Laiterie du Vallon reads all written answers together, one question after the other, without names/, /À partir du 15 février 2027, Laiterie du Vallon lit toutes les réponses écrites ensemble/],
     ['what part the quest plays in the end', /The notes are opened once all interviews have been rated\.[^]*says what part the quest played/, /dit quel rôle la quête a joué/],
     ['how strong the evidence is', /Exploratory\. Nobody has shown yet what these places say about doing this job/, /Exploratoire\. Personne n’a encore montré/],
-    ['how long it takes', /about 32.minutes/, /environ 32.minutes/],
+    ['how long it takes', /about 45.minutes/, /environ 45.minutes/],
     ['whether time counts', /The clock counts only in places that say so/, /Le temps ne compte que dans les lieux qui l’annoncent/],
     ['that it can be interrupted', /go on another day, until 14 February 2027/, /reprendre un autre jour, jusqu’au 14 février 2027/],
     ['the other way in, and that it counts the same', /plain pages, without the game\. They count the same\. You can change over at every place and need no reason/, /pages simples, sans le jeu\. Elles comptent autant/],
@@ -749,7 +749,7 @@ describe('the notice', () => {
     const { quest } = milkRound
     const notice = noticeFor(dairy, { ...milkRound, quest: { ...quest, stops: quest.stops.slice(0, 2) } }, LAND)
     const skills = notice.short.find((p) => p.id === 'skills')?.says.map((t) => t.en) ?? []
-    expect(skills).toHaveLength(4)
+    expect(skills).toHaveLength(3)
     expect(skills[2]).toBe(`${facet('briefing').name.en}: no place of this quest looks at it. That is a question for the interview.`)
   })
 

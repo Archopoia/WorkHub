@@ -2,6 +2,7 @@ import { Day, type Phrase } from '@/core/schema'
 import { bothWays, day } from '@/i18n/format'
 import { trBoth, type Text } from '@/i18n/text'
 import { standsFor } from '@/quests/assemble'
+import { SKILLS_AT_MOST } from '@/quests/model'
 import { facet, type FacetId } from '@/science/taxonomy'
 import { checkPhrase, checkRated, type About, type Finding } from './guards-text'
 import { NAMES_ONE_SEX } from './guards-words'
@@ -25,10 +26,10 @@ import { fold, languageOf, wordsOf } from './words-text'
 export { checkReason, checkWords, doubtsIn, type Finding } from './guards-text'
 export { KEEP_OUT } from './guards-words'
 
-/** Minutes after which a quest or an interview is called long. A quest has 35 to begin with, and more only where the House wished for it. */
+/** Minutes after which an interview is called long. */
 const LONG = 50
-const MOST_NEEDS = 4
-const MOST_MAIN = 2
+/** Three places are the most, so only one skill can count on a second one. */
+const MOST_MAIN = 1
 const MOST_UNSEEN = 8
 const MOST_DAY_ONE = 4
 const MOST_QUESTIONS = 2
@@ -67,8 +68,8 @@ const TEXT = {
   payOrder: { en: 'The second amount is lower than the first. Write the lower one first.', fr: 'Le second montant est plus bas que le premier. Écrivez le plus bas en premier.' },
   level: { en: 'Choose how much experience the job needs: none, some or a lot.', fr: 'Choisissez l’expérience que le poste demande : aucune, un peu ou beaucoup.' },
 
-  needs: { en: 'Choose one to four skills the job cannot do without.', fr: 'Choisissez une à quatre compétences dont le poste ne peut pas se passer.' },
-  needsMany: { en: 'Four skills are the most, so that the quest stays short. Take away those the job can do without.', fr: 'Quatre compétences au plus, pour que la quête reste courte. Enlevez celles dont le poste peut se passer.' },
+  needs: { en: 'Choose one to three skills the job cannot do without. Two are often enough.', fr: 'Choisissez une à trois compétences dont le poste ne peut pas se passer. Deux suffisent souvent.' },
+  needsMany: { en: 'Three skills are the most, so that the quest stays short. Take away those the job can do without.', fr: 'Trois compétences au plus, pour que la quête reste courte. Enlevez celles dont le poste peut se passer.' },
   task: { en: 'Write the task of the job that needs “{skill}”. Applicants read it on the first page.', fr: 'Écrivez la tâche du poste qui demande « {skill} ». Les personnes la lisent sur la première page.' },
   taskRepeats: { en: '“{words}” only repeats the skill. Write the moment at work that needs it: who does what, and when.', fr: '« {words} » ne fait que répéter la compétence. Écrivez le moment du travail qui la demande : qui fait quoi, et quand.' },
   taskShort: { en: '“{words}” is too short to picture the work. Write who does what, and when.', fr: '« {words} » est trop court pour se représenter le travail. Écrivez qui fait quoi, et quand.' },
@@ -76,7 +77,7 @@ const TEXT = {
   alike: { en: '“{skill}” and “{other}” tell nearly the same story. Keep the one that is closer to the job.', fr: '« {skill} » et « {other} » racontent presque la même chose. Gardez celle qui est la plus proche du poste.' },
   private: { en: '“{skill}” is told to the player alone, never to a House. Choose another skill.', fr: '« {skill} » n’est dit qu’à la personne qui joue, jamais à une Maison. Choisissez une autre compétence.' },
   reason: { en: 'Only some jobs really consist of “{skill}”. Write why this one does, for example “{example}”.', fr: 'Seuls certains postes consistent vraiment en « {skill} ». Écrivez pourquoi celui-ci en fait partie, par exemple « {example} ».' },
-  main: { en: 'With {n} main skills the quest gets long. Choose at most two.', fr: 'Avec {n} compétences principales, la quête devient longue. Choisissez-en deux au plus.' },
+  main: { en: 'A quest has three places at most, so only one skill can count on a second place. Choose the one that matters most.', fr: 'Une quête a trois lieux au plus : une seule compétence peut compter sur un second lieu. Choisissez celle qui compte le plus.' },
 
   unseen: { en: 'Every job needs something that no quest can show, such as knowledge of the trade or a language. Write at least one thing. It becomes a question in the interview.', fr: 'Chaque poste demande quelque chose qu’aucune quête ne peut montrer, comme les connaissances du métier ou une langue. Écrivez au moins une chose. Elle devient une question de l’entretien.' },
   unseenMany: { en: 'Eight things are the most, so that the interview fits into an hour. Keep those the job cannot do without.', fr: 'Huit choses au plus, pour que l’entretien tienne en une heure. Gardez celles dont le poste ne peut pas se passer.' },
@@ -103,7 +104,6 @@ const TEXT = {
   quest: { en: 'The quest is not laid out yet. Choose the skills, and it is drawn for you.', fr: 'La quête n’est pas encore tracée. Choisissez les compétences, et elle se dessine toute seule.' },
   stray: { en: 'The quest still looks at “{skill}”, and the job no longer asks for it. Lay the quest out again.', fr: 'La quête regarde encore « {skill} », et le poste ne le demande plus. Tracez la quête à nouveau.' },
   noPlace: { en: 'No place of this quest looks at “{skill}”, so its card will be empty. Ask about it in the interview, among the things no quest shows.', fr: 'Aucun lieu de cette quête ne regarde « {skill} », et sa carte sera donc vide. Abordez-le en entretien, parmi les choses qu’aucune quête ne montre.' },
-  longQuest: { en: 'The quest takes about {minutes} minutes of people’s free time. Fewer skills make it shorter.', fr: 'La quête prend environ {minutes} minutes sur le temps libre des gens. Avec moins de compétences, elle raccourcit.' },
   longInterview: { en: 'The interview would take about {minutes} minutes. Fewer things to ask about make it shorter.', fr: 'L’entretien prendrait environ {minutes} minutes. Avec moins de sujets, il raccourcit.' },
 
   privacy: { en: 'Write who answers for personal data in your House: a name, an e-mail address and a postal address.', fr: 'Écrivez qui répond des données personnelles dans votre Maison : un nom, une adresse électronique et une adresse postale.' },
@@ -176,8 +176,8 @@ function needs({ needs: asked = [] }: Partial<Job>): Finding[] {
         ...(blank(task) ? [stop(`${where}.task`, TEXT.task, { skill })] : thin(task, id).slice(0, 1).map(({ words, why }) => stop(`${where}.task`, why, {}, words))),
       ]
     }),
-    ...when(asked.length > MOST_NEEDS, () => stop('needs', TEXT.needsMany)),
-    ...when(main > MOST_MAIN, () => advise('needs', TEXT.main, { n: main })),
+    ...when(asked.length > SKILLS_AT_MOST, () => stop('needs', TEXT.needsMany)),
+    ...when(main > MOST_MAIN, () => advise('needs', TEXT.main)),
   ]
 }
 
@@ -241,7 +241,6 @@ function quest({ needs: asked = [], quest: laid }: Partial<Job>): Finding[] {
   return [
     ...looksAt.filter((id) => !covers(wanted, id)).map((id) => stop('quest', TEXT.stray, { skill: skillName(id) })),
     ...asked.flatMap(({ facet: id }, i) => when(!covers(looksAt, id), () => advise(`needs.${i}`, TEXT.noPlace, { skill: skillName(id) }))),
-    ...when(laid.minutes > LONG, () => advise('quest', TEXT.longQuest, { minutes: laid.minutes })),
   ]
 }
 
