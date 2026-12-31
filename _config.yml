@@ -16,3 +16,9 @@ keywords: recrutement, serious game, emploi, gamification, WorkHub, GENILEM, sta
 # Configuration du site
 lang: fr
 timezone: Europe/Paris
+
+# Le code source de la plateforme n'est pas une page du site ; sa version construite est dans play/
+exclude:
+  - platform
+  - node_modules
+  - vendor
