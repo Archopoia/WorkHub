@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { EXAMPLE_DESK, EXAMPLE_HOUSES, EXAMPLE_NOTICES } from '@/data/examples'
+import { EXAMPLE_DESK, EXAMPLE_HOUSES, EXAMPLE_LIVE, EXAMPLE_NOTICES } from '@/data/examples'
 import { APPLICANTS } from '@/data/examples/applicants'
-import { lift } from '@/data/examples/cables'
 import { CALLS, DECISIONS, INTERVIEWS, RETOS_ROLE, SECOND_LOOK, SITUATIONS, WHERE } from '@/data/examples/liftDesk'
-import { answer, cardsOf, closeJob, decide, dueList, invite, letterTo, openCards, rate, rateAnswer, review, whomToMeet, type Result } from '@/hiring/desk'
+import { answer, cardsOf, closeJob, decide, dueList, invite, letterTo, rate, rateAnswer, review, whomToMeet, type Result } from '@/hiring/desk'
 import { checkJob, checkReason, checkWords } from '@/hiring/guards'
 import { Desk, House, Job, Member, STEP_IDS, WORK_FACT_IDS } from '@/hiring/model'
 import { langStore, type Lang, type Text } from '@/i18n/text'
@@ -184,14 +183,14 @@ describe('the example desk', () => {
     took = process.cpuUsage(began).user / 1000
   })
 
-  it('is there in under two seconds, with nine applications, one at every step', () => {
+  it('is there in under two seconds, with nine applications at every step', () => {
     expect(took).toBeLessThan(2000)
     const { house, members } = household
     const desk = only(household)
     expect(House.parse(house)).toEqual(house)
     expect(members.map((m) => Member.parse(m).name)).toEqual(['Solange Loquet', 'Reto Boulon'])
     expect(Desk.parse(desk)).toEqual(desk)
-    expect(desk.applications.map((a) => a.step).toSorted()).toEqual([...STEP_IDS].toSorted())
+    expect(new Set(desk.applications.map((a) => a.step))).toEqual(new Set(STEP_IDS))
     expect(new Set(desk.applications.map((a) => a.dossier.application)).size).toBe(9)
   })
 
@@ -202,9 +201,8 @@ describe('the example desk', () => {
     for (const { dossier } of applications) expect(dossier.proof).toEqual([])
     for (const card of cards.flat()) expect(card.status, card.task.toString()).not.toBe('set-aside')
     expect(new Set(cards.map((c) => JSON.stringify(c.map((one) => one.seen)))).size).toBeGreaterThan(4)
-    // Only the cards of one person are open, for the two who have met everybody of their round.
-    const open = applications.filter(({ dossier }) => cardsOf(only(household), dossier.application, 'Solange Loquet').ok)
-    expect(open.map((a) => a.dossier.person.name)).toEqual(['Ilaria Cordelette'])
+    // The cards of everybody are there to be read, except for the person who has taken the application back.
+    expect(applications.filter(({ dossier }) => !cardsOf(only(household), dossier.application).ok).map((a) => a.step)).toEqual(['withdrawn'])
   })
 
   it('is the same on every day of a week, and has nothing late on any day of the year', async () => {
@@ -267,9 +265,8 @@ describe('the example desk', () => {
       'You asked for a year at sixty per cent, and this winter we cannot do without the other forty.',
       'You would have to pass the exam in electrical safety first. The next one here is in April, ask me about it then.',
     ]
-    for (const { dossier, step } of desk.applications.filter((a) => a.decision === null && a.step !== 'withdrawn')) {
+    for (const { dossier } of desk.applications.filter((a) => a.decision === null && a.step !== 'withdrawn')) {
       const id = dossier.application
-      if (step !== 'called') go(openCards(desk, id, solange, on(10)))
       const hired = id === ilaria.id
       go(decide(desk, id, { outcome: hired ? 'hired' : 'declined', reason: hired ? 'You found the fault as you would find it on a mountain, and you say no when it has to be said. Come and work with us.' : (words.pop() ?? ''), quest: 'none' }, solange, on(10)))
     }
@@ -281,9 +278,29 @@ describe('the example desk', () => {
     expect(desk.job.closedOn).toBe(on(10))
   })
 
+  it('has a second desk on which invented people play while somebody watches', async () => {
+    const live = (): Desk => {
+      const desk = exampleStore.getState().desks.find((d) => d.job.id === EXAMPLE_LIVE)
+      if (!desk) throw new Error('nobody is on the road')
+      return desk
+    }
+    expect(deskStoreFor(EXAMPLE_LIVE)).toBe(exampleStore)
+    await exampleStore.load()
+    const behind = (): number => live().playing.flatMap((p) => p.done).filter(Boolean).length
+    const before = behind()
+    expect(live().playing).toHaveLength(3)
+    expect(Desk.parse(live())).toEqual(live())
+    await exampleStore.playOn()
+    expect(behind()).toBe(before + 1)
+    for (let i = 0; i < 12; i++) await exampleStore.playOn()
+    // In the end everybody has something in their profile, and nobody has sent anything.
+    for (const p of live().playing) expect([p.done.includes(false), p.cards.length > 0]).toEqual([false, true])
+    expect(live().applications).toEqual([])
+  })
+
   it('lies in a store like that of a real House, which forgets what was tried on it', async () => {
     expect(deskStoreFor(EXAMPLE_DESK)).toBe(exampleStore)
-    expect(deskStoreFor(lift.id)).toBe(houseStore)
+    expect(deskStoreFor('j-of-a-real-house')).toBe(houseStore)
     langStore.setState({ lang: 'fr' })
     // Changing something before it is there waits until it is there.
     const sent = await exampleStore.step(EXAMPLE_DESK, (d) => answer(d, APPLICANTS.bastien.id, 'Solange Loquet', new Date().toISOString()))

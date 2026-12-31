@@ -21,6 +21,9 @@ export const EXAMPLE_HOUSES: readonly ExampleHouse[] = [cables, vergerHaut, mule
  */
 export const EXAMPLE_DESK = 'j-example-lift-technician-desk'
 
+/** The same job in the desert, still open, with people on the road at this moment: what a House sees while they play. */
+export const EXAMPLE_LIVE = 'j-example-lift-technician'
+
 /**
  * What is said wherever an example could be taken for real. Somebody who looks for work must never
  * lose an hour to a job that does not exist without having been told so first.
@@ -37,6 +40,11 @@ export const EXAMPLE_NOTICES = {
   send: {
     en: 'Nobody receives your application. You can still send it, to see what a House would see.',
     fr: 'Personne ne reçoit votre candidature. Vous pouvez quand même l’envoyer, pour voir ce qu’une Maison verrait.',
+  },
+  /** At the top of the desk on which people are still playing. */
+  live: {
+    en: 'An example. These people are invented, and a program plays for them. While you watch, one of them finishes a place every quarter of a minute. Real people take about ten minutes for each.',
+    fr: 'Un exemple. Ces personnes sont inventées, et un programme joue à leur place. Pendant que vous regardez, l’une d’elles termine un lieu tous les quarts de minute. Une vraie personne met environ dix minutes par lieu.',
   },
   /** At the top of the example desk. */
   desk: {

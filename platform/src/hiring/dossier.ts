@@ -1,7 +1,7 @@
 import type { Candidacy, VisitRecord } from '@/journey/model'
 import type { Fact, StationId } from '@/science/evidence'
 import { built, cardsFor, heard, linesOf, momentsFor, needFor, tellable, visitsOf, type Heard } from './cards'
-import { Dossier, type Job, type Proof } from './model'
+import { Dossier, Progress, type Job, type Proof } from './model'
 
 /**
  * What travels to a House, and the check that its sentences come from what was done.
@@ -32,6 +32,24 @@ export function composeDossier(candidacy: Candidacy, visits: readonly VisitRecor
     replyKey: keys?.publicKey ?? null,
     sentOn: now,
   })
+}
+
+/**
+ * How far somebody has come, for the House that follows them while they play. Only skills on which
+ * something was counted have a card in it. Null while the person has not said who they are.
+ */
+export function composeProgress(candidacy: Pick<Candidacy, 'id' | 'house' | 'job' | 'person' | 'startedOn' | 'visits' | 'remarks'>, visits: readonly VisitRecord[]): Progress | null {
+  const { id, house, job, person, startedOn, remarks } = candidacy
+  const progress = Progress.safeParse({
+    application: id,
+    house: house.id,
+    job: job.id,
+    name: person.name,
+    startedOn,
+    done: candidacy.visits.map((v) => v !== null),
+    cards: cardsFor(job, visitsOf(candidacy, visits), remarks).filter((c) => c.status === 'measured'),
+  })
+  return progress.success ? progress.data : null
 }
 
 /**

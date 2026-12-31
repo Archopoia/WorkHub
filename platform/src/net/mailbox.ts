@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { idOf } from '@/core/schema'
-import type { Dossier, House, Job, Reply } from '@/hiring/model'
+import type { Dossier, House, Job, Player, Progress, Reply } from '@/hiring/model'
 import type { Text } from '@/i18n/text'
 import type { Candidacy } from '@/journey/model'
 import { Refusal } from '@/journey/refusal'
@@ -11,7 +11,7 @@ import type { StationId } from '@/science/evidence'
 import { fromBase64, toBase64 } from './base64'
 import { Chain } from './chain'
 import { jobCode, readJobCode } from './links'
-import { openDossier, openReply, OwnKey, sealDossier, sealReply } from './parcels'
+import { openDossier, openProgress, openReply, OwnKey, sealDossier, sealProgress, sealReply } from './parcels'
 import { publicHalf, sign } from './seal'
 
 /**
@@ -48,6 +48,7 @@ const Board = z.object({ jobs: z.array(PostedJob) })
 const Numbers = z.object({ entropy: z.string(), on: z.iso.datetime() })
 const Answers = z.object({ replies: z.array(z.string()) })
 const Listed = z.object({ applications: z.array(z.object({ id: idOf('application'), withdrawn: z.boolean() })) })
+const Players = z.object({ players: z.array(z.object({ id: idOf('application'), sealed: z.string(), ago: z.number().min(0) })) })
 const Watched = z.object({ entropy: z.string().nullable(), watched: z.array(z.boolean()) })
 
 /** An open job with the number of people who have applied so far. Whoever thinks of playing is owed that number first. */
@@ -195,6 +196,31 @@ export class Mailbox {
       clearInterval(timer)
       return beat()
     }
+  }
+
+  /** Leaves for the House how far somebody has come, in place of what lay there before. False when there is no mailbox or it does not know the job. */
+  async share(progress: Progress, candidacy: Applicant & Pick<Candidacy, 'house'>): Promise<boolean> {
+    if (!this.here || !candidacy.keys) return false
+    return !!(await this.ask('PUT', `${way(candidacy)}/progress`, { applicant: candidacy, body: await sealProgress(progress, candidacy.house) }))
+  }
+
+  /**
+   * Everybody who is on the road for a job and has not handed anything in yet, with the moment they
+   * were last there, told by our own clock. Null when there is nobody to ask. One that cannot be opened is left out.
+   */
+  async players(job: Job, privateKey: JsonWebKey): Promise<Player[] | null> {
+    const answer = await this.ask('GET', `jobs/${job.id}/progress`, { house: privateKey })
+    if (!answer) return null
+    const { players } = await read(answer, Players)
+    const now = Date.now()
+    const opened = await Promise.all(
+      players.map(async ({ id, sealed, ago }): Promise<Player[]> => {
+        const progress = await openProgress(fromBase64(sealed) ?? new Uint8Array(0), job, privateKey).catch(refused)
+        // The content has to say who it is from, too.
+        return progress?.application === id ? [{ ...progress, seenOn: new Date(now - ago).toISOString() }] : []
+      }),
+    )
+    return opened.flat()
   }
 
   /** Hands an application in. False when there is no mailbox or it does not know the job: then a file has to travel. */

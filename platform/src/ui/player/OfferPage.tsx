@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { said } from '@/core/schema'
 import { EXAMPLE_NOTICES } from '@/data/examples'
-import type { Text } from '@/i18n/text'
+import { trBoth, type Text } from '@/i18n/text'
 import { newJourney } from '@/journey/journey'
 import { mayApply } from '@/journey/ledger'
 import { noticeFor, type NoticePart } from '@/journey/notice'
@@ -15,6 +15,7 @@ import { Trouble } from '@/ui/job/Trouble'
 import { useRun } from '@/ui/job/useRun'
 import { Actions, Button } from '@/ui/kit/Button'
 import { go, href } from '@/ui/kit/address'
+import { TextField } from '@/ui/kit/Field'
 import { Notice } from '@/ui/kit/Notice'
 import { Page } from '@/ui/kit/Page'
 import { useWords } from '@/ui/kit/words'
@@ -23,7 +24,9 @@ const T = {
   apply: { en: 'Apply', fr: 'Postuler' },
   goOn: { en: 'Go on with my application', fr: 'Continuer ma candidature' },
   back: { en: 'Back to the job', fr: 'Revenir à l’offre' },
-  first: { en: 'Tick the line above first.', fr: 'Cochez d’abord la ligne ci-dessus.' },
+  first: { en: 'Write your name and tick the line above first.', fr: 'Indiquez d’abord votre nom et cochez la ligne ci-dessus.' },
+  name: { en: 'Your name', fr: 'Votre nom' },
+  nameSays: { en: '{house} sees it while you play. You can still change it before you send.', fr: '{house} le voit pendant que vous jouez. Vous pourrez encore le changer avant l’envoi.' },
   otherWay: { en: 'Write to {name}, {email}, and say that you would like to apply without the quest. It counts as much.', fr: 'Écrivez à {name}, {email}, et dites que vous souhaitez postuler sans la quête. Cela compte autant.' },
 } satisfies Record<string, Text>
 
@@ -62,9 +65,14 @@ function Read({ offer: { house, job }, onBack }: { offer: Offer; onBack: () => v
   const { run, busy, trouble } = useRun()
   const [seen, setSeen] = useState(false)
   const [other, setOther] = useState(false)
+  // Nobody should have to type their name twice.
+  const before = useStore(journeyStore, (s) => s.journey?.candidacies.at(-1)?.person.name ?? '')
+  const [typed, setTyped] = useState<string | null>(null)
+  const name = typed ?? before
+  const mayStart = seen && name.trim().length >= 2
   const notice = noticeFor(house, job)
   const start = (): void => run(async () => {
-    const id = await startApplication({ house, job }, { edition: notice.edition, on: new Date().toISOString(), lang })
+    const id = await startApplication({ house, job }, { edition: notice.edition, on: new Date().toISOString(), lang }, name.trim())
     go(href('/apply/:application', { application: id }))
   })
   useEffect(() => void window.scrollTo(0, 0), [])
@@ -80,6 +88,7 @@ function Read({ offer: { house, job }, onBack }: { offer: Offer; onBack: () => v
         <summary>{words(notice.more)}</summary>
         <Lines parts={notice.full} />
       </details>
+      <TextField label={T.name} help={trBoth(T.nameSays, { house: house.name })} complete="name" most={80} value={name} onChange={setTyped} />
       <label className="j-row">
         <input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} />
         <span>{words(notice.read)}</span>
@@ -90,7 +99,7 @@ function Read({ offer: { house, job }, onBack }: { offer: Offer; onBack: () => v
         </Notice>
       )}
       <Trouble says={trouble} />
-      <Actions main={<Button main label={notice.start} disabled={!seen || busy} onClick={start} />} note={seen ? undefined : T.first}>
+      <Actions main={<Button main label={notice.start} disabled={!mayStart || busy} onClick={start} />} note={mayStart ? undefined : T.first}>
         <Button label={notice.later} onClick={onBack} />
         <Button label={notice.plain} onClick={() => setOther(true)} />
       </Actions>

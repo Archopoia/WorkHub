@@ -237,8 +237,8 @@ describe('what everybody learns before the first cards', () => {
       'I ask about the skill, and not about the empty card.',
       'Nothing, and it is not on my screen either.',
       'A quest cannot tell. I ask everybody what draws them to the job.',
-      'When I have rated every answer of the interview.',
-      'Because I would listen for what the cards say.',
+      'The answer, as vague as it was.',
+      'That I do not only hear what the cards say.',
       'I ask everybody the same question about it.',
       'No. The quest shows neither the trade nor the languages, nor what the person wants.',
     ])

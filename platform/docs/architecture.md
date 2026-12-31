@@ -99,7 +99,7 @@ Job ──► link or mailbox ───────────────► C
   │ quests/atlas: the river wakes          │ hiring/cards: asked skills only → Card, counted sentences
   ▼                                        ▼
 Desk ◄── sealed Dossier ◄──────────────── sees the same cards first, adds a word, sends
-  │ hiring/desk: read blind, invite, interview with one guide, rate, then open the cards
+  │ hiring/desk: follow who is playing and their cards, read answers blind, invite, interview with one guide, rate
   ▼
 Decision, in the decider's words ──────► Reply
 ```

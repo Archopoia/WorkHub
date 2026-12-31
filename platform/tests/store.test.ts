@@ -36,7 +36,7 @@ import { keep, nth, type Keeper, type Shape } from '@/store/keep'
 import { keepingStore } from '@/store/keeping'
 import { keyRing } from '@/store/keys'
 import { letGo } from '@/store/letGo'
-import { applicationFile, putOnline, sendAnswer, sendApplication, startApplication, takeBack, takeOffline, type Delivery } from '@/store/post'
+import { applicationFile, putOnline, sendAnswer, sendApplication, shareProgress, startApplication, takeBack, takeOffline, type Delivery } from '@/store/post'
 import { applying, cisternVisit, dairy, pumpRoom } from './fixtures/dairy'
 
 /* ─── the shelf and the keeper, with the smallest thing worth keeping ─── */
@@ -364,6 +364,7 @@ const desk: Desk = {
   job: pumpRoom,
   guide: { lockedOn: null, minutes: 45, questions: [{ id: 'cause-past', about: 'cause', kind: 'past', ask: 'Racontez une panne.', probe: null, anchors, weight: 1 }] },
   seed: 7,
+  playing: [],
   applications: [onDesk('a-awa', 'Awa Diallo'), onDesk('a-bruno', 'Bruno Kessler'), onDesk('a-chloe', 'Chloé Amann')],
   stopped: [],
   log: [
@@ -744,7 +745,7 @@ const arrivedAt = ({ job }: Offer, { houses }: Device): Application[] => houses.
 /** Somebody begins, plays the road by the rules of its places, and writes what the House asks for. */
 async function apply(offer: Offer, device: Device, person: Candidacy['person'] = { name: 'Awa Diallo', contact: 'awa.diallo@mail.example' }): Promise<string> {
   const { journeys } = device
-  const id = await startApplication(offer, { edition: NOTICE_EDITION, on: new Date().toISOString(), lang: 'fr' }, device)
+  const id = await startApplication(offer, { edition: NOTICE_EDITION, on: new Date().toISOString(), lang: 'fr' }, person.name, device)
   for (const [i, { deal }] of mine(id, device).road.legs.entries()) {
     const visit = cisternVisit(`v-${i}-${id}`, deal, { application: id, startedOn: new Date().toISOString() })
     await journeys.change((j) => settleStop({ ...j, visits: [...j.visits, visit] }, id, visit.id))
@@ -815,6 +816,17 @@ describe('an application and its answer', () => {
     expect(mine(id, device)).toMatchObject({ state: 'sent', replies: [{ kind: 'received' }] })
     await sendAnswer(declined(id, offer), arrived.dossier, device)
     expect(mine(id, device).state).toBe('declined')
+  })
+
+  it('are followed by the House while they are played, when both live in the same browser', async () => {
+    const device = new Browser().window()
+    const offer = await houseWith('j-followed-here', device)
+    const followed = (): Desk['playing'] => device.houses.getState().desks.find((d) => d.job.id === offer.job.id)?.playing ?? []
+    const id = await startApplication(offer, { edition: NOTICE_EDITION, on: new Date().toISOString(), lang: 'fr' }, 'Nora Zahnd', device)
+    await shareProgress(id, device)
+    expect(followed()).toMatchObject([{ application: id, name: 'Nora Zahnd', done: offer.job.quest.stops.map(() => false), cards: [] }])
+    expect((await takeBack(id, device)).en).toContain('has nothing of it')
+    expect(followed()).toEqual([])
   })
 
   it('go through the seal even there: without its key the House gets nothing, and the application can be sent again', async () => {
@@ -1005,6 +1017,37 @@ describe('with a mailbox in between', () => {
     const later = visitor()
     await later.board.load()
     expect(later.board.getState().open.map((o) => o.job.id)).not.toContain(job.id)
+  })
+
+  it('the House sees who is playing, where they are and what was counted so far, until the application is sent or taken back', async () => {
+    const [office, home, other] = [visitor(), visitor(), visitor()]
+    const offer = await houseWith('j-live', office)
+    await putOnline(offer.job.id, 'https://workhub.example/play/', office)
+    const followed = (): Desk['playing'] => office.houses.getState().desks.find((d) => d.job.id === offer.job.id)?.playing ?? []
+
+    // Somebody begins, on another device. Nothing of theirs lies on the desk yet but where they are.
+    const begun = await startApplication(offer, { edition: NOTICE_EDITION, on: new Date().toISOString(), lang: 'fr' }, 'Nora Zahnd', other)
+    await shareProgress(begun, other)
+    const id = await apply(offer, home)
+    await shareProgress(id, home)
+    expect(await collectApplications(office)).toEqual({ applications: [], troubles: [] })
+    expect(arrivedAt(offer, office)).toEqual([])
+    const [nora, awa] = ['Nora Zahnd', 'Awa Diallo'].map((name) => followed().find((p) => p.name === name))
+    expect(nora).toMatchObject({ application: begun, cards: [] })
+    expect(nora?.done).not.toContain(true)
+    expect(awa?.done).not.toContain(false)
+    expect(Math.abs(Date.now() - Date.parse(awa?.seenOn ?? ''))).toBeLessThan(10_000)
+    // The same notes as in the application itself, and nothing of the written answers.
+    expect(awa?.cards).toEqual(composeDossier(mine(id, home), home.journeys.getState().journey?.visits ?? [], NOW).cards.filter((c) => c.status === 'measured'))
+    expect(awa?.cards.length).toBeGreaterThan(0)
+    expect(JSON.stringify(followed())).not.toContain('J’appelle les deux fermes')
+
+    // Whoever has sent is on the desk and no longer on the road; whoever goes back leaves nothing.
+    await sendApplication(id, home)
+    await shareProgress(id, home)
+    await takeBack(begun, other)
+    expect(await collectApplications(office)).toEqual({ applications: [id], troubles: [] })
+    expect(followed()).toEqual([])
   })
 
   it('what is taken back leaves the desk the next time the House looks, unless the answer was already on its way', async () => {

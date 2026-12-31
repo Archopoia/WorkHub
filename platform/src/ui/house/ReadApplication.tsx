@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { said } from '@/core/schema'
 import { EXPLORATORY } from '@/hiring/cards'
-import { answer, askReview, cardsOf, decide, hasty, invite, letterTo, logLine, momentsOf, openCards, personOf, rate, ratingsFor, recordOf, review, setAside, type SecondLook, type Verdict } from '@/hiring/desk'
-import { answerOf, hasOpened, type Result } from '@/hiring/desk-state'
+import { answer, askReview, cardsOf, decide, hasty, invite, letterTo, logLine, momentsOf, personOf, rate, ratingsFor, recordOf, review, setAside, type SecondLook, type Verdict } from '@/hiring/desk'
+import { answerOf, answersSettled, type Result } from '@/hiring/desk-state'
 import { averageOf, INTERVIEW_TEXTS } from '@/hiring/guide'
-import type { Application, Card, Desk, Member } from '@/hiring/model'
+import type { Application, Desk, Member } from '@/hiring/model'
 import { moment, number } from '@/i18n/format'
-import { placeCard } from '@/quests/catalogue'
 import { facet, type FacetId } from '@/science/taxonomy'
 import { answerFile, sendAnswer, type Delivery } from '@/store/post'
 import { useLang } from '@/ui/hooks'
@@ -14,7 +13,7 @@ import { QUEST_PART, STEPS } from '@/ui/job/labels'
 import { Trouble } from '@/ui/job/Trouble'
 import { Button } from '@/ui/kit/Button'
 import { href } from '@/ui/kit/address'
-import { CountedLine, LuckNote } from '@/ui/kit/CountedLine'
+import { LuckNote } from '@/ui/kit/CountedLine'
 import { Facts } from '@/ui/kit/Facts'
 import { LongField, SelectField, TextField } from '@/ui/kit/Field'
 import { Notice } from '@/ui/kit/Notice'
@@ -23,13 +22,16 @@ import { Panel } from '@/ui/kit/Panel'
 import { SaveButton } from '@/ui/kit/take'
 import { TickCards } from '@/ui/kit/TickCards'
 import { useWords } from '@/ui/kit/words'
+import { CardView } from './CardView'
 import { Marks } from './Marks'
+import { OnTheRoad } from './Playing'
 import { useDesk, type AtDesk } from './useDesk'
 import '@/ui/job/job.css'
 
 const T = {
   gone: { en: 'This application cannot be opened here', fr: 'Cette candidature ne s’ouvre pas ici' },
-  goneSays: { en: 'It is not on this device, or its name is still hidden because you have not settled whom you meet.', fr: 'Elle n’est pas sur cet appareil, ou son nom est encore caché parce que vous n’avez pas décidé qui vous rencontrez.' },
+  goneSays: { en: 'It is not on this device, or it was taken back.', fr: 'Elle n’est pas sur cet appareil, ou elle a été retirée.' },
+  answersLater: { en: 'They are read without the name first, together with those of everybody else. You find them on the desk under “Read”. They appear here once you have settled whom you meet.', fr: 'Elles se lisent d’abord sans le nom, avec celles de tout le monde. Vous les trouvez sur le bureau, sous « Lire ». Elles apparaissent ici quand vous avez décidé qui vous rencontrez.' },
   back: { en: 'Back to the desk', fr: 'Revenir au bureau' },
   contact: { en: 'Contact', fr: 'Contact' },
   step: { en: 'Where it stands', fr: 'Où cela en est' },
@@ -51,14 +53,6 @@ const T = {
   average: { en: 'Average of your ratings: {n}', fr: 'Moyenne de vos notes : {n}' },
   none: { en: 'not answered', fr: 'sans réponse' },
   cards: { en: 'The cards of the quest', fr: 'Les cartes de la quête' },
-  cardsSays: { en: 'They open after the last interview of the round, so that nobody hears a result in what somebody says.', fr: 'Elles s’ouvrent après le dernier entretien de la série, pour que personne n’entende un résultat dans ce que dit quelqu’un.' },
-  openCards: { en: 'Open the cards', fr: 'Ouvrir les cartes' },
-  learn: { en: 'Learn to read them first', fr: 'Apprendre d’abord à les lire' },
-  notMeasured: { en: 'Not measured', fr: 'Non mesuré' },
-  aside: { en: 'Set aside', fr: 'Mise de côté' },
-  theirs: { en: 'Their own word: {words}', fr: 'Son mot : {words}' },
-  otherwise: { en: 'What else could explain it', fr: 'Ce qui pourrait aussi l’expliquer' },
-  setAside: { en: 'Set this card aside', fr: 'Mettre cette carte de côté' },
   reason: { en: 'Your reason', fr: 'Votre raison' },
   decide: { en: 'Decide', fr: 'Décider' },
   decideSays: { en: 'Write to the person, in your own words. They read exactly this.', fr: 'Écrivez à la personne, avec vos propres mots. Elle lira exactement ceci.' },
@@ -91,6 +85,8 @@ export default function ReadApplication({ id, application }: { id: string; appli
   const [delivery, setDelivery] = useState<Delivery | null>(null)
   const found = desk?.applications.find((a) => a.dossier.application === application)
   const person = desk && personOf(desk, application)
+  const player = desk?.playing.find((p) => p.application === application)
+  if (desk && player) return <OnTheRoad job={desk.job} player={player} />
   if (!desk || !me || !found || !person) {
     if (!ready && !run.trouble) return <p role="status">{words({ en: 'One moment.', fr: 'Un instant.' })}</p>
     return (
@@ -115,6 +111,7 @@ export default function ReadApplication({ id, application }: { id: string; appli
     })
   const room: Room = { at, desk, me, found, id: application, post }
   const { step } = found
+  const settled = answersSettled(desk, found)
   return (
     <Page title={person.name} lead={said(desk.job.title, lang)} picture={null}>
       <div>
@@ -132,17 +129,18 @@ export default function ReadApplication({ id, application }: { id: string; appli
       {person.dayOne.length > 0 && <Facts facts={person.dayOne.map((f) => ({ name: said(f.fact, lang), is: f.answer === 'yes' ? words(T.yes) : `${words(T.talk)}. ${f.words}` }))} />}
       <section className="j-answer">
         <h2>{words(T.answers)}</h2>
-        {desk.job.questions.map((q) => (
+        {!settled && <p>{words(T.answersLater)}</p>}
+        {settled && desk.job.questions.map((q) => (
           <div key={q.id}>
             <h3>{said(q.ask, lang)}</h3>
             <blockquote lang={person.lang}>{answerOf(found, q.id) || words(T.none)}</blockquote>
           </div>
         ))}
       </section>
-      {(step === 'read' || step === 'called') && <Invite {...room} />}
+      <Cards {...room} />
+      {settled && (step === 'read' || step === 'called') && <Invite {...room} />}
       {found.invitation && <Interview {...room} />}
-      {(step === 'rated' || step === 'opened' || step === 'decided' || step === 'answered') && <Cards {...room} />}
-      {step !== 'invited' && step !== 'answered' && <Decide {...room} />}
+      {settled && step !== 'invited' && step !== 'answered' && <Decide {...room} />}
       <Letters {...room} delivery={delivery} />
       {step === 'answered' && <SecondLookRoom {...room} />}
       <details className="j-more">
@@ -257,20 +255,8 @@ function Interview({ at, desk, me, found, id }: Room): React.ReactElement {
 /** What the quest showed: counted facts with their range, never a score and never beside those of somebody else. */
 function Cards({ at, desk, me, id, found }: Room): React.ReactElement | null {
   const words = useWords()
-  const cards = cardsOf(desk, id, me.name)
-  if (!cards.ok) {
-    if (!found.invitation) return null
-    return (
-      <Panel tone="bone">
-        <h2>{words(T.cards)}</h2>
-        <p>{words(T.cardsSays)}</p>
-        <div className="j-row">
-          <Button label={T.openCards} disabled={at.run.busy} onClick={() => at.step((d, t) => openCards(d, id, me, t))} />
-          {!me.trainedOn && <Button label={T.learn} to={href('/house/job/:id', { id: desk.job.id })} />}
-        </div>
-      </Panel>
-    )
-  }
+  const cards = cardsOf(desk, id)
+  if (!cards.ok) return null
   return (
     <section className="j-part">
       <h2>{words(T.cards)}</h2>
@@ -279,50 +265,11 @@ function Cards({ at, desk, me, id, found }: Room): React.ReactElement | null {
       </Notice>
       <div className="j-panels">
         {cards.value.map((card) => (
-          <CardView key={card.facet} card={card} busy={at.run.busy} closed={found.decision !== null} onAside={(reason) => at.step((d, t) => setAside(d, id, card.facet, reason, me, t))} />
+          <CardView key={card.facet} card={card} aside={found.decision ? undefined : { busy: at.run.busy, put: (reason) => at.step((d, t) => setAside(d, id, card.facet, reason, me, t)) }} />
         ))}
       </div>
       <LuckNote />
     </section>
-  )
-}
-
-function CardView({ card, busy, closed, onAside }: { card: Card; busy: boolean; closed: boolean; onAside: (reason: string) => void }): React.ReactElement {
-  const words = useWords()
-  const lang = useLang()
-  const [reason, setReason] = useState('')
-  return (
-    <Panel tone={card.status === 'measured' ? 'paper' : 'bone'}>
-      <h3>{words(facet(card.facet).name)}</h3>
-      <p>{said(card.task, lang)}</p>
-      {card.status !== 'measured' && (
-        <p>
-          <strong>{words(card.status === 'set-aside' ? T.aside : T.notMeasured)}</strong> {card.because && said(card.because, lang)}
-        </p>
-      )}
-      {card.seen.map((s) => (
-        <div key={s.station}>
-          <h4>{words(placeCard(s.station).name)}</h4>
-          {s.lines.map((line, i) => (
-            <CountedLine key={i} line={line} />
-          ))}
-        </div>
-      ))}
-      <p>{words(card.silent)}</p>
-      {card.otherwise && (
-        <p>
-          <strong>{words(T.otherwise)}</strong> {words(card.otherwise)}
-        </p>
-      )}
-      {card.remark && <p>{words(T.theirs).replace('{words}', card.remark)}</p>}
-      {!closed && card.status !== 'set-aside' && (
-        <details className="j-more">
-          <summary>{words(T.setAside)}</summary>
-          <TextField label={T.reason} value={reason} onChange={setReason} />
-          <Button label={T.setAside} disabled={busy} onClick={() => onAside(reason)} />
-        </details>
-      )}
-    </Panel>
   )
 }
 
@@ -333,7 +280,6 @@ function Decide({ at, desk, me, found, id }: Room): React.ReactElement {
   const put = (part: Partial<typeof form>): void => setForm((f) => ({ ...f, ...part }))
   const { outcome, reason, quest } = form
   const slow = hasty(desk, me.name, new Date().toISOString())
-  const opened = hasOpened(desk, id, me.name)
   return (
     <section className="j-answer">
       <h2>{words(T.decide)}</h2>
@@ -347,7 +293,7 @@ function Decide({ at, desk, me, found, id }: Room): React.ReactElement {
           { value: 'declined', name: T.declined },
         ]}
       />
-      {invitation && <TickCards one legend={T.part} value={quest} onChange={(q) => put({ quest: q })} cards={(['none', 'questions', ...(opened ? (['one-of-several'] as const) : [])] as const).map((value) => ({ value, name: QUEST_PART[value] }))} />}
+      {invitation && <TickCards one legend={T.part} value={quest} onChange={(q) => put({ quest: q })} cards={(['none', 'questions', 'one-of-several'] as const).map((value) => ({ value, name: QUEST_PART[value] }))} />}
       <LongField label={T.reason} help={T.decideSays} most={3000} value={reason} onChange={(r) => put({ reason: r })} />
       {slow && (
         <Notice kind="care">

@@ -52,6 +52,13 @@ export function api(store: Store, guard: Guard, houses: ReadonlySet<string>): (r
     return done
   }
 
+  const share = (asked: Asked): Given => {
+    if (asked.job && asked.job.closed !== null) throw new TurnedDown(409)
+    const done = begun(asked)
+    if (done) store.share(asked.names.application, asked.body, asked.now)
+    return done
+  }
+
   const handIn = (asked: Asked): Given => {
     if (asked.job && asked.job.closed !== null) throw new TurnedDown(409)
     const done = begun(asked)
@@ -79,11 +86,13 @@ export function api(store: Store, guard: Guard, houses: ReadonlySet<string>): (r
     ['PUT jobs/:job', 'house', 20_000, publish],
     ['DELETE jobs/:job', 'house', 0, ({ job, now }) => job && (store.closeJob(job.id, now), {})],
     ['GET jobs/:job/applications', 'house', 0, ({ job }) => job && { applications: store.handedIn(job.id) }],
+    ['GET jobs/:job/progress', 'house', 0, ({ job, now }) => job && { players: store.players(job.id).map(({ id, sealed, on_time }) => ({ id, sealed: Buffer.from(sealed).toString('base64url'), ago: Math.max(0, now - on_time) })) }],
     ['GET jobs/:job/applications/:application', 'house', 0, ({ application }) => application?.dossier],
     ['POST jobs/:job/applications/:application/watched', 'house', 2_000_000, watched],
     ['POST jobs/:job/applications/:application/replies', 'house', 64_000, ({ application, body }) => application && (store.reply(application.id, body), {})],
     ['POST entropy', 'anybody', 0, giveOut],
     ['POST jobs/:job/applications/:application/beats', 'applicant', 500, beat],
+    ['PUT jobs/:job/applications/:application/progress', 'applicant', 100_000, share],
     ['PUT jobs/:job/applications/:application', 'applicant', 1_000_000, handIn],
     ['DELETE jobs/:job/applications/:application', 'applicant', 0, ({ application }) => application && (store.withdraw(application.id), {})],
     ['GET jobs/:job/applications/:application/replies', 'applicant', 0, ({ application }) => application && { replies: store.replies(application.id).map((r) => Buffer.from(r).toString('base64url')) }],

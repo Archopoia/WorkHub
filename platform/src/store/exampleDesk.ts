@@ -1,15 +1,15 @@
 import { said } from '@/core/schema'
-import { EXAMPLE_DESK } from '@/data/examples'
-import { APPLICANTS, type ExampleApplicant, type Reader } from '@/data/examples/applicants'
+import { EXAMPLE_DESK, EXAMPLE_LIVE } from '@/data/examples'
+import { APPLICANTS, PLAYERS, type ExampleApplicant, type Reader } from '@/data/examples/applicants'
 import { lift } from '@/data/examples/cables'
 import { CALLS, DECISIONS, INTERVIEWS, RETOS_ROLE, SECOND_LOOK, SITUATIONS, WHERE, type Asked, type Heard } from '@/data/examples/liftDesk'
-import { answer, askReview, call, decide, invite, lockGuide, meetAll, openCards, openDesk, rate, rateAnswer, readingOrder, receive, withdraw, writeGuide } from '@/hiring/desk'
+import { answer, askReview, call, decide, follow, invite, lockGuide, meetAll, openDesk, rate, rateAnswer, readingOrder, receive, withdraw, writeGuide } from '@/hiring/desk'
 import type { Result } from '@/hiring/desk-state'
-import { recount } from '@/hiring/dossier'
-import type { Desk, GuideQuestion, Job, Member } from '@/hiring/model'
+import { composeProgress, recount } from '@/hiring/dossier'
+import type { Desk, GuideQuestion, Job, Member, Progress } from '@/hiring/model'
 import type { Lang } from '@/i18n/text'
 import type { PlaceCard } from '@/quests/catalogue'
-import { applyAs } from './examplePlay'
+import { applyAs, playAs } from './examplePlay'
 import { asUnseen, exampleOffers } from './examples'
 import type { Household } from './houseShape'
 
@@ -53,7 +53,6 @@ const EVENTS = {
   guide: [-11, '08:40'],
   loic: [-11, '09:30'],
   invited: [-11, '13:15'],
-  cards: [-5, '15:20'],
   bastien: [-4, '08:45'],
   kilianRead: [-4, '10:30'],
   kilianInvited: [-4, '12:50'],
@@ -154,8 +153,6 @@ export async function exampleHousehold(now: string, lang: Lang, places: readonly
       }
     }
   }
-  go((d) => openCards(d, APPLICANTS.ilaria.id, solange, at(EVENTS.cards)))
-  go((d) => openCards(d, APPLICANTS.ilaria.id, reto, at(EVENTS.cards, 20)))
   go((d) => decide(d, APPLICANTS.bastien.id, { outcome: 'declined', reason: DECISIONS.bastien[lang], quest: 'none' }, solange, at(EVENTS.bastien)))
 
   // From here on people come in who were found late. Every one of them is read, and whoever suits the job is met too.
@@ -168,6 +165,24 @@ export async function exampleHousehold(now: string, lang: Lang, places: readonly
   go((d) => askReview(d, APPLICANTS.loic.id, SECOND_LOOK[lang], at(EVENTS.loicAsks)))
 
   return { house, members: [solange, reto], desks: [desk] }
+}
+
+/** The desk of the same job in the desert, and for each invented player how they stand after no place, after one, and so on to the last. */
+export async function exampleRoad(now: string, lang: Lang, places: readonly PlaceCard[]): Promise<{ desk: Desk; roads: Progress[][] } | null> {
+  const offer = exampleOffers(places, now).find((o) => o.job.id === EXAMPLE_LIVE)
+  if (!offer) return null
+  const roads = await Promise.all(
+    PLAYERS.map(async (who) => {
+      const { candidacy, visits } = await playAs(who, offer, now, lang, places)
+      return Array.from({ length: candidacy.visits.length + 1 }, (_, n) => composeProgress({ ...candidacy, visits: candidacy.visits.map((v, i) => (i < n ? v : null)) }, visits)).filter((p) => p !== null)
+    }),
+  )
+  // One has just begun, one has a place behind them, one has two.
+  const desk = roads.reduce((d, road, i) => {
+    const progress = road[Math.min(i, road.length - 1)]
+    return progress ? allowed(follow(d, progress, now)) : d
+  }, allowed(openDesk(offer.house, offer.job, SEED, SOLANGE, offer.job.publishedOn)))
+  return { desk, roads }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { Both, idOf } from '@/core/schema'
-import { Dossier, Reply, type House, type Job } from '@/hiring/model'
+import { Dossier, Progress, Reply, type House, type Job } from '@/hiring/model'
 import type { Candidacy } from '@/journey/model'
 import { Refusal } from '@/journey/refusal'
 import { fromBase64, toBase64 } from './base64'
@@ -60,6 +60,19 @@ export async function openDossier(sealed: Uint8Array, job: Job, privateKey: Json
   const dossier = await opened(sealed, privateKey, Dossier)
   if (dossier.job !== job.id || dossier.house !== job.house) throw new Refusal(T.otherJob)
   return dossier
+}
+
+/** How far somebody has come, closed for the House that follows them. */
+export async function sealProgress(progress: Progress, house: House): Promise<Uint8Array> {
+  if (!house.key) throw new Refusal(T.noKey)
+  return seal(squeeze(progress), house.key)
+}
+
+/** Opens what somebody who is still playing has sent. What was meant for another job is refused with a sentence. */
+export async function openProgress(sealed: Uint8Array, job: Job, privateKey: JsonWebKey): Promise<Progress> {
+  const progress = await opened(sealed, privateKey, Progress)
+  if (progress.job !== job.id || progress.house !== job.house) throw new Refusal(T.otherJob)
+  return progress
 }
 
 /** An answer, closed for the person who applied. `replyKey` came with their application. */

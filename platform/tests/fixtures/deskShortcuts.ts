@@ -1,5 +1,5 @@
 import { createRng } from '@/core/rng'
-import { answer, answersToRead, askReview, call, cardsOf, closeJob, decide, drawLots, invite, lockGuide, meetAll, momentsOf, openCards, openDesk, rate, rateAnswer, receive, review, setAside, stopPlace, withdraw, writeGuide, type Result, type Verdict } from '@/hiring/desk'
+import { answer, answersToRead, askReview, call, closeJob, decide, drawLots, invite, lockGuide, meetAll, momentsOf, openDesk, rate, rateAnswer, receive, review, setAside, stopPlace, withdraw, writeGuide, type Result, type Verdict } from '@/hiring/desk'
 import type { WHY } from '@/hiring/desk-words'
 import type { Desk, Dossier, Member } from '@/hiring/model'
 import { spaced, type Text } from '@/i18n/text'
@@ -65,7 +65,7 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
   who: {
     tries: (life) => {
       const called = life.at('called').desk
-      const opened = life.at('opened').desk
+      const opened = life.at('stopped').desk
       const decided = life.at('decided').desk
       return [' ', 'x', 'M'.repeat(81)].flatMap((nobody) => [
         openDesk(dairy, milkRound, 1, nobody, milkRound.publishedOn),
@@ -76,7 +76,6 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
         lockGuide(after(life.at('movedUp').desk, (d) => writeGuide(d, ownQuestions(d.guide.questions))), nobody, at('02-19')),
         invite(life.at('locked').desk, idFor('awa'), MEETING, nobody, at('02-19')),
         rate(life.at('interviews').desk, idFor('lea'), { question: 'cause.past', value: 3 }, nobody, at('02-23', '10:00')),
-        openCards(life.at('rated').desk, idFor('awa'), { ...MAUDE, name: nobody }, at('02-25')),
         setAside(opened, idFor('awa'), 'cause', 'Un marteau-piqueur sous la fenêtre.', { ...MAUDE, name: nobody }, at('02-25')),
         stopPlace(opened, 'cistern', 'Le son manquait dans ce lieu.', { ...MAUDE, name: nobody }, at('02-25')),
         decide(opened, idFor('awa'), declined, { ...MAUDE, name: nobody }, at('02-25')),
@@ -111,13 +110,12 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
     says: { room: 1900, length: 1901 },
     tries: (life) => [
       invite(life.at('locked').desk, idFor('awa'), { ...MEETING, words: 'x'.repeat(1901) }, MAUDE.name, at('02-19')),
-      setAside(life.at('opened').desk, idFor('awa'), 'cause', 'x'.repeat(1901), MAUDE, at('02-25')),
-      stopPlace(life.at('opened').desk, 'cistern', 'x'.repeat(1901), MAUDE, at('02-25')),
+      setAside(life.at('stopped').desk, idFor('awa'), 'cause', 'x'.repeat(1901), MAUDE, at('02-25')),
+      stopPlace(life.at('stopped').desk, 'cistern', 'x'.repeat(1901), MAUDE, at('02-25')),
     ],
   },
   learnFirst: {
     tries: (life) => [
-      openCards(life.at('rated').desk, idFor('awa'), LINA, at('02-25')),
       decide(life.at('drawn').desk, idFor('carla'), declined, LINA, at('02-26')),
       review(life.at('asked').desk, idFor('elise'), { outcome: 'kept', reason: GOOD }, LINA, at('03-12')),
     ],
@@ -162,7 +160,7 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
       const now = at('02-25')
       const called = withNora(life.at('called').desk, now)
       const rated = withNora(life.at('rated').desk, now)
-      return [meetAll(called, MAUDE.name, now), drawLots(called, 6, hat(), MAUDE.name, now), openCards(rated, idFor('awa'), MAUDE, now), decide(rated, idFor('awa'), declined, MAUDE, now), decide(rated, idFor('carla'), declined, MAUDE, now)]
+      return [meetAll(called, MAUDE.name, now), drawLots(called, 6, hat(), MAUDE.name, now), decide(rated, idFor('awa'), declined, MAUDE, now), decide(rated, idFor('carla'), declined, MAUDE, now)]
     },
   },
   settled: {
@@ -253,7 +251,6 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
     says: { ask: on('Tell me about a problem that came back until you found where it came from. How did you find the cause?', spaced('fr', 'Racontez-moi un problème qui revenait sans cesse jusqu’à ce que vous en trouviez l’origine. Comment avez-vous trouvé la cause ?')) },
     tries: (life) => ['cause.situation', 'unseen.3'].map((question) => rate(life.at('interviews').desk, idFor('lea'), { question, value: 4 }, MAUDE.name, at('02-23', '10:00'))),
   },
-  cardsAreOpen: { tries: (life) => [rate(life.at('opened').desk, idFor('awa'), { question: 'cause.past', value: 4 }, LINA.name, at('02-25'))] },
   decided: {
     tries: (life) => [
       rate(life.at('decided').desk, idFor('awa'), { question: 'cause.past', value: 5 }, MAUDE.name, at('02-27')),
@@ -265,37 +262,24 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
 
   noInterview: { tries: (life) => [momentsOf(life.at('rated').desk, idFor('carla'), MAUDE.name)] },
   rateFirst: { tries: (life) => [momentsOf(life.at('invited').desk, idFor('awa'), MAUDE.name), momentsOf(life.at('rated').desk, idFor('awa'), LINA.name), momentsOf(begun(life), idFor('lea'), YVAN.name)] },
-  cardsClosed: { tries: (life) => [cardsOf(life.at('rated').desk, idFor('awa'), MAUDE.name), cardsOf(life.at('opened').desk, idFor('awa'), YVAN.name), cardsOf(life.at('opened').desk, idFor('hugo'), MAUDE.name), cardsOf(life.at('corrected').desk, idFor('hugo'), MAUDE.name)] },
-  needsInterview: { tries: (life) => [openCards(life.at('rated').desk, idFor('carla'), MAUDE, at('02-25')), openCards(life.at('asked').desk, idFor('elise'), YVAN, at('03-12'))] },
-  rateAll: { tries: (life) => [openCards(life.at('invited').desk, idFor('awa'), MAUDE, at('02-22'))] },
-  oneToMeet: {
-    says: { name: 'Kim Tran' },
-    tries: (life) => {
-      const three = (['lea', 'dilan', 'farid'] as const).reduce((d, who) => rateWhole(d, who, MAUDE, at('02-24', '10:00')), life.at('interviews').desk)
-      return [openCards(three, idFor('awa'), MAUDE, at('02-24', '10:05'))]
-    },
-  },
-  moreToMeet: { says: { n: 4 }, tries: (life) => [openCards(life.at('interviews').desk, idFor('awa'), MAUDE, at('02-22', '12:00'))] },
-  finishYours: { says: { n: 8 }, tries: (life) => [openCards(begun(life), idFor('lea'), YVAN, at('02-25')), decide(begun(life), idFor('lea'), declined, YVAN, at('02-25'))] },
-  othersRating: { says: { name: 'Yvan Pasquier' }, tries: (life) => [openCards(begun(life), idFor('lea'), MAUDE, at('02-26', '08:59'))] },
+  finishYours: { says: { n: 8 }, tries: (life) => [decide(begun(life), idFor('lea'), declined, YVAN, at('02-25'))] },
   retakeAhead: {
     says: { day: on('26 March', '26 mars') },
     tries: (life) => {
       const desk = lookedAgain(life.at('answered').desk, 'hugo', { outcome: 'retake', reason: GOOD })
-      return [openCards(desk, idFor('hugo'), YVAN, at('03-26')), decide(desk, idFor('hugo'), declined, YVAN, at('03-26'))]
+      return [decide(desk, idFor('hugo'), declined, YVAN, at('03-26'))]
     },
   },
-  openFirst: { tries: (life) => [setAside(life.at('rated').desk, idFor('awa'), 'cause', 'Un marteau-piqueur sous la fenêtre.', MAUDE, at('02-25')), setAside(life.at('opened').desk, idFor('awa'), 'cause', 'Un marteau-piqueur sous la fenêtre.', YVAN, at('02-25'))] },
   noCardHere: {
     tries: (life) => {
       const asked = after(life.at('answered').desk, (d) => askReview(d, idFor('hugo'), '', at('03-10')))
-      return [setAside(life.at('opened').desk, idFor('awa'), 'vigilance', 'Un marteau-piqueur sous la fenêtre.', MAUDE, at('02-25')), review(asked, idFor('hugo'), { outcome: 'card-removed', about: 'vigilance', reason: GOOD }, YVAN, at('03-12'))]
+      return [setAside(life.at('stopped').desk, idFor('awa'), 'vigilance', 'Un marteau-piqueur sous la fenêtre.', MAUDE, at('02-25')), review(asked, idFor('hugo'), { outcome: 'card-removed', about: 'vigilance', reason: GOOD }, YVAN, at('03-12'))]
     },
   },
   asideAlready: { tries: (life) => [setAside(life.at('corrected').desk, idFor('awa'), 'sequencing', 'Encore un marteau-piqueur.', MAUDE, at('02-25'))] },
-  sayWhy: { tries: (life) => [setAside(life.at('opened').desk, idFor('awa'), 'cause', ' bruit    ', MAUDE, at('02-25')), stopPlace(life.at('opened').desk, 'cistern', 'bug', MAUDE, at('02-25'))] },
-  noPlace: { tries: (life) => [stopPlace(life.at('opened').desk, 'watch', 'Le son manquait dans ce lieu.', MAUDE, at('02-25'))] },
-  stoppedAlready: { tries: (life) => [stopPlace(life.at('opened').desk, 'herald', 'Le son manquait dans ce lieu.', MAUDE, at('02-25'))] },
+  sayWhy: { tries: (life) => [setAside(life.at('stopped').desk, idFor('awa'), 'cause', ' bruit    ', MAUDE, at('02-25')), stopPlace(life.at('stopped').desk, 'cistern', 'bug', MAUDE, at('02-25'))] },
+  noPlace: { tries: (life) => [stopPlace(life.at('stopped').desk, 'watch', 'Le son manquait dans ce lieu.', MAUDE, at('02-25'))] },
+  stoppedAlready: { tries: (life) => [stopPlace(life.at('stopped').desk, 'herald', 'Le son manquait dans ce lieu.', MAUDE, at('02-25'))] },
 
   meetFirst: { says: { day: on('22 February', '22 février') }, tries: (life) => [decide(life.at('invited').desk, idFor('awa'), declined, MAUDE, at('02-20')), decide(life.at('invited').desk, idFor('awa'), hired, MAUDE, at('02-23'))] },
   hasPlace: { tries: (life) => [decide(life.at('drawn').desk, idFor('awa'), declined, MAUDE, at('02-19')), decide(life.at('reopened').desk, idFor('elise'), declined, YVAN, at('03-12'))] },
@@ -304,7 +288,6 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
   sent: { tries: (life) => [decide(life.at('answered').desk, idFor('carla'), hired, MAUDE, at('03-03')), decide(life.at('asked').desk, idFor('elise'), hired, YVAN, at('03-12'))] },
   somebodyElse: { tries: (life) => [decide(life.at('metAgain').desk, idFor('elise'), declined, MAUDE, at('03-18')), decide(life.at('metAgain').desk, idFor('elise'), declined, { ...MAUDE, name: ' maude  CORMINBOEUF ' }, at('03-18'))] },
   reviewStands: { tries: (life) => [YVAN, MAUDE].map((by) => decide(lookedAgain(life.at('answered').desk, 'lea', { outcome: 'kept', reason: GOOD }), idFor('lea'), hired, by, at('03-13'))) },
-  cardsUnopened: { tries: (life) => [decide(life.at('rated').desk, idFor('awa'), { ...declined, quest: 'one-of-several' }, MAUDE, at('02-25')), decide(life.at('opened').desk, idFor('awa'), { ...declined, quest: 'one-of-several' }, YVAN, at('02-25'))] },
   noTalk: { tries: (life) => (['questions', 'one-of-several'] as const).map((quest) => decide(life.at('drawn').desk, idFor('carla'), { ...declined, quest }, MAUDE, at('02-19'))) },
   ownWords: {
     tries: (life) => [
@@ -325,7 +308,7 @@ export const SHORTCUTS: Record<keyof typeof WHY, Shortcut> = {
       return [...again.map((reason) => decide(one, idFor('bruno'), { ...declined, reason }, MAUDE, at('02-26', '11:00'))), decide(atLength, idFor('bruno'), { ...declined, reason: long }, MAUDE, at('02-26', '11:00')), decide(three, idFor('bruno'), declined, YVAN, at('02-26', '11:00')), review(life.at('asked').desk, idFor('elise'), { outcome: 'kept', reason: REASONS.round[5] }, YVAN, at('03-12'))]
     },
   },
-  decideFirst: { tries: (life) => [answer(life.at('drawn').desk, idFor('carla'), MAUDE.name, at('02-26')), answer(life.at('opened').desk, idFor('awa'), MAUDE.name, at('02-26')), answer(life.at('metAgain').desk, idFor('elise'), YVAN.name, at('03-18'))] },
+  decideFirst: { tries: (life) => [answer(life.at('drawn').desk, idFor('carla'), MAUDE.name, at('02-26')), answer(life.at('stopped').desk, idFor('awa'), MAUDE.name, at('02-26')), answer(life.at('metAgain').desk, idFor('elise'), YVAN.name, at('03-18'))] },
 
   noAnswerYet: { tries: (life) => [askReview(life.at('decided').desk, idFor('carla'), 'Pourquoi ?', at('03-01'))] },
   hired: { tries: (life) => [askReview(life.at('answered').desk, idFor('awa'), 'Pourquoi ?', at('03-03'))] },

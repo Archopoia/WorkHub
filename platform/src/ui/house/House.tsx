@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 import { said } from '@/core/schema'
-import { EXAMPLE_DESK, EXAMPLE_NOTICES } from '@/data/examples'
+import { EXAMPLE_DESK, EXAMPLE_LIVE, EXAMPLE_NOTICES } from '@/data/examples'
 import { dueList } from '@/hiring/desk'
 import type { Desk, Member } from '@/hiring/model'
 import { day } from '@/i18n/format'
@@ -50,6 +50,9 @@ const T = {
   none: { en: 'No job is open in your House', fr: 'Aucune offre n’est ouverte dans votre Maison' },
   noneSays: { en: 'A job begins with three sentences about an ordinary day. They are enough to choose what people will play.', fr: 'Une offre commence par trois phrases sur une journée ordinaire. Elles suffisent pour choisir ce que les gens vont jouer.' },
   applied: { en: '{n} applications', fr: '{n} candidatures' },
+  playingOne: { en: 'One person is on the road', fr: 'Une personne est en route' },
+  playing: { en: '{n} people are on the road', fr: '{n} personnes sont en route' },
+  live: { en: 'See people play', fr: 'Voir des personnes jouer' },
   appliedOne: { en: 'One application', fr: 'Une candidature' },
   until: { en: 'Open until {day}', fr: 'Ouvert jusqu’au {day}' },
   closed: { en: 'Closed', fr: 'Clos' },
@@ -123,6 +126,7 @@ function Jobs({ desks, members }: { desks: readonly Desk[]; members: readonly Me
               <h2>{said(desk.job.title, lang)}</h2>
               <p>
                 {desk.job.closedOn ? words(T.closed) : words(T.until).replace('{day}', day(desk.job.pledge.closesOn, {}, lang))}. {words(desk.applications.length === 1 ? T.appliedOne : trBoth(T.applied, { n: desk.applications.length }))}.
+                {desk.playing.length > 0 && ` ${words(desk.playing.length === 1 ? T.playingOne : trBoth(T.playing, { n: desk.playing.length }))}.`}
               </p>
               {due && <p>{words(due.text)}</p>}
               <Button label={T.desk} to={href('/house/job/:id', { id: desk.job.id })} />
@@ -132,7 +136,10 @@ function Jobs({ desks, members }: { desks: readonly Desk[]; members: readonly Me
         <Panel tone="sky">
           <h2>{words(T.example)}</h2>
           <p>{words(EXAMPLE_NOTICES.desk)}</p>
-          <Button label={T.example} to={href('/house/job/:id', { id: EXAMPLE_DESK })} />
+          <div className="j-row">
+            <Button label={T.example} to={href('/house/job/:id', { id: EXAMPLE_DESK })} />
+            <Button label={T.live} to={href('/house/job/:id', { id: EXAMPLE_LIVE })} />
+          </div>
         </Panel>
       </div>
       <OpenFile />

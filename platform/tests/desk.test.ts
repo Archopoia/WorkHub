@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { createRng } from '@/core/rng'
 import * as entrance from '@/hiring/desk'
-import { answer, answersToRead, askReview, call, callQuestions, cardsOf, choiceOf, closeJob, decide, drawLots, drawnLine, dueList, hasty, invite, leftToRate, leftToRead, letterTo, lockGuide, logLine, meetAll, momentsOf, openCards, openDesk, personOf, rate, rateAnswer, ratingsFor, readingOrder, receive, recordOf, review, setAside, stillToMeet, stopPlace, whomToMeet, withdraw, writeGuide, type Result } from '@/hiring/desk'
+import { answer, answersToRead, askReview, call, callQuestions, cardsOf, choiceOf, closeJob, decide, drawLots, drawnLine, dueList, follow, hasty, invite, leftToRate, leftToRead, letterTo, lockGuide, logLine, meetAll, momentsOf, openDesk, personOf, rate, rateAnswer, ratingsFor, readingOrder, receive, recordOf, review, setAside, stillToMeet, stopPlace, unfollow, whomToMeet, withdraw, writeGuide, type Result } from '@/hiring/desk'
 import * as due from '@/hiring/desk-due'
 import * as letters from '@/hiring/desk-letters'
 import * as state from '@/hiring/desk-state'
@@ -9,7 +9,7 @@ import { NOTE, WHY } from '@/hiring/desk-words'
 import { built } from '@/hiring/cards'
 import { checkJob, checkReason, checkWords } from '@/hiring/guards'
 import { averageOf } from '@/hiring/guide'
-import { Reply, type Card, type Desk, type DeskEntry, type GuideQuestion, type Job, type Member, type Moment, type StepId } from '@/hiring/model'
+import { Desk, Reply, type Card, type DeskEntry, type GuideQuestion, type Job, type Member, type Moment, type StepId } from '@/hiring/model'
 import { moment } from '@/i18n/format'
 import { trBoth, type Text } from '@/i18n/text'
 import { RUNGS } from '@/science/rungs'
@@ -74,14 +74,13 @@ describe('the life of a job with twelve applicants', () => {
       invited: { invited: 'hugo awa lea dilan farid kim', ...rest },
       interviews: { rated: 'hugo awa', invited: 'lea dilan farid kim', ...rest },
       rated: { rated: 'hugo awa lea dilan farid kim', ...rest },
-      opened: { rated: 'hugo lea dilan farid kim', opened: 'awa', ...rest },
-      // Hugo's cards were open for ten minutes. A changed rating has closed them.
-      corrected: { rated: 'hugo lea dilan farid kim', opened: 'awa', ...rest },
+      stopped: { rated: 'hugo awa lea dilan farid kim', ...rest },
+      corrected: { rated: 'hugo awa lea dilan farid kim', ...rest },
       decided: { decided: everybody, withdrawn: 'greta ines' },
       answered,
       asked: answered,
       reopened: { answered: everybody.replace(' elise', ''), read: 'elise', withdrawn: 'greta ines' },
-      metAgain: { answered: everybody.replace(' elise', ''), opened: 'elise', withdrawn: 'greta ines' },
+      metAgain: { answered: everybody.replace(' elise', ''), rated: 'elise', withdrawn: 'greta ines' },
       answeredAgain: answered,
       over: answered,
     } satisfies Record<StageId, Partial<Record<StepId, string>>>)
@@ -135,19 +134,18 @@ describe('the life of a job with twelve applicants', () => {
         if (card.seen.some((s) => s.station === 'herald')) return { ...card, status: 'set-aside', because: 'Le son manquait dans ce lieu sur certains téléphones.', seen: [] }
         return card
       })
-      expect(cardsOf(desk, idFor(who), MAUDE.name)).toEqual({ ok: true, value: expected })
+      expect(cardsOf(desk, idFor(who))).toEqual({ ok: true, value: expected })
 
       const scenes = allowed(momentsOf(desk, idFor(who), MAUDE.name)).flatMap((text) => brought.moments.filter((m) => m.text.en === text.en))
       expect(scenes.filter((m) => m.station === 'herald' || aside(m.facet))).toEqual([])
     }
   })
 
-  it('closes the cards again when a rating is changed after they were open, and says so for good', () => {
+  it('says for good that a rating was changed', () => {
     const { desk } = life.at('corrected')
-    expect(cardsOf(desk, idFor('hugo'), MAUDE.name)).toEqual({ ok: false, why: WHY.cardsClosed })
     const changed = lastLine(desk, 'rated', 'hugo')
     expect(changed).toMatchObject({ by: MAUDE.name, words: expect.stringMatching(/^cause\.past [1-5–] → [1-5]$/) })
-    expect(recordOf(desk, idFor('hugo')).slice(-2)).toEqual([changed, { on: changed.on, by: MAUDE.name, what: 'cards-closed', application: idFor('hugo'), words: '' }])
+    expect(recordOf(desk, idFor('hugo')).at(-1)).toEqual(changed)
     // What it was before is told only once nobody has to rate alone any more.
     const [, before = '', , now = ''] = changed.words.split(' ')
     expect(logLine(desk, changed).en).toBe('Maude Corminboeuf changed the rating of question 1 of the interview.')
@@ -186,9 +184,6 @@ describe('the life of a job with twelve applicants', () => {
       rated: 9 * (6 + 2 + 1) + 1,
       'place-stopped': 1,
       'card-set-aside': 1,
-      // Six people, Hugo twice, and Élise in March.
-      'cards-opened': 6 + 1 + 1,
-      'cards-closed': 1,
       decided: 10 + 1,
       answered: 10 + 1,
       'review-asked': 1,
@@ -221,7 +216,7 @@ describe('no step can be skipped', () => {
   })
 
   it('and nobody can say more than there is room for', () => {
-    const { desk } = life.at('opened')
+    const { desk } = life.at('stopped')
     const wide = 'Un exemple clair. '.repeat(170)
     const refused = [
       rateAnswer(life.at('read').desk, idFor('awa'), { question: 'q1', value: 5, note: 'x'.repeat(2001) }, MAUDE.name, at('02-16')),
@@ -263,7 +258,7 @@ describe('no step can be skipped', () => {
     for (const by of ['Bo', 'M'.repeat(80)]) expect(refusal(invite(locked, idFor('awa'), { ...MEETING, with: by }, by, at('02-19')))).toBe('it was possible')
     expect(refusal(rateAnswer(life.at('read').desk, idFor('awa'), { question: 'q1', value: 5, note: 'x'.repeat(2000) }, MAUDE.name, at('02-16')))).toBe('it was possible')
 
-    const { desk: open, now } = life.at('opened')
+    const { desk: open, now } = life.at('stopped')
     // Ten characters say why, nine do not.
     for (const act of [(why: string) => setAside(open, idFor('awa'), 'cause', why, MAUDE, now), (why: string) => stopPlace(open, 'cistern', why, MAUDE, now)]) {
       expect(refusal(act(' trop fort '))).toEqual(WHY.sayWhy)
@@ -280,9 +275,8 @@ describe('no step can be skipped', () => {
   })
 
   it('and what is done twice is done once', () => {
-    const { desk, now } = life.at('opened')
+    const { desk, now } = life.at('stopped')
     const same = one(desk, 'awa').interviewRatings.find((r) => r.by === MAUDE.name)
-    expect(allowed(openCards(desk, idFor('awa'), MAUDE, now))).toBe(desk)
     expect(same && allowed(rate(desk, idFor('awa'), same, MAUDE.name, now))).toBe(desk)
     const { desk: reading } = life.at('halfway')
     expect(allowed(rateAnswer(reading, idFor('awa'), { question: 'q1', value: 5 }, ' maude corminboeuf', at('02-16')))).toBe(reading)
@@ -375,13 +369,12 @@ describe('the order in which people are met', () => {
     for (const a of allowed(answersToRead(all, MAUDE.name, 'q1', at('02-16')))) expect(a.text).toBe(all.applications.find((b) => b.dossier.application === a.application)?.dossier.answers[0]?.text)
   })
 
-  it('says who somebody is only once it is settled whom one meets, or to call somebody', () => {
+  it('says who somebody is from the start, and keeps what they wrote to the questions apart from the name', () => {
     const seen = (id: StageId): Who[] => EVERYBODY.filter((who) => life.at(id).desk.applications.length > 0 && personOf(life.at(id).desk, idFor(who)) !== null)
-    for (const id of ['empty', 'arriving', 'reading', 'halfway', 'read'] as const) expect(seen(id)).toEqual([])
-    // Carla, Élise and Jonas were not called.
-    expect(seen('calling')).toEqual(['awa', 'bruno', 'dilan', 'farid', 'hugo', 'ines', 'kim', 'lea'])
-    expect(seen('drawn')).toEqual(PRESENT)
+    expect(seen('read')).toEqual(PRESENT)
     expect(seen('over')).toEqual(PRESENT.filter((who) => who !== 'ines'))
+    // What is read without a name brings no name along.
+    expect(JSON.stringify(allowed(answersToRead(life.at('reading').desk, MAUDE.name, 'q1', life.at('reading').now)))).not.toContain('Kim')
     // Everything in the person's own words comes with the name, and nothing that was seen of them.
     expect(personOf(life.at('drawn').desk, idFor('kim'))).toEqual({
       name: 'Kim Tran',
@@ -391,10 +384,6 @@ describe('the order in which people are met', () => {
       dayOne: [
         { fact: 'Permis C valable', answer: 'yes', words: '' },
         { fact: 'Pouvoir commencer à 5 h', answer: 'talk', words: 'Trajet 11 : je viendrais à vélo.' },
-      ],
-      answers: [
-        { question: 'q1', text: 'Réponse 11 : j’appelle les deux fermes.' },
-        { question: 'q2', text: 'Récit 11 : j’ai dessiné la consigne.' },
       ],
     })
   })
@@ -522,7 +511,7 @@ describe('the two moments', () => {
 
     expect(told(desk, 'awa')).toEqual(['cause at the cistern', expect.stringMatching(/^(sequencing at the caravan|briefing at the herald)$/)])
     expect(told(after(desk, silent), 'awa')).toEqual(['cause at the cistern', 'sequencing at the caravan'])
-    const aside = after(desk, (d) => openCards(d, idFor('awa'), MAUDE, now), (d) => setAside(d, idFor('awa'), 'sequencing', 'Un marteau-piqueur sous la fenêtre.', MAUDE, now))
+    const aside = after(desk, (d) => setAside(d, idFor('awa'), 'sequencing', 'Un marteau-piqueur sous la fenêtre.', MAUDE, now))
     expect(told(aside, 'awa')).toEqual(['cause at the cistern', 'briefing at the herald'])
     // Where only one is left, a general question takes the place of the other. For Hugo nothing was put aside.
     expect(told(after(aside, silent), 'awa')).toEqual(['cause at the cistern', 'What did you find hardest in the quest, and why?'])
@@ -543,7 +532,7 @@ describe('what to do next', () => {
     const list = Object.fromEntries(life.stages.map(({ id, desk, now }) => [id, told(desk, now, MAUDE).toSorted()]))
     const guide = 'Go through the interview questions and lock them before the first interview.'
     const invites = (people: readonly Who[]): string[] => each(people, (name) => `Give ${name} a date for the interview, no later than 5 March.`)
-    const cards = (people: readonly Who[]): string[] => each(people, (name) => `Open the cards of ${name}, then decide by 5 March.`)
+    const cards = (people: readonly Who[]): string[] => each(people, (name) => `Decide about ${name} by 5 March.`)
     const expected: Record<StageId, string[]> = {
       empty: ['There are no applications at the moment. People can apply until 14 February.'],
       arriving: ['5 people have applied so far. All answers are read together from 15 February.'],
@@ -558,7 +547,7 @@ describe('what to do next', () => {
       invited: [...MET.map(youMeet), ...OPEN],
       interviews: [...MET.slice(2).map(youMeet), ...OPEN],
       rated: [...cards(MET), ...OPEN],
-      opened: [...cards(MET.slice(1)), ...OPEN, 'Decide about Awa Diallo by 5 March.'],
+      stopped: [...cards(MET.slice(1)), ...OPEN, 'Decide about Awa Diallo by 5 March.'],
       corrected: [...cards(MET.slice(1)), ...OPEN, 'Decide about Awa Diallo by 5 March.'],
       decided: each([...MET, 'bruno', 'carla', 'elise', 'jonas'], (name) => `Send ${name} your answer by 5 March.`),
       answered: ['Everybody has an answer. You can close the job.'],
@@ -609,7 +598,7 @@ describe('what to do next', () => {
     expect(told(desk, now, YVAN).toSorted()).toEqual([...MET.slice(0, 2).map(youMeet), ...others, ...OPEN].toSorted())
     const begun = after(life.at('rated').desk, (d) => rate(d, idFor('lea'), { question: 'cause.past', value: 4 }, YVAN.name, at('02-25')))
     expect(told(begun, at('02-25'), YVAN)).toContain('Finish rating the interview with Léa Bonvin. Questions still open: 8.')
-    expect(told(begun, at('02-25'), MAUDE)).toContain('Open the cards of Léa Bonvin, then decide by 5 March.')
+    expect(told(begun, at('02-25'), MAUDE)).toContain('Decide about Léa Bonvin by 5 March.')
   })
 
   it('is said in French as people say it', () => {
@@ -623,8 +612,8 @@ describe('what to do next', () => {
     expect(french('invited')).toContain(`Vous rencontrez Awa Diallo le ${moment(WHEN.awa, 'fr')}.`)
     expect(french('invited', YVAN)).toContain(`Kim Tran a un entretien avec Maude Corminboeuf le ${moment(WHEN.kim, 'fr')}.`)
     expect(french('invited', MAUDE, at('02-22', '12:00'))).toContain('Notez l’entretien avec Awa Diallo. Il a eu lieu le 22 février.')
-    expect(french('rated')).toContain('Ouvrez les cartes qui concernent Awa Diallo, puis décidez au plus tard le 5 mars.')
-    expect(french('opened')).toContain('Décidez pour Awa Diallo au plus tard le 5 mars.')
+    expect(french('rated')).toContain('Décidez pour Awa Diallo au plus tard le 5 mars.')
+    expect(french('stopped')).toContain('Décidez pour Awa Diallo au plus tard le 5 mars.')
     expect(french('decided')).toContain('Envoyez votre réponse à Awa Diallo au plus tard le 5 mars.')
     expect(french('asked', YVAN)).toEqual(['Élise Rochat demande un nouveau regard. Maude Corminboeuf a décidé la première fois : quelqu’un d’autre répond au plus tard le 9 avril.'])
     expect(french('answered')).toEqual(['Tout le monde a une réponse. Vous pouvez clore le poste.'])
@@ -657,7 +646,7 @@ describe('what to do next', () => {
     )
     expect(dueList(mixed, at('04-10'), YVAN.name).map((d) => [d.what, d.application, d.until, d.late])).toEqual([
       ['review', idFor('lea'), '2027-04-09', true],
-      ['cards', idFor('hugo'), '2027-04-11', false],
+      ['decide', idFor('hugo'), '2027-04-11', false],
       ['review', idFor('dilan'), '2027-04-19', false],
     ])
   })
@@ -719,7 +708,6 @@ describe('what the cards say', () => {
     callRated: ({ desk }, _, id) => desk.applications.filter((a) => a.dossier.application === id).map((a) => state.callRated(desk, a)),
     choiceOf: ({ desk }) => choiceOf(desk),
     dueList: ({ desk, now }, by) => [now, at('03-06'), at('04-20')].map((day) => dueList(desk, day, by.name)),
-    hasOpened: ({ desk }, by, id) => state.hasOpened(desk, id, by.name),
     hasRead: ({ desk }, by, id) => desk.applications.filter((a) => a.dossier.application === id).map((a) => state.hasRead(desk, a, by.name)),
     hasty: ({ desk, now }, by) => hasty(desk, by.name, now),
     leftToRate: ({ desk }, by, id) => desk.applications.filter((a) => a.dossier.application === id).map((a) => leftToRate(desk, a, by.name)),
@@ -744,24 +732,25 @@ describe('what the cards say', () => {
     call: ({ desk, now }, by) => call(desk, by.name, now),
     closeJob: ({ desk, now }, by) => closeJob(desk, by.name, now),
     decide: ({ desk, now }, by, id) => decide(desk, id, declined, by, now),
+    follow: ({ desk, now }, by, id) => follow(desk, { application: id, house: desk.job.house, job: desk.job.id, name: by.name, startedOn: now, done: desk.job.quest.stops.map(() => false), cards: [] }, now),
     drawLots: ({ desk, now }, by) => drawLots(desk, 6, createRng('a hat'), by.name, now),
     invite: ({ desk, now }, by, id) => invite(desk, id, { ...MEETING, on: new Date(Date.parse(now) + 3 * 86_400_000).toISOString() }, by.name, now),
     lockGuide: ({ desk, now }, by) => lockGuide(desk, by.name, now),
     meetAll: ({ desk, now }, by) => meetAll(desk, by.name, now),
-    openCards: ({ desk, now }, by, id) => openCards(desk, id, by, now),
     rate: ({ desk, now }, by, id) => rate(desk, id, { question: 'cause.past', value: 3 }, by.name, now),
     rateAnswer: ({ desk, now }, by, id) => rateAnswer(desk, id, { question: 'q1', value: 3 }, by.name, now),
     receive: ({ desk, now }, _, id) => receive(desk, dossierOf(whoIs(id), notesBy('again'), now), counted, now),
     review: ({ desk, now }, by, id) => review(desk, id, { outcome: 'changed', reason: GOOD }, by, now),
     setAside: ({ desk, now }, by, id) => setAside(desk, id, 'sequencing', 'Un marteau-piqueur sous la fenêtre.', by, now),
     stopPlace: ({ desk, now }, by) => stopPlace(desk, 'cistern', 'Le son manquait dans ce lieu.', by, now),
+    unfollow: ({ desk }, _, id) => ({ ok: true, value: unfollow(desk, id) }),
     withdraw: ({ desk, now }, _, id) => withdraw(desk, id, now),
     writeGuide: ({ desk }) => writeGuide(desk, desk.guide.questions),
   }
 
   /** What belongs to one person, and is read for that person alone. */
   const ONE = {
-    cardsOf: (desk: Desk, id: string) => cardsOf(desk, id, MAUDE.name),
+    cardsOf: (desk: Desk, id: string) => cardsOf(desk, id),
     letterTo: (desk: Desk, id: string) => letterTo(desk, id),
     momentsFor: (desk: Desk, id: string) => state.momentsFor(desk, one(desk, whoIs(id))),
     momentsOf: (desk: Desk, id: string) => momentsOf(desk, id, MAUDE.name),
@@ -999,8 +988,7 @@ describe('another look', () => {
     expect(dueList(granted, at('03-13'), YVAN.name).map((d) => d.text)).toEqual([{ en: 'Hugo Perrin may play part of the quest again. Give them until 26 March.', fr: 'Hugo Perrin peut refaire une partie de la quête. Laissez-lui le temps jusqu’au 26 mars.' }])
     // Nobody waits longer than two weeks. Whoever decides then decides without a second visit.
     expect(dueList(granted, at('03-26', '23:59'), YVAN.name).map((d) => d.what)).toEqual(['retake'])
-    expect(dueList(granted, at('03-27', '00:00'), YVAN.name).map((d) => d.text.en)).toEqual(['Open the cards of Hugo Perrin, then decide by 11 April.'])
-    expect(refusal(openCards(granted, hugo, YVAN, at('03-27')))).toBe('it was possible')
+    expect(dueList(granted, at('03-27', '00:00'), YVAN.name).map((d) => d.text.en)).toEqual(['Decide about Hugo Perrin by 11 April.'])
 
     const { counted, ...brought } = notesBy('hugo, the second time')
     // The first file opened once more is no second visit.
@@ -1011,18 +999,15 @@ describe('another look', () => {
     expect(now).toEqual({ ...before, cards: brought.cards, moments: brought.moments, sentOn: at('03-20') })
     // Once is once, and the second decision comes from somebody else.
     expect(refusal(receive(back, { ...sent, sentOn: at('03-21') }, counted, at('03-21')))).toEqual(WHY.here)
-    const open = after(back, (d) => openCards(d, hugo, YVAN, at('03-21')))
-    expect(refusal(decide(open, hugo, declined, MAUDE, at('03-21')))).toEqual(WHY.somebodyElse)
-    expect(one(after(open, (d) => decide(d, hugo, { ...declined, outcome: 'hired' }, YVAN, at('03-21'))), 'hugo').decision).toMatchObject({ outcome: 'hired', by: { name: YVAN.name } })
+    expect(refusal(decide(back, hugo, declined, MAUDE, at('03-21')))).toEqual(WHY.somebodyElse)
+    expect(one(after(back, (d) => decide(d, hugo, { ...declined, outcome: 'hired' }, YVAN, at('03-21'))), 'hugo').decision).toMatchObject({ outcome: 'hired', by: { name: YVAN.name } })
   })
 
-  it('can take a card away, which leaves the others as they are and closes them all', () => {
+  it('can take a card away, which leaves the others as they are', () => {
     const removed = lookedAgain(answered, 'hugo', { outcome: 'card-removed', about: 'cause', reason: GOOD })
-    expect(refusal(cardsOf(removed, hugo, MAUDE.name))).toEqual(WHY.cardsClosed)
-    const open = after(removed, (d) => openCards(d, hugo, YVAN, at('03-13')))
-    const [cause, ...others] = allowed(cardsOf(open, hugo, YVAN.name))
+    const [cause, ...others] = allowed(cardsOf(removed, hugo))
     expect(cause).toMatchObject({ facet: 'cause', status: 'set-aside', because: GOOD, seen: [] })
-    expect(others).toEqual(allowed(cardsOf(answered, hugo, MAUDE.name)).slice(1))
+    expect(others).toEqual(allowed(cardsOf(answered, hugo)).slice(1))
   })
 
   it('opens a job again that was closed, until this person has an answer too', () => {
@@ -1075,13 +1060,35 @@ describe('whoever decides', () => {
     expect(hasty(decided, MAUDE.name, '2027-02-26T16:30:30.000Z')).toBeNull()
     expect(hasty(decided, YVAN.name, '2027-02-26T16:30:01.000Z')).toBeNull()
   })
+})
 
-  it('waits a day for somebody who has begun to rate the same interview, and no longer', () => {
-    const begun = after(life.at('rated').desk, (d) => rate(d, idFor('lea'), { question: 'cause.past', value: 4 }, YVAN.name, at('02-25')))
-    expect(refusal(openCards(begun, idFor('lea'), MAUDE, at('02-26', '08:59')))).toEqual(trBoth(WHY.othersRating, { name: YVAN.name }))
-    expect(refusal(openCards(begun, idFor('lea'), MAUDE, at('02-26')))).toBe('it was possible')
-    const done = rateWhole(begun, 'lea', YVAN, at('02-25', '09:10'))
-    expect(refusal(openCards(done, idFor('lea'), MAUDE, at('02-25', '09:11')))).toBe('it was possible')
+describe('people who are still playing', () => {
+  const { desk: open, now } = life.at('arriving')
+  const nora = { application: 'a-nora001', house: open.job.house, job: open.job.id, name: 'Nora Zahnd', startedOn: now, done: open.job.quest.stops.map(() => false), cards: [] }
+
+  it('are followed from place to place, and leave no line in the record', () => {
+    const begun = after(open, (d) => follow(d, nora, now))
+    const [card] = notesBy('awa').cards
+    if (!card) throw new Error('no card')
+    const on = after(begun, (d) => follow(d, { ...nora, done: nora.done.with(0, true), cards: [card] }, at('02-12')))
+    expect(on.playing).toEqual([{ ...nora, done: nora.done.with(0, true), cards: [card], seenOn: at('02-12') }])
+    expect(on.log).toEqual(open.log)
+    expect(unfollow(on, nora.application).playing).toEqual([])
+    expect(Desk.parse(on)).toEqual(on)
+  })
+
+  it('become an application when it arrives, and are not followed after that', () => {
+    const playing = { ...nora, application: idFor('kim') }
+    const { desk: empty } = life.at('empty')
+    const { counted, ...brought } = notesBy('kim')
+    const sent = after(empty, (d) => follow(d, playing, now), (d) => receive(d, dossierOf('kim', brought, now), counted, now))
+    expect(sent.playing).toEqual([])
+    expect(allowed(follow(sent, playing, now))).toBe(sent)
+  })
+
+  it('are only followed at the job they play for, as long as it is open', () => {
+    expect(refusal(follow(open, { ...nora, job: 'j-another-one' }, now))).toEqual(WHY.otherJob)
+    expect(refusal(follow({ ...open, job: { ...open.job, closedOn: now } }, nora, now))).toEqual(WHY.closed)
   })
 })
 
@@ -1105,8 +1112,6 @@ describe('the record', () => {
       [lastLine(desk, 'criteria-locked'), 'Maude Corminboeuf locked the interview questions. Number of questions: 9.', 'Maude Corminboeuf a verrouillé les questions de l’entretien. Nombre de questions : 9.'],
       [lastLine(desk, 'invited', 'awa'), `Maude Corminboeuf invited Awa Diallo to an interview on ${moment(at('02-22'), 'en')}.`, `Maude Corminboeuf a invité Awa Diallo à un entretien le ${moment(at('02-22'), 'fr')}.`],
       [lastLine(desk, 'rated', 'awa'), 'Yvan Pasquier rated question 9 of the interview.', 'Yvan Pasquier a noté la question 9 de l’entretien.'],
-      [lastLine(desk, 'cards-opened', 'awa'), 'Maude Corminboeuf opened the cards of Awa Diallo.', 'Maude Corminboeuf a ouvert les cartes qui concernent Awa Diallo.'],
-      [lastLine(desk, 'cards-closed', 'hugo'), 'The cards of Hugo Perrin were closed again.', 'Les cartes qui concernent Hugo Perrin ont été refermées.'],
       [lastLine(desk, 'card-set-aside', 'awa'), `Maude Corminboeuf set the card “${name.en}” of Awa Diallo aside: La personne nous a dit qu’un marteau-piqueur passait sous la fenêtre.`, `Pour Awa Diallo, Maude Corminboeuf a mis de côté la carte « ${name.fr} » : La personne nous a dit qu’un marteau-piqueur passait sous la fenêtre.`],
       [lastLine(desk, 'place-stopped'), `Yvan Pasquier stopped using “${herald.en}” for everybody: Le son manquait dans ce lieu sur certains téléphones.`, `Yvan Pasquier a cessé d’utiliser « ${herald.fr} » pour tout le monde : Le son manquait dans ce lieu sur certains téléphones.`],
       [lastLine(desk, 'decided', 'awa'), `Maude Corminboeuf decided to hire Awa Diallo: ${REASONS.round[0]}`, `Maude Corminboeuf a décidé d’engager Awa Diallo : ${REASONS.round[0]}`],
@@ -1185,7 +1190,6 @@ describe('every sentence of the desk', () => {
     const locked = after(drawn, (d) => writeGuide(d, guide), (d) => lockGuide(d, MAUDE.name, at('02-17')))
     const met = hear(after(locked, (d) => invite(d, first, MEETING, MAUDE.name, at('02-18'))), at('02-19'))
     const begun = hear(after(met, (d) => rate(d, first, { question: 'cause.past', value: 4 }, MAUDE.name, at('02-24', '15:00'))), at('02-24', '15:01'))
-    no(openCards(begun, first, MAUDE, at('02-24', '15:02')))
     const rated = hear(rateWhole(begun, whoIs(first), MAUDE, at('02-24', '15:03')), at('02-25'))
     const answered = others.reduce((d, id, i) => after(d, (e) => decide(e, id, { ...declined, reason: REASONS.round[i] ?? GOOD }, MAUDE, at('02-25')), (e) => answer(e, id, MAUDE.name, at('02-25'))), rated)
     no(closeJob(answered, MAUDE.name, at('02-25')))

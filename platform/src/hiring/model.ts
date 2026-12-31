@@ -176,8 +176,26 @@ export const Dossier = z.object({
 })
 export type Dossier = z.infer<typeof Dossier>
 
+/**
+ * How far somebody has come on their road, sent again and again while they play. It holds what a
+ * House may read of an application that is not finished: who it is, which places lie behind them,
+ * and what was counted there. The written answers are not in it, and nothing here is checked yet:
+ * that happens when the application itself arrives, with its proof.
+ */
+export const Progress = z.object({
+  application: idOf('application'),
+  house: idOf('house'),
+  job: idOf('job'),
+  name: Name,
+  startedOn: Instant,
+  /** For each stop of the quest, in order: whether it lies behind them. The first that does not is where they are. */
+  done: z.array(z.boolean()).min(1).max(12),
+  cards: z.array(Card).max(SKILLS_AT_MOST),
+})
+export type Progress = z.infer<typeof Progress>
+
 /** Steps of an application, in order. A person who is not invited goes from 'read' or 'called' to 'decided'. */
-export const STEP_IDS = ['received', 'read', 'called', 'invited', 'rated', 'opened', 'decided', 'answered', 'withdrawn'] as const
+export const STEP_IDS = ['received', 'read', 'called', 'invited', 'rated', 'decided', 'answered', 'withdrawn'] as const
 export type StepId = (typeof STEP_IDS)[number]
 
 export const GuideQuestion = z.object({
@@ -232,7 +250,7 @@ export type Application = z.infer<typeof Application>
 export const DeskEntry = z.object({
   on: Instant,
   by: z.string().max(80),
-  what: z.enum(['published', 'criteria-locked', 'received', 'answer-rated', 'called', 'drawn', 'invited', 'rated', 'cards-opened', 'cards-closed', 'card-set-aside', 'place-stopped', 'decided', 'answered', 'withdrawn', 'review-asked', 'reviewed', 'closed']),
+  what: z.enum(['published', 'criteria-locked', 'received', 'answer-rated', 'called', 'drawn', 'invited', 'rated', 'card-set-aside', 'place-stopped', 'decided', 'answered', 'withdrawn', 'review-asked', 'reviewed', 'closed']),
   application: idOf('application').nullable(),
   words: z.string().max(2000),
 })
@@ -243,12 +261,15 @@ export const Desk = z.object({
   guide: Guide,
   /** Makes the reading order random, different for every reader, and the same tomorrow. */
   seed: z.int().min(0),
+  /** Who is on the road for this job and has not sent the application yet, with the moment they were last there. */
+  playing: z.array(Progress.extend({ seenOn: Instant })).default([]),
   applications: z.array(Application),
   /** Places the House no longer wants to use for this job, with the reason. */
   stopped: z.array(z.object({ station: Station, reason: z.string() })),
   log: z.array(DeskEntry),
 })
 export type Desk = z.infer<typeof Desk>
+export type Player = Desk['playing'][number]
 
 /** Somebody who may decide, with the day on which they learned what a count does and does not say. */
 export const Member = z.object({ name: Name, role: Phrase, trainedOn: Instant.nullable() })

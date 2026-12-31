@@ -78,7 +78,6 @@ export const STEPS: Readonly<Record<StepId, Text>> = {
   called: { en: 'To be called', fr: 'À appeler' },
   invited: { en: 'Invited', fr: 'Entretien fixé' },
   rated: { en: 'Interview rated', fr: 'Entretien noté' },
-  opened: { en: 'Cards open', fr: 'Cartes ouvertes' },
   decided: { en: 'Decided', fr: 'Décidée' },
   answered: { en: 'Answered', fr: 'Réponse envoyée' },
   withdrawn: { en: 'Taken back', fr: 'Retirée' },

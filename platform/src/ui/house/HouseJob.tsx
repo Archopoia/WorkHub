@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createRng } from '@/core/rng'
 import { said } from '@/core/schema'
-import { EXAMPLE_NOTICES } from '@/data/examples'
+import { EXAMPLE_LIVE, EXAMPLE_NOTICES } from '@/data/examples'
 import { answersToRead, call, callQuestions, closeJob, drawLots, dueList, leftToRead, lockGuide, logLine, meetAll, personOf, rateAnswer, readingOrder, stopPlace, whomToMeet, writeGuide } from '@/hiring/desk'
 import { INTERVIEW_TEXTS, slotsIn } from '@/hiring/guide'
 import type { Desk, Member } from '@/hiring/model'
@@ -25,6 +25,7 @@ import { Tabs } from '@/ui/kit/Tabs'
 import { CopyButton } from '@/ui/kit/take'
 import { useWords } from '@/ui/kit/words'
 import { Marks } from './Marks'
+import { Playing } from './Playing'
 import { sitDown } from './me'
 import { Training } from './Training'
 import { useDesk, type AtDesk } from './useDesk'
@@ -50,9 +51,7 @@ const T = {
   options: { 'meet-all': { en: 'Meet all of them', fr: 'Les rencontrer toutes' }, call: { en: 'Call them first', fr: 'Les appeler d’abord' }, draw: { en: 'Draw lots among them', fr: 'Tirer au sort' } },
   callThem: { en: 'Put everybody new on the list of calls', fr: 'Ajouter les nouvelles personnes aux appels' },
   calls: { en: 'Calls', fr: 'Appels' },
-  person: { en: 'Person {n}', fr: 'Personne {n}' },
-  noName: { en: 'The name appears once you have settled whom you meet.', fr: 'Le nom apparaît quand vous avez décidé qui vous rencontrez.' },
-  nobody: { en: 'Nobody has applied yet.', fr: 'Personne n’a encore postulé.' },
+  nobody: { en: 'Nobody has sent an application yet. Whoever is playing for this job stands at the top of this page.', fr: 'Personne n’a encore envoyé de candidature. Les personnes qui jouent pour ce poste figurent en haut de cette page.' },
   step: { en: 'Where it stands', fr: 'Où cela en est' },
   meeting: { en: 'Interview', fr: 'Entretien' },
   guideSays: { en: 'Everybody is asked the same questions in the same order. Put an example from the job wherever there are square brackets, then lock the guide.', fr: 'On pose à tout le monde les mêmes questions, dans le même ordre. Mettez un exemple tiré du poste partout où il y a des crochets, puis verrouillez le guide.' },
@@ -103,10 +102,11 @@ export default function HouseJob({ id }: { id: string }): React.ReactElement {
     <Page title={said(desk.job.title, lang)} lead={T.desk} picture={null}>
       {house.example && (
         <Notice>
-          <p>{words(EXAMPLE_NOTICES.desk)}</p>
+          <p>{words(id === EXAMPLE_LIVE ? EXAMPLE_NOTICES.live : EXAMPLE_NOTICES.desk)}</p>
         </Notice>
       )}
       {members.length > 1 && <SelectField label={T.who} help={T.whoHelp} value={me.name} onChange={sitDown} choices={members.map((m) => ({ value: m.name, name: `${m.name}, ${said(m.role, lang)}` }))} />}
+      <Playing job={desk.job} players={desk.playing} />
       <section className="j-part">
         <h2>{words(T.next)}</h2>
         {due.length === 0 && <p>{words(T.nothing)}</p>}
@@ -220,20 +220,20 @@ function People({ desk, me }: Omit<Room, 'at'>): React.ReactElement {
   if (order.length === 0) return <p>{words(T.nobody)}</p>
   return (
     <div className="j-panels">
-      {order.map((id, i) => {
+      {order.map((id) => {
         const application = desk.applications.find((a) => a.dossier.application === id)
         const person = personOf(desk, id)
         return (
-          application && (
+          application && person && (
             <Panel key={id}>
-              <h2>{person?.name ?? words(T.person).replace('{n}', String(i + 1))}</h2>
+              <h2>{person.name}</h2>
               <p>{words(STEPS[application.step])}</p>
               {application.invitation && (
                 <p>
                   {words(T.meeting)}: {moment(application.invitation.on, lang)}
                 </p>
               )}
-              {person ? <Button label={T.open} to={href('/house/job/:id/:application', { id: desk.job.id, application: id })} /> : <p>{words(T.noName)}</p>}
+              <Button label={T.open} to={href('/house/job/:id/:application', { id: desk.job.id, application: id })} />
             </Panel>
           )
         )

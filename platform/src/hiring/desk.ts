@@ -5,12 +5,12 @@ import { trBoth, type Text } from '@/i18n/text'
 import type { StationId } from '@/science/evidence'
 import { facet, type FacetId } from '@/science/taxonomy'
 import { built } from './cards'
-import { answerOf, answersSettled, applicationOn, awaitsRetake, callQuestions, choiceOf, dated, dayOf, hasOpened, hasRead, idOf, leftToRate, nameKey, notReadable, owedBy, ownRating, plusDays, present, ratedAll, recordOf, refuse, reopened, REVIEW_DAYS, stillToMeet, theirs, whomToMeet, type Refused, type Result } from './desk-state'
+import { answerOf, answersSettled, applicationOn, awaitsRetake, callQuestions, choiceOf, dated, dayOf, hasRead, idOf, leftToRate, nameKey, notReadable, owedBy, ownRating, plusDays, present, ratedAll, recordOf, refuse, reopened, REVIEW_DAYS, stillToMeet, theirs, whomToMeet, type Refused, type Result } from './desk-state'
 import { NOTE, WHY } from './desk-words'
 import { playedAsAsked } from './dossier'
 import { checkJob, checkReason, checkWords } from './guards'
 import { described, draftGuide, minutesFor, slotsIn } from './guide'
-import { GuideQuestion, type Application, type Card, type Decision, type Desk, type DeskEntry, type Dossier, type House, type Job, type Member, type Rating } from './model'
+import { GuideQuestion, type Application, type Card, type Decision, type Desk, type DeskEntry, type Dossier, type House, type Job, type Member, type Progress, type Rating } from './model'
 
 /**
  * The House's side of a job, from the day it goes online to the day everybody has an answer.
@@ -21,11 +21,12 @@ import { GuideQuestion, type Application, type Card, type Decision, type Desk, t
  * try one just to learn whether it would work.
  *
  *   The job        openDesk · closeJob
+ *   While they play  follow · unfollow: who is playing, where they are, and what has been counted so far
  *   Coming in      receive · withdraw
  *   Reading        answersToRead → rateAnswer: all answers to one question, then the next, without names
- *   Whom to meet   whomToMeet → meetAll, call or drawLots. From then on personOf says who somebody is
+ *   Whom to meet   whomToMeet → meetAll, call or drawLots
  *   The interview  writeGuide · lockGuide · invite → rate → momentsOf
- *   The cards      openCards → cardsOf, one person at a time · setAside · stopPlace
+ *   The cards      cardsOf, one person at a time, from the first place on · setAside · stopPlace
  *   The answer     decide → answer → letterTo, which is what is sent
  *   Another look   askReview → review
  *   Every day      dueList says what to do next, recordOf and logLine what has been done
@@ -38,7 +39,6 @@ export type { AnswerToRead, Choice, Person, Result, Settled } from './desk-state
 export { letterTo, logLine } from './desk-letters'
 export { dueList, type Due } from './desk-due'
 
-const DAY = 86_400_000
 /** A reason shorter than this is a formula. */
 const REASON = 40
 
@@ -49,7 +49,7 @@ export function openDesk(house: House, job: Job, seed: number, by: string, now: 
   if (job.house !== house.id) return refuse(WHY.otherHouse)
   const stop = checkJob(job, house).find((f) => f.stops)
   if (stop) return refuse(stop.why)
-  return nameless(by) ?? { ok: true, value: { job, guide: draftGuide(job), seed: seed >>> 0, applications: [], stopped: [], log: [entry(now, by, 'published')] } }
+  return nameless(by) ?? { ok: true, value: { job, guide: draftGuide(job), seed: seed >>> 0, playing: [], applications: [], stopped: [], log: [entry(now, by, 'published')] } }
 }
 
 /** Ends a job. Possible only when everybody who applied has an answer. */
@@ -90,7 +90,28 @@ export function receive(desk: Desk, dossier: Dossier, counted: ReadonlyArray<{ s
   const arrived: Application = { dossier: { ...dossier, ...countedAgain(dossier, job, counted), proof: [] }, receivedOn: now, step: 'received', answerRatings: [], interviewRatings: [], invitation: null, decision: null, review: null }
   // Where nothing was written there is nothing to read, and nobody waits for a reader.
   const step = job.questions.every((q) => answerOf(arrived, q.id) === '') ? 'read' : 'received'
-  return { ok: true, value: { ...desk, applications: [...desk.applications, { ...arrived, step }], log: [...desk.log, line] } }
+  return { ok: true, value: { ...unfollow(desk, application), applications: [...desk.applications, { ...arrived, step }], log: [...desk.log, line] } }
+}
+
+/**
+ * Notes how far somebody has come who is still playing for this job, in place of what was known
+ * before. `seenOn` is when they were last there. Nothing of it is written into the record: it is a
+ * look at today, and the application itself is what counts. Once that lies on the desk, nothing more is noted.
+ */
+export function follow(desk: Desk, progress: Progress, seenOn: string): Result<Desk> {
+  const { job, playing } = desk
+  const { application } = progress
+  if (progress.house !== job.house || progress.job !== job.id) return refuse(WHY.otherJob)
+  if (job.closedOn) return refuse(WHY.closed)
+  if (desk.applications.some((a) => idOf(a) === application)) return { ok: true, value: desk }
+  const known = playing.some((p) => p.application === application)
+  const player = { ...progress, seenOn }
+  return { ok: true, value: { ...desk, playing: known ? playing.map((p) => (p.application === application ? player : p)) : [...playing, player] } }
+}
+
+/** Forgets somebody who was still playing, because they have sent their application or taken it back. */
+export function unfollow(desk: Desk, application: string): Desk {
+  return desk.playing.some((p) => p.application === application) ? { ...desk, playing: desk.playing.filter((p) => p.application !== application) } : desk
 }
 
 /** Takes an application back for the person who sent it. Everything they wrote and did leaves the desk; the record only keeps that it happened. */
@@ -304,8 +325,7 @@ export function invite(desk: Desk, application: string, meeting: Meeting, by: st
 
 /**
  * Rates one question of an interview, right after the answer. Everybody who listens rates alone:
- * the ratings of others come out when one's own are complete. A rating changed after the cards were
- * open closes them again, and the record says so.
+ * the ratings of others come out when one's own are complete.
  */
 export function rate(desk: Desk, application: string, mark: Mark, by: string, now: string): Result<Desk> {
   const found = workable(desk, application, by)
@@ -318,51 +338,16 @@ export function rate(desk: Desk, application: string, mark: Mark, by: string, no
   if (dayOf(now) < dayOf(invitation.on)) return refuse(WHY.interviewAhead, { day: dated(invitation.on, now) })
   const at = desk.guide.questions.findIndex((q) => q.id === mark.question)
   if (at < 0) return refuse(WHY.notInGuide)
-  if (step === 'opened' && !ownRating(interviewRatings, by, mark.question)) return refuse(WHY.cardsAreOpen)
   const before = desk.guide.questions.slice(0, at).find((q) => !ownRating(interviewRatings, by, q.id))
   if (before) return refuse(WHY.inOrder, { ask: theirs(before.ask) })
   const marked = withMark(interviewRatings, mark, by, now)
   if (!marked.ok) return marked
   const { ratings, words } = marked.value
   if (words === null) return { ok: true, value: desk }
-  const lines = [entry(now, by, 'rated', application, words), ...(step === 'opened' ? [entry(now, by, 'cards-closed', application)] : [])]
-  return change(desk, value, { interviewRatings: ratings, step: step === 'opened' || ratedAll(desk, { ...value, interviewRatings: ratings }, by) ? 'rated' : step }, ...lines)
+  return change(desk, value, { interviewRatings: ratings, step: ratedAll(desk, { ...value, interviewRatings: ratings }, by) ? 'rated' : step }, entry(now, by, 'rated', application, words))
 }
 
 /* ───────── the cards ───────── */
-
-/**
- * Opens the cards of one person for one member of the House, when all interviews of the round are
- * rated. `cardsOf` then shows them. Doing it twice changes nothing.
- */
-export function openCards(desk: Desk, application: string, by: Member, now: string): Result<Desk> {
-  const found = applicationOn(desk, application)
-  if (!found.ok) return found
-  const { value } = found
-  if (!by.trainedOn) return refuse(WHY.learnFirst)
-  if (!value.invitation) return refuse(WHY.needsInterview)
-  if (value.step === 'invited') return refuse(WHY.rateAll)
-  // Whoever looks at a refusal again must not wait for interviews with others.
-  const closed = value.review && !value.review.outcome ? null : roundOpen(desk)
-  if (closed) return closed
-  if (value.step === 'rated') {
-    const early = unfinished(desk, value, by.name, now)
-    if (early) return early
-    const busy = value.interviewRatings.find((r) => leftToRate(desk, value, r.by) > 0 && Date.parse(now) - Date.parse(r.on) < DAY)
-    if (busy) return refuse(WHY.othersRating, { name: busy.by })
-  }
-  if (hasOpened(desk, application, by.name)) return { ok: true, value: desk }
-  return nameless(by.name) ?? change(desk, value, { step: value.step === 'rated' ? 'opened' : value.step }, entry(now, by.name, 'cards-opened', application))
-}
-
-/** Why the round of interviews is not complete yet, or null. */
-function roundOpen(desk: Desk): Refused | null {
-  if (whomToMeet(desk).next === 'read') return refuse(unread(desk))
-  const [first, ...more] = stillToMeet(desk)
-  if (!first) return null
-  const person = applicationOn(desk, first)
-  return more.length === 0 && person.ok ? refuse(WHY.oneToMeet, { name: person.value.dossier.person.name }) : refuse(WHY.moreToMeet, { n: more.length + 1 })
-}
 
 /** Why somebody cannot go on with a person they have met, or null: their own ratings have gaps, or a second visit is on its way. */
 function unfinished(desk: Desk, value: Application, by: string, now: string): Refused | null {
@@ -378,7 +363,6 @@ export function setAside(desk: Desk, application: string, about: FacetId, reason
   if (!found.ok) return found
   const { value } = found
   if (value.decision) return refuse(WHY.decided)
-  if (!hasOpened(desk, application, by.name)) return refuse(WHY.openFirst)
   const card = value.dossier.cards.find((c) => c.facet === about)
   if (!card) return refuse(WHY.noCardHere)
   if (card.status === 'set-aside') return refuse(WHY.asideAlready)
@@ -419,7 +403,6 @@ export function decide(desk: Desk, application: string, { outcome, reason, quest
   if (early) return early
   const words = reason.trim()
   if (quest !== 'none' && !value.invitation) return refuse(WHY.noTalk)
-  if (quest === 'one-of-several' && !hasOpened(desk, application, by.name)) return refuse(WHY.cardsUnopened)
   const unusable = notOwnWords(desk, value, words)
   if (unusable) return unusable
   const decision: Decision = { outcome, reason: words, quest, by: { name: by.name.trim(), role: by.role }, on: now, reviewUntil: plusDays(dayOf(now), REVIEW_DAYS) }
@@ -520,13 +503,11 @@ export function review(desk: Desk, application: string, look: SecondLook, by: Me
   const line = entry(now, by.name, 'reviewed', application, `${outcome}: ${reason}`)
   if (outcome === 'kept') return change(desk, value, { review: looked, step: 'decided' }, line)
   const back = value.invitation ? 'rated' : value.answerRatings.some((r) => r.question.startsWith('call.')) ? 'called' : 'read'
-  const wasOpen = recordOf(desk, application).some((e) => e.what === 'cards-opened')
   return change(
     { ...desk, job: { ...desk.job, closedOn: null } },
     value,
     { review: looked, decision: null, step: back, dossier: look.outcome === 'card-removed' ? withoutCard(dossier, look.about, reason) : dossier },
     line,
-    ...(wasOpen ? [entry(now, by.name, 'cards-closed', application)] : []),
   )
 }
 

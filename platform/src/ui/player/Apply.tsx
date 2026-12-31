@@ -31,6 +31,7 @@ import { TickCards } from '@/ui/kit/TickCards'
 import { useWords } from '@/ui/kit/words'
 import { LetterView } from './LetterView'
 import { RoadVisit } from './RoadVisit'
+import { useShared } from './useShared'
 import '@/ui/job/job.css'
 
 const T = {
@@ -49,7 +50,7 @@ const T = {
   name: { en: 'Your name', fr: 'Votre nom' },
   contact: { en: 'An e-mail address or a telephone number', fr: 'Une adresse électronique ou un numéro de téléphone' },
   cards: { en: 'What the House will read about your visits', fr: 'Ce que la Maison lira de vos visites' },
-  cardsSays: { en: 'This is all of it. The House opens it after the interview, never before.', fr: 'C’est tout. La Maison l’ouvre après l’entretien, jamais avant.' },
+  cardsSays: { en: 'This is all of it. The House has seen it grow while you played.', fr: 'C’est tout. La Maison l’a vu se remplir pendant que vous jouiez.' },
   remark: { en: 'Your own word about it', fr: 'Votre mot à ce sujet' },
   remarkHelp: { en: 'A noise, a bad screen, an interruption. The House reads it beside the notes.', fr: 'Un bruit, un mauvais écran, une interruption. La Maison le lit à côté des notes.' },
   send: { en: 'Send my application', fr: 'Envoyer ma candidature' },
@@ -78,6 +79,7 @@ export default function Apply({ application }: { application: string }): React.R
   const words = useWords()
   useEffect(() => void journeyStore.load(), [])
   const candidacy = journey?.candidacies.find((c) => c.id === application)
+  useShared(application)
   if (!ready) return <p role="status">{words({ en: 'One moment.', fr: 'Un instant.' })}</p>
   if (!journey || !candidacy)
     return (

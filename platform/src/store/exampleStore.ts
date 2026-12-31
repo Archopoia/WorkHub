@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla'
-import { EXAMPLE_DESK } from '@/data/examples'
-import type { Desk } from '@/hiring/model'
+import { EXAMPLE_DESK, EXAMPLE_LIVE } from '@/data/examples'
+import { follow } from '@/hiring/desk'
+import type { Desk, Progress } from '@/hiring/model'
 import type { Result } from '@/hiring/desk-state'
 import { langStore } from '@/i18n/text'
 import { catalogue } from '@/quests/catalogue'
@@ -9,7 +10,12 @@ import { houseStore, stepAt, type DeskStore, type HouseState } from './house'
 
 /** The store in which the desk of a job lies: the example has one of its own, and everything else is in `houseStore`. */
 export function deskStoreFor(job: string): DeskStore {
-  return job === EXAMPLE_DESK ? exampleStore : houseStore
+  return job === EXAMPLE_DESK || job === EXAMPLE_LIVE ? exampleStore : houseStore
+}
+
+export interface ExampleStore extends DeskStore {
+  /** Lets one of the invented people finish the place they are at, and the others give a sign of life. */
+  playOn(): Promise<void>
 }
 
 /**
@@ -17,17 +23,23 @@ export function deskStoreFor(job: string): DeskStore {
  * which of the two they show. Everything can be tried on it and nothing of it is kept: with a new
  * page or another language, everything is as before.
  */
-export const exampleStore: DeskStore = makeExampleStore()
+export const exampleStore: ExampleStore = makeExampleStore()
 
-function makeExampleStore(): DeskStore {
+function makeExampleStore(): ExampleStore {
   const store = createStore<HouseState>(() => ({ house: null, members: [], desks: [], ready: false }))
   let building: Promise<void> | null = null
+  let roads: Progress[][] = []
+  let turn = 0
 
   const build = async (): Promise<void> => {
     // The nine people and their games are only fetched when somebody wants to see them.
-    const { exampleHousehold } = await import('./exampleDesk')
-    const household = await exampleHousehold(new Date().toISOString(), langStore.getState().lang, catalogue())
-    store.setState({ ...household, ready: true })
+    const { exampleHousehold, exampleRoad } = await import('./exampleDesk')
+    const now = new Date().toISOString()
+    const { lang } = langStore.getState()
+    const household = await exampleHousehold(now, lang, catalogue())
+    const live = await exampleRoad(now, lang, catalogue())
+    roads = live?.roads ?? []
+    store.setState({ ...household, desks: [...household.desks, ...(live ? [live.desk] : [])], ready: true })
   }
 
   const load = (): Promise<void> => {
@@ -50,5 +62,21 @@ function makeExampleStore(): DeskStore {
     store.setState(step({ house, members, desks }))
   }
 
-  return Object.assign(store, { load, change, step: (job: string, act: (desk: Desk) => Result<Desk>) => stepAt(change, job, act) })
+  const playOn = async (): Promise<void> => {
+    await load()
+    const mover = turn++ % Math.max(1, roads.length)
+    await stepAt(change, EXAMPLE_LIVE, (desk) =>
+      desk.playing.reduce<Result<Desk>>(
+        (before, { seenOn: _, ...progress }) => {
+          if (!before.ok) return before
+          const behind = progress.done.filter(Boolean).length
+          const next = roads[mover]?.find((p) => p.application === progress.application && p.done.filter(Boolean).length === behind + 1)
+          return follow(before.value, next ?? progress, new Date().toISOString())
+        },
+        { ok: true, value: desk },
+      ),
+    )
+  }
+
+  return Object.assign(store, { load, playOn, change, step: (job: string, act: (desk: Desk) => Result<Desk>) => stepAt(change, job, act) })
 }

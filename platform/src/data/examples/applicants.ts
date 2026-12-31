@@ -278,3 +278,10 @@ export const APPLICANTS = {
     read: [],
   },
 } as const satisfies Record<string, ExampleApplicant>
+
+/** Three people who are on the road for the same job while somebody looks at its desk. */
+export const PLAYERS: ReadonlyArray<Pick<ExampleApplicant, 'id' | 'name' | 'contact' | 'skill'>> = [
+  { id: 'a-example-nour-poulie', name: 'Nour Poulie', contact: 'nour.poulie@mail.example', skill: { cause: 0.8, sharing: 0.3, reliability: 0.4 } },
+  { id: 'a-example-emil-gasser', name: 'Emil Gasser', contact: 'emil.gasser@mail.example', skill: { cause: -0.2, sharing: 0.9, reliability: 0.7 } },
+  { id: 'a-example-camille-cordier', name: 'Camille Cordier', contact: 'camille.cordier@mail.example', skill: { cause: 0.2, sharing: -0.4, reliability: 1 } },
+]

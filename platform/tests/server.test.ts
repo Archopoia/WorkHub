@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createRng } from '@/core/rng'
-import { composeDossier } from '@/hiring/dossier'
+import { composeDossier, composeProgress } from '@/hiring/dossier'
 import type { Dossier, House, Job, Reply } from '@/hiring/model'
 import type { Candidacy, VisitRecord } from '@/journey/model'
 import { closed } from '@/journey/ledger'
@@ -382,6 +382,27 @@ describe('a mailbox between a House and somebody who applies', () => {
     for (const _ of [1, 2]) expect((await raw(post.url, `/api/${answers}`, again)).status).toBe(200)
     expect(await box.replies(candidacy)).toEqual({ arrived: [], unreadable: 1 })
     for (const authorization of ['', 'House x', `House ${'A'.repeat(87)}.${Date.now()}.${'A'.repeat(86)}`, 'Applicant x']) expect((await raw(post.url, `/api/${list}`, { headers: { authorization } })).status).toBe(401)
+  })
+
+  it('shows how far somebody has come to the House of that job, and to nobody else', async () => {
+    const { box } = post
+    const [side, stranger] = [await newHouse('followed'), await newHouse('follows-nobody')]
+    for (const s of [side, stranger]) await box.publish(s.house, s.job, s.key)
+    const { candidacy, visit, dossier } = await newApplicant(side, 'a-followed', new Uint8Array(32))
+    const progress = composeProgress(candidacy, [visit])
+    if (!progress) throw new Error('this person has no name')
+    expect(await box.share(progress, candidacy)).toBe(true)
+    expect(await box.players(side.job, side.key)).toMatchObject([progress])
+    expect(await refusal(box.players(side.job, stranger.key))).toContain('does not know this key')
+    // Somebody else cannot speak for this person.
+    const other = await newApplicant(side, 'a-followed', new Uint8Array(32))
+    expect(await refusal(box.share(progress, other.candidacy))).toContain('does not know this key')
+    // The newest replaces the one before, and handing in ends it.
+    await box.share({ ...progress, name: 'Awa D.' }, candidacy)
+    expect((await box.players(side.job, side.key))?.map((p) => p.name)).toEqual(['Awa D.'])
+    await box.send(dossier, candidacy)
+    expect(await box.share(progress, candidacy)).toBe(true)
+    expect(await box.players(side.job, side.key)).toEqual([])
   })
 
   it('puts aside what is not what it says, and brings everything else', async () => {

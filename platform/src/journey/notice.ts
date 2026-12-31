@@ -17,7 +17,7 @@ import { dated, theirs } from './words'
  */
 
 /** Goes up when the text changes in a way that matters. Every application remembers which one was read. */
-export const NOTICE_EDITION = 1
+export const NOTICE_EDITION = 2
 
 /** One heading of the notice with its sentences, each a paragraph or a line of its own. */
 export interface NoticePart {
@@ -87,8 +87,8 @@ const T = {
     fr: 'Les mouvements de votre main, votre voix, votre visage, l’endroit où vous êtes, ni rien en dehors de ces lieux. Les réflexes, l’orthographe et les habits de votre personnage ne comptent jamais.',
   },
   who: {
-    en: 'The people who hire at {house}. They read your written answers first, without your name. Short notes on these skills are opened after the interviews. The notes have no total and compare you with nobody. They do not tell how long you played, on which device, or whether you took the plain pages. You read the same notes before anybody else.',
-    fr: 'Les personnes qui recrutent chez {house}. Elles lisent d’abord vos réponses écrites, sans votre nom. Des notes courtes sur ces compétences s’ouvrent après les entretiens. Ces notes n’ont pas de total et ne vous comparent à personne. Elles ne disent ni votre temps de jeu, ni votre appareil, ni si vous avez pris les pages simples. Vous lisez les mêmes notes avant tout le monde.',
+    en: 'The people who hire at {house}. While you play they see your name, your progress, when you were last there, and short notes on these skills. The notes have no total and compare you with nobody. They do not tell your device, or whether you took the plain pages. You read the same notes. They first read your written answers without your name.',
+    fr: 'Les personnes qui recrutent chez {house}. Pendant que vous jouez, elles voient votre nom, les lieux que vous avez terminés, le moment de votre dernier passage et des notes courtes sur ces compétences, au fur et à mesure. Ces notes n’ont pas de total et ne vous comparent à personne. Elles ne disent ni votre appareil, ni si vous avez pris les pages simples. Vous lisez les mêmes notes. Vos réponses écrites n’arrivent que lorsque vous les envoyez, et sont d’abord lues sans votre nom.',
   },
   decides: {
     en: '{decider}, {role}. An invitation depends on your written answers, never on the quest. If more people are suitable than there are interviews, lots may be drawn. The quest alone never decides. You have an answer by {answers}, with the reason.',
@@ -98,8 +98,8 @@ const T = {
   other: { en: 'The same places as plain pages, without the game. They count the same. You can change over at every place and need no reason. {house} is not told.', fr: 'Les mêmes lieux en pages simples, sans le jeu. Elles comptent autant. Vous pouvez changer à chaque lieu, sans donner de raison. {house} n’en sait rien.' },
   settings: { en: 'In the game, the settings help with reading, hands and camera.', fr: 'Dans le jeu, les réglages aident pour la lecture, les mains et la caméra.' },
   data: {
-    en: 'What you do stays on this device until you send it. {house} keeps your application until three months after its answer, at the latest until {until}. You can see it, copy it, have it corrected or deleted, object to its use, ask for somebody else to look at it, or complain to an authority.',
-    fr: 'Ce que vous faites reste sur cet appareil tant que vous ne l’envoyez pas. {house} garde votre candidature jusqu’à trois mois après sa réponse, au plus tard jusqu’au {until}. Vous pouvez la voir, la copier, la faire corriger ou supprimer, vous opposer à son usage, demander qu’une autre personne la relise, ou saisir une autorité.',
+    en: 'While you play, only what is named above goes to {house}. The rest stays on this device until you send it. If you never do, {house} forgets you when the job closes. {house} keeps your application until three months after its answer, at the latest until {until}. You can see it, copy it, have it corrected or deleted, object to its use, ask for somebody else to look at it, or complain to an authority.',
+    fr: 'Pendant que vous jouez, seul ce qui est nommé plus haut part chez {house}. Le reste demeure sur cet appareil jusqu’à l’envoi. Si vous n’envoyez rien, {house} oublie votre progression à la clôture de l’offre. {house} garde votre candidature jusqu’à trois mois après sa réponse, au plus tard jusqu’au {until}. Vous pouvez la voir, la copier, la faire corriger ou supprimer, vous opposer à son usage, demander qu’une autre personne la relise, ou saisir une autorité.',
   },
 
   house: { en: '{house}, {town}. You reach {name} at {email}.', fr: '{house}, {town}. Pour joindre {name} : {email}.' },
@@ -109,7 +109,7 @@ const T = {
   roles: { en: '{house} chose the skills, reads your application and decides. WorkHub built the places, counts what is done there and answers for the rules. Whatever you want to ask for, you can turn to either.', fr: '{house} a choisi les compétences, lit votre candidature et décide. WorkHub a construit les lieux, compte ce qui s’y fait et répond des règles. Pour toute demande, vous pouvez vous adresser à l’un ou à l’autre.' },
   reading: { en: 'From {reading}, {house} reads all written answers together, one question after the other, without names.', fr: 'À partir du {reading}, {house} lit toutes les réponses écrites ensemble, une question après l’autre, sans les noms.' },
   invited: { en: 'Interviews promised: {interviews}, if that many people are suitable. If more are, {house} may make a short call first, or draw lots.', fr: 'Entretiens promis : {interviews}, si autant de personnes conviennent. S’il y en a davantage, {house} peut d’abord passer un court appel, ou tirer au sort.' },
-  talk: { en: 'In the interview everybody gets the same questions. The notes are opened once all interviews have been rated.', fr: 'À l’entretien, tout le monde reçoit les mêmes questions. Les notes ne s’ouvrent qu’une fois tous les entretiens évalués.' },
+  talk: { en: 'In the interview everybody gets the same questions.', fr: 'À l’entretien, tout le monde reçoit les mêmes questions.' },
   reason: { en: 'The answer gives the reason in the words of whoever decided, and says what part the quest played.', fr: 'La réponse donne la raison, avec les mots de la personne qui a décidé, et dit quel rôle la quête a joué.' },
   noted: { en: '{spot}: “{notice}”', fr: '{spot} : « {notice} »' },
   first: { en: 'Every place begins with a try. Nothing counts before it is over.', fr: 'Chaque lieu commence par un essai. Rien ne compte avant la fin de cet essai.' },
@@ -147,7 +147,7 @@ const T = {
 
 /** What an example House says instead. Nobody is behind it, and the notice must not pretend otherwise. */
 const EXAMPLE = {
-  who: { en: 'Nobody. {house} is an example, and your application does not leave this device. A real House would read your written answers first, without your name, and open short notes on these skills after the interviews. You would read the same notes before anybody else.', fr: 'Personne. {house} est un exemple, et votre candidature ne quitte pas cet appareil. Une vraie Maison lirait d’abord vos réponses écrites, sans votre nom, et ouvrirait des notes courtes sur ces compétences après les entretiens. Vous liriez les mêmes notes avant tout le monde.' },
+  who: { en: 'Nobody. {house} is an example, and your application does not leave this device. A real House would see your name, your progress and short notes on these skills while you play, and would read your written answers, first without your name, once you send them. You would read the same notes.', fr: 'Personne. {house} est un exemple, et votre candidature ne quitte pas cet appareil. Une vraie Maison verrait votre nom, votre progression et des notes courtes sur ces compétences pendant que vous jouez. Elle lirait vos réponses écrites, d’abord sans votre nom, une fois envoyées. Vous liriez les mêmes notes.' },
   decides: { en: 'Nobody, because this job is invented. For a real one you read here who decides, how people are invited, and by which day you have an answer.', fr: 'Personne, car ce poste est inventé. Pour un vrai poste, vous lisez ici qui décide, comment se font les invitations, et la date limite de la réponse.' },
   data: { en: 'Everything stays on this device until you delete it.', fr: 'Tout reste sur cet appareil jusqu’à ce que vous le supprimiez.' },
   responsible: { en: 'WorkHub. {house} and its people are invented so that you can try everything.', fr: 'WorkHub. {house} et ses gens sont inventés pour que vous puissiez tout essayer.' },
@@ -155,8 +155,8 @@ const EXAMPLE = {
 } satisfies Record<string, Text>
 
 const EXPLORATORY: Text = {
-  en: 'Exploratory. Nobody has shown yet what these places say about doing this job. So the notes are opened last, and nothing may be decided on them alone.',
-  fr: 'Exploratoire. Personne n’a encore montré ce que ces lieux disent de ce métier. Les notes s’ouvrent donc en dernier, et rien ne doit être décidé sur cette seule base.',
+  en: 'Exploratory. Nobody has shown yet what these places say about doing this job. So nothing may be decided on the notes alone.',
+  fr: 'Exploratoire. Personne n’a encore montré ce que ces lieux disent de ce métier. Rien ne doit donc être décidé sur la seule base des notes.',
 }
 const COMPARED: Text = {
   en: 'In one line of work, the results went together with what supervisors said about people. That may not hold for this job.',

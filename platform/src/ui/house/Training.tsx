@@ -12,7 +12,7 @@ import { TickCards } from '@/ui/kit/TickCards'
 import { useWords } from '@/ui/kit/words'
 
 const T = {
-  title: { en: 'Before the first cards open: a quarter of an hour', fr: 'Avant d’ouvrir les premières cartes : un quart d’heure' },
+  title: { en: 'Before you decide about people: a quarter of an hour', fr: 'Avant de décider pour quelqu’un : un quart d’heure' },
   says: { en: 'Six short cards and five questions. Without them, a count is easily read as a grade.', fr: 'Six cartes brèves et cinq questions. Sans elles, on lit facilement un décompte comme une note.' },
   begin: { en: 'I have read them. Ask me.', fr: 'Je les ai lues. Posez les questions.' },
   answer: { en: 'This is my answer', fr: 'C’est ma réponse' },

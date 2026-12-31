@@ -658,12 +658,12 @@ describe('the notice', () => {
     ['who made the quest', /The quest is made by WorkHub/, /La quête est faite par WorkHub/],
     ['what is recorded', /Your choices and what came of them, in these places: The Cistern, One Day of Water, The Three Ledges/, /Vos choix et ce qu’ils ont donné, dans ces lieux/],
     ['what is never recorded', /your voice, your face, where you are/, /votre voix, votre visage, l’endroit où vous êtes/],
-    ['who reads what, and when', /The people who hire at Laiterie du Vallon\. They read your written answers first, without your name\. Short notes on these skills are opened after the interviews\. The notes have no total/, /Elles lisent d’abord vos réponses écrites, sans votre nom\. Des notes courtes sur ces compétences s’ouvrent après les entretiens/],
+    ['who reads what, and when', /The people who hire at Laiterie du Vallon\. While you play they see your name, your progress, when you were last there, and short notes on these skills\. The notes have no total[^]*They first read your written answers without your name/, /Pendant que vous jouez, elles voient votre nom, les lieux que vous avez terminés[^]*Vos réponses écrites n’arrivent que lorsque vous les envoyez, et sont d’abord lues sans votre nom/],
     ['who decides, and that the quest does not', /Maude Corminboeuf, Cheffe d’exploitation\. An invitation depends on your written answers, never on the quest\.[^]*The quest alone never decides/, /Une invitation dépend de vos réponses écrites, jamais de la quête\.[^]*La quête seule ne décide jamais/],
     ['by when there is an answer, and what is in it', /You have an answer by 5 March 2027, with the reason/, /au plus tard le 5 mars 2027, avec la raison/],
     ['every method by which people are chosen', /Interviews promised: 6, if that many people are suitable\. If more are, Laiterie du Vallon may make a short call first, or draw lots/, /Entretiens promis : 6, si autant de personnes conviennent\. S’il y en a davantage, Laiterie du Vallon peut d’abord passer un court appel, ou tirer au sort/],
     ['when all of this happens', /From 15 February 2027, Laiterie du Vallon reads all written answers together, one question after the other, without names/, /À partir du 15 février 2027, Laiterie du Vallon lit toutes les réponses écrites ensemble/],
-    ['what part the quest plays in the end', /The notes are opened once all interviews have been rated\.[^]*says what part the quest played/, /dit quel rôle la quête a joué/],
+    ['what part the quest plays in the end', /says what part the quest played/, /dit quel rôle la quête a joué/],
     ['how strong the evidence is', /Exploratory\. Nobody has shown yet what these places say about doing this job/, /Exploratoire\. Personne n’a encore montré/],
     ['how long it takes', /about 45.minutes/, /environ 45.minutes/],
     ['whether time counts', /The clock counts only in places that say so/, /Le temps ne compte que dans les lieux qui l’annoncent/],
@@ -765,7 +765,7 @@ describe('the notice', () => {
       for (const rungs of [['E4', 'E3', 'E6'], ['E3', 'E6', 'E4'], ['E6', 'E4', 'E3']]) expect(known(...rungs)).toMatch(/^People who come back to another task of the same kind get similar results\./)
       expect(known('E6', 'E6', 'E6')).toMatch(/^In one line of work, the results went together with what supervisors said/)
       // A place that is not on record is a drawing-board idea, whatever is known about the others.
-      expect(known('E6', 'E6')).toMatch(/^Exploratory\..*So the notes are opened last, and nothing may be decided on them alone\.$/)
+      expect(known('E6', 'E6')).toMatch(/^Exploratory\..*So nothing may be decided on the notes alone\.$/)
     } finally {
       register.places.splice(0, Infinity, ...before)
     }

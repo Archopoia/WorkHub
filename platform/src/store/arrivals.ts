@@ -1,7 +1,7 @@
-import { receive, withdraw } from '@/hiring/desk'
+import { follow, receive, unfollow, withdraw } from '@/hiring/desk'
 import { awaitsRetake, type Result } from '@/hiring/desk-state'
 import { recount } from '@/hiring/dossier'
-import type { Desk, Dossier } from '@/hiring/model'
+import type { Desk, Dossier, Player } from '@/hiring/model'
 import { trBoth, type Text } from '@/i18n/text'
 import { takeReply } from '@/journey/candidacy'
 import { candidacyOf, closed } from '@/journey/ledger'
@@ -97,12 +97,13 @@ export interface News {
 
 /**
  * Looks into the mailbox for every job of the House in this browser. New applications go to their
- * desks, and those that people have taken back leave them. Trouble with one never keeps the others
+ * desks, those that people have taken back leave them, and whoever is still playing is where they
+ * are now. Trouble with one never keeps the others
  * waiting. Without a mailbox nothing happens.
  */
 export async function collectApplications(device: Device = thisDevice): Promise<News> {
-  const { houses, box } = device
-  await houses.load()
+  const { journeys, houses, box } = device
+  await Promise.all([journeys.load(), houses.load()])
   const { desks } = houses.getState()
   const news: News = { applications: [], troubles: [] }
   if (!box.here || desks.length === 0) return news
@@ -129,6 +130,21 @@ async function collectFor(desk: Desk, key: JsonWebKey, news: News, device: Devic
   for (const { dossier } of open) await tellingOf(news, () => leaves({ id: dossier.application, job }, device))
   if (unreadable.length > 0) tell(news, trBoth(unreadable.length === 1 ? T.locked : T.lockedMany, { n: unreadable.length, job: theirs(job.title) }))
   if (more) tell(news, T.more)
+  const players = job.closedOn ? null : await device.box.players(job, key)
+  if (players) done(await device.houses.step(job.id, (now) => ({ ok: true, value: following(now, players, device) })))
+}
+
+/** A desk on which exactly these people are still playing, and those who play in this very browser, of whom the mailbox knows nothing. */
+function following(desk: Desk, players: readonly Player[], { journeys }: Pick<Device, 'journeys'>): Desk {
+  const here = journeys.getState().journey?.candidacies ?? []
+  const gone = desk.playing.filter(({ application: id }) => !players.some((p) => p.application === id) && !here.some((c) => c.id === id))
+  return players.reduce(
+    (d, { seenOn, ...progress }) => {
+      const followed = follow(d, progress, seenOn)
+      return followed.ok ? followed.value : d
+    },
+    gone.reduce((d, p) => unfollow(d, p.application), desk),
+  )
 }
 
 /** Looks into the mailbox for answers to everything the person in this browser has sent. Without a mailbox nothing happens. */

@@ -333,20 +333,18 @@ function wasMet({ log }: Pick<Desk, 'log'>, application: string): boolean {
 }
 
 /** Somebody in their own words: name and contact, the language they wrote in, what draws them to the work, what they say about each fact of the first day, and their answers. */
-export type Person = Dossier['person'] & Pick<Dossier, 'lang' | 'why' | 'dayOne' | 'answers'>
+export type Person = Dossier['person'] & Pick<Dossier, 'lang' | 'why' | 'dayOne'>
 
 /**
- * Who somebody is, once it is settled whom you meet or the person has to be called. Before that
- * nobody sees any of it, because a few words about oneself tell as much as a name. What draws them
- * to the work and what they say about the first day open the conversation, and are never rated.
+ * Who somebody is. What draws them to the work and what they say about the first day open the
+ * conversation, and are never rated. The written answers are left out until they have been read:
+ * they are rated without a name, so whoever shows them beside one asks `answersSettled` first.
  */
 export function personOf(desk: Desk, application: string): Person | null {
   const found = applicationOn(desk, application)
   if (!found.ok) return null
-  const { step, dossier } = found.value
-  if (step === 'received' || (step === 'read' && !choiceOf(desk))) return null
-  const { person, lang, why, dayOne, answers } = dossier
-  return { ...person, lang, why, dayOne, answers }
+  const { person, lang, why, dayOne } = found.value.dossier
+  return { ...person, lang, why, dayOne }
 }
 
 /* ───────── interviews ───────── */
@@ -376,7 +374,7 @@ export function ratingsFor(desk: Desk, application: string, reader: string): Res
   if (!found.ok) return found
   const { value } = found
   const own = (r: Rating): boolean => nameKey(r.by) === nameKey(reader)
-  const together = ratedAll(desk, value, reader) || hasOpened(desk, application, reader)
+  const together = ratedAll(desk, value, reader)
   return { ok: true, value: { answers: answersSettled(desk, value) ? value.answerRatings : value.answerRatings.filter(own), interview: together ? value.interviewRatings : value.interviewRatings.filter(own) } }
 }
 
@@ -385,7 +383,7 @@ export function momentsOf(desk: Desk, application: string, reader: string): Resu
   const found = applicationOn(desk, application)
   if (!found.ok) return found
   if (!found.value.invitation) return refuse(WHY.noInterview)
-  return ratedAll(desk, found.value, reader) || hasOpened(desk, application, reader) ? { ok: true, value: momentsFor(desk, found.value) } : refuse(WHY.rateFirst)
+  return ratedAll(desk, found.value, reader) ? { ok: true, value: momentsFor(desk, found.value) } : refuse(WHY.rateFirst)
 }
 
 /** The same two moments for the letter of invitation. Pages of the House take `momentsOf`, which knows when they may be seen. */
@@ -396,18 +394,10 @@ export function momentsFor(desk: Desk, { dossier }: Application): Text[] {
 
 /* ───────── cards ───────── */
 
-/** Whether somebody has opened the cards of this person, and they have not been closed since. */
-export function hasOpened(desk: Pick<Desk, 'log'>, application: string, reader: string): boolean {
-  const about = recordOf(desk, application)
-  const since = about.slice(about.findLastIndex((e) => e.what === 'cards-closed') + 1)
-  return since.some((e) => e.what === 'cards-opened' && nameKey(e.by) === nameKey(reader))
-}
-
-/** The cards of one person, for somebody who has opened them. Places the House no longer uses are gone from them, with the reason. */
-export function cardsOf(desk: Desk, application: string, reader: string): Result<Card[]> {
+/** The cards of one person, as soon as the application is here. Places the House no longer uses are gone from them, with the reason. */
+export function cardsOf(desk: Desk, application: string): Result<Card[]> {
   const found = applicationOn(desk, application)
   if (!found.ok) return found
-  if (!hasOpened(desk, application, reader)) return refuse(WHY.cardsClosed)
   return { ok: true, value: found.value.dossier.cards.map((card) => withoutStopped(desk, card)) }
 }
 

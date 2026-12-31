@@ -9,6 +9,8 @@ import type { Household } from './houseShape'
  * itself may stay for five years, in case of a dispute. Nobody at a House should have to remember
  * that, so it happens by itself whenever the desks are opened or changed.
  *
+ * Somebody who played and never sent anything is forgotten as soon as nobody can apply any more.
+ *
  * Whoever still waits for an answer, or for another look, stays until they have it: without a name
  * and a contact nobody could give them one.
  */
@@ -21,7 +23,9 @@ export function letGo(household: Household, now: string): Household {
 const KEPT_MONTHS = 3
 const ARCHIVED_MONTHS = 60
 
-function tidied(desk: Desk, today: string): Desk {
+function tidied(before: Desk, today: string): Desk {
+  const over = before.job.closedOn !== null || today > before.job.pledge.closesOn
+  const desk = over && before.playing.length > 0 ? { ...before, playing: [] } : before
   const settledOn = new Map<string, string>()
   for (const { application, what, on } of desk.log) if (application && (what === 'answered' || what === 'withdrawn')) settledOn.set(application, on.slice(0, 10))
   const { answersBy } = desk.job.pledge

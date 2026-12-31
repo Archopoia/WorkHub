@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { createRng } from '@/core/rng'
-import { answer, answersToRead, askReview, call, callQuestions, choiceOf, closeJob, decide, drawLots, invite, lockGuide, openCards, openDesk, rate, rateAnswer, receive, review, setAside, stopPlace, whomToMeet, withdraw, writeGuide, type Result } from '@/hiring/desk'
+import { answer, answersToRead, askReview, call, callQuestions, choiceOf, closeJob, decide, drawLots, invite, lockGuide, openDesk, rate, rateAnswer, receive, review, setAside, stopPlace, whomToMeet, withdraw, writeGuide, type Result } from '@/hiring/desk'
 import { slotsIn } from '@/hiring/guide'
 import { Desk, type Card, type Dossier, type GuideQuestion, type Member, type Moment, type Rating } from '@/hiring/model'
 import type { Text } from '@/i18n/text'
@@ -171,7 +171,7 @@ export function allowed<T>(result: Result<T>): T {
 
 /* ───────── the life of the job ───────── */
 
-const STAGES = ['empty', 'arriving', 'reading', 'halfway', 'read', 'calling', 'called', 'drawn', 'movedUp', 'locked', 'invited', 'interviews', 'rated', 'opened', 'corrected', 'decided', 'answered', 'asked', 'reopened', 'metAgain', 'answeredAgain', 'over'] as const
+const STAGES = ['empty', 'arriving', 'reading', 'halfway', 'read', 'calling', 'called', 'drawn', 'movedUp', 'locked', 'invited', 'interviews', 'rated', 'stopped', 'corrected', 'decided', 'answered', 'asked', 'reopened', 'metAgain', 'answeredAgain', 'over'] as const
 export type StageId = (typeof STAGES)[number]
 
 /** How things stood at one moment. */
@@ -311,11 +311,8 @@ export function liveThrough(notes: (who: Who) => Notes = notesBy, take = step): 
 
   go(at('02-25', '08:00'), (d, t) => stopPlace(d, 'herald', 'Le son manquait dans ce lieu sur certains téléphones.', YVAN, t))
   const [first = '', next = ''] = round
-  go(at('02-25', '08:10'), (d, t) => openCards(d, first, MAUDE, t))
-  keep('opened')
+  keep('stopped')
   go(at('02-25', '08:20'), (d, t) => setAside(d, first, 'sequencing', 'La personne nous a dit qu’un marteau-piqueur passait sous la fenêtre.', MAUDE, t))
-  // A rating changed after the cards were open closes them again.
-  go(at('02-25', '08:30'), (d, t) => openCards(d, next, MAUDE, t))
   const question = desk.guide.questions[0]?.id ?? ''
   const before = desk.applications.find((a) => a.dossier.application === next)?.interviewRatings.find((r) => r.question === question && r.by === MAUDE.name)?.value
   go(at('02-25', '08:40'), (d, t) => rate(d, next, { question, value: before === 4 ? 5 : 4, note: 'Relu mes notes : l’exemple était complet.' }, MAUDE.name, t))
@@ -324,7 +321,6 @@ export function liveThrough(notes: (who: Who) => Notes = notesBy, take = step): 
   for (const who of ['carla', 'elise', 'jonas', 'bruno'] as const) go(at('02-26', '10:00'), (d, t) => decide(d, idFor(who), { outcome: 'declined', reason: REASONS[who], quest: 'none' }, MAUDE, t))
   for (const [i, id] of round.entries()) {
     const verdict = { outcome: i === 0 ? 'hired' : 'declined', reason: REASONS.round[i] ?? '', quest: i === 1 ? 'one-of-several' : 'questions' } as const
-    go(at('02-26', `1${i + 1}:00`), (d, t) => openCards(d, id, MAUDE, t))
     go(at('02-26', `1${i + 1}:30`), (d, t) => decide(d, id, verdict, MAUDE, t))
   }
   keep('decided')
@@ -338,7 +334,6 @@ export function liveThrough(notes: (who: Who) => Notes = notesBy, take = step): 
   keep('reopened')
   go(at('03-12', '09:30'), (d, t) => invite(d, elise, { on: at('03-17', '14:00'), with: YVAN.name, words: MEETING_PLACE }, YVAN.name, t))
   for (const { id } of desk.guide.questions) go(at('03-17', '14:50'), (d, t) => rate(d, elise, { question: id, value: 4 }, YVAN.name, t))
-  go(at('03-18', '09:00'), (d, t) => openCards(d, elise, YVAN, t))
   keep('metAgain')
   go(at('03-18', '09:20'), (d, t) => decide(d, elise, { outcome: 'hired', reason: REASONS.hiredAgain, quest: 'none' }, YVAN, t))
   go(at('03-18', '10:00'), (d, t) => answer(d, elise, YVAN.name, t))

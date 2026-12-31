@@ -3,7 +3,7 @@ import { refuse, type Result } from './desk-state'
 import type { Member } from './model'
 
 /**
- * What everybody who decides learns once, before the first cards open: six short cards and five
+ * What everybody who decides learns once, before the first decision: six short cards and five
  * questions. It takes about a quarter of an hour. Without it a count is read like a grade.
  *
  * A page shows the cards, then asks the questions one by one. After a wrong answer it shows `why`
@@ -59,10 +59,10 @@ export const TRAINING_CARDS: readonly TrainingCard[] = [
   },
   {
     id: 'order',
-    title: { en: 'Rate first, open later', fr: 'Notez d’abord, ouvrez ensuite' },
+    title: { en: 'Rate what you hear', fr: 'Notez ce que vous entendez' },
     text: {
-      en: 'Whoever sees a result first may hear in the interview what the result made them expect. That is why the cards of a person open only after your own ratings.',
-      fr: 'Quand on voit un résultat d’abord, on risque d’entendre pendant l’entretien ce qu’il laissait attendre. C’est pourquoi les cartes d’une personne ne s’ouvrent qu’après vos propres notes.',
+      en: 'You see the cards from the first place on. Whoever has seen a result may hear in the interview what it made them expect. So rate each answer right after it, by what the person said and nothing else.',
+      fr: 'Vous voyez les cartes dès le premier lieu. Or quand on a vu un résultat, on risque d’entendre pendant l’entretien ce qu’il laissait attendre. Notez donc chaque réponse aussitôt, d’après ce que la personne a dit et rien d’autre.',
     },
   },
 ]
@@ -177,27 +177,27 @@ export const TRAINING_QUESTIONS: readonly TrainingQuestion[] = [
     card: 'order',
     ways: [
       {
-        ask: { en: 'When do the cards of a person open?', fr: 'Quand les cartes d’une personne s’ouvrent-elles ?' },
+        ask: { en: 'A card shows a high count. In the interview the answer about the same skill is vague. What do you rate?', fr: 'Une carte montre un décompte élevé. À l’entretien, la réponse sur la même compétence est vague. Que notez-vous ?' },
         options: [
-          { en: 'Before I read the application.', fr: 'Avant que je lise la candidature.' },
-          { en: 'When I have rated every answer of the interview.', fr: 'Quand j’ai noté toutes les réponses de l’entretien.' },
-          { en: 'Just before the interview.', fr: 'Juste avant l’entretien.' },
+          { en: 'The card, because it is a number.', fr: 'La carte, parce que c’est un chiffre.' },
+          { en: 'The answer, as vague as it was.', fr: 'La réponse, aussi vague qu’elle était.' },
+          { en: 'Something in between.', fr: 'Quelque chose entre les deux.' },
         ],
         right: 1,
       },
       {
-        ask: { en: 'You would like to see the cards before the interview, to be better prepared. Why does that not work here?', fr: 'Vous aimeriez voir les cartes avant l’entretien, pour mieux vous préparer. Pourquoi cela ne marche-t-il pas ici ?' },
+        ask: { en: 'You have read the cards before the interview. What do you have to watch for?', fr: 'Vous avez lu les cartes avant l’entretien. À quoi devez-vous faire attention ?' },
         options: [
-          { en: 'Because the cards take a few days.', fr: 'Parce que les cartes prennent quelques jours.' },
-          { en: 'Because only the head of the House may see them.', fr: 'Parce que seule la direction peut les voir.' },
-          { en: 'Because I would listen for what the cards say.', fr: 'Parce que j’écouterais en cherchant ce que disent les cartes.' },
+          { en: 'That the person confirms the cards.', fr: 'À ce que la personne confirme les cartes.' },
+          { en: 'Nothing. A count cannot influence me.', fr: 'À rien. Un décompte ne peut pas m’influencer.' },
+          { en: 'That I do not only hear what the cards say.', fr: 'À ne pas entendre seulement ce que disent les cartes.' },
         ],
         right: 2,
       },
     ],
     why: {
-      en: 'Your ratings are worth something because they are your own. After the last one you see two moments of the quest to talk about, and then the cards.',
-      fr: 'Vos notes valent quelque chose parce que ce sont les vôtres. Après la dernière, vous voyez deux moments de la quête à évoquer, puis les cartes.',
+      en: 'The interview is worth something because it is a second look, made on its own. After the last rating you see two moments of the quest to talk about.',
+      fr: 'L’entretien vaut quelque chose parce que c’est un deuxième regard, indépendant du premier. Après la dernière note, vous voyez deux moments de la quête à évoquer.',
     },
   },
   {

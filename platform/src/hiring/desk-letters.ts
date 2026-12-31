@@ -27,8 +27,6 @@ const T = {
   inLine: { en: 'The draw put {who} in place {n} of the line.', fr: 'Le tirage a mis {who} à la place {n} de la file.' },
   amongAll: { en: 'An interview for {who}.', fr: 'Un entretien pour {who}.' },
   invited: { en: '{by} invited {who} to an interview on {when}.', fr: '{by} a invité {who} à un entretien le {when}.' },
-  opened: { en: '{by} opened the cards of {who}.', fr: '{by} a ouvert les cartes qui concernent {who}.' },
-  closedAgain: { en: 'The cards of {who} were closed again.', fr: 'Les cartes qui concernent {who} ont été refermées.' },
   aside: { en: '{by} set the card “{about}” of {who} aside: {why}', fr: 'Pour {who}, {by} a mis de côté la carte « {about} » : {why}' },
   stopped: { en: '{by} stopped using “{about}” for everybody: {why}', fr: '{by} a cessé d’utiliser « {about} » pour tout le monde : {why}' },
   hired: { en: '{by} decided to hire {who}: {why}', fr: '{by} a décidé d’engager {who} : {why}' },
@@ -117,11 +115,7 @@ export function logLine(desk: Desk, { what, by, words, application }: DeskEntry)
       return trBoth(T.invited, { by, who, when: bothWays((language) => moment(on, language)) })
     }
     case 'rated':
-      return ratingLine(by, words, T.aQuestion, desk.guide.questions.map((q) => q.id), value?.step === 'opened' || value?.step === 'decided' || value?.step === 'answered')
-    case 'cards-opened':
-      return trBoth(T.opened, { by, who })
-    case 'cards-closed':
-      return trBoth(T.closedAgain, { who })
+      return ratingLine(by, words, T.aQuestion, desk.guide.questions.map((q) => q.id), value?.step === 'decided' || value?.step === 'answered')
     case 'card-set-aside': {
       const id = FACET_IDS.find((f) => f === head)
       return trBoth(T.aside, { by, who, about: id ? facet(id).name : head, why })

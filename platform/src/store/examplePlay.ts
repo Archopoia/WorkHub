@@ -6,7 +6,7 @@ import type { Lang } from '@/i18n/text'
 import { settleStop } from '@/journey/candidacy'
 import { newJourney } from '@/journey/journey'
 import { candidacyOf, keepVisit } from '@/journey/ledger'
-import type { Candidacy, Journey } from '@/journey/model'
+import type { Candidacy, Journey, VisitRecord } from '@/journey/model'
 import { NOTICE_EDITION } from '@/journey/notice'
 import type { PlaceCard } from '@/quests/catalogue'
 import { dealRoad } from '@/quests/road'
@@ -24,9 +24,18 @@ const HOUR = 3_600_000
  * looks at an example sees what the platform makes of a game, and nothing that was written for show.
  * The same person always plays the same game.
  */
-export async function applyAs(who: ExampleApplicant, { house, job }: Offer, sentOn: string, lang: Lang, places: readonly PlaceCard[]): Promise<Dossier> {
+export async function applyAs(who: ExampleApplicant, offer: Offer, sentOn: string, lang: Lang, places: readonly PlaceCard[]): Promise<Dossier> {
+  const { candidacy, visits } = await playAs(who, offer, sentOn, lang, places)
+  return composeDossier(candidacy, visits, sentOn)
+}
+
+/** Whoever plays, with the words they write if they get that far. */
+type Who = Pick<ExampleApplicant, 'id' | 'name' | 'contact' | 'skill'> & Partial<ExampleApplicant>
+
+/** The whole road of an invented person, played to its end shortly before `until`. */
+export async function playAs(who: Who, { house, job }: Offer, until: string, lang: Lang, places: readonly PlaceCard[]): Promise<{ candidacy: Candidacy; visits: VisitRecord[] }> {
   const rng = createRng(who.id)
-  const at = (hoursBefore: number): string => new Date(Date.parse(sentOn) - hoursBefore * HOUR).toISOString()
+  const at = (hoursBefore: number): string => new Date(Date.parse(until) - hoursBefore * HOUR).toISOString()
   const startedOn = at(3)
   const candidacy: Candidacy = {
     id: who.id,
@@ -41,10 +50,10 @@ export async function applyAs(who: ExampleApplicant, { house, job }: Offer, sent
     reused: [],
     keepsakes: [],
     choice: null,
-    why: who.why[lang],
+    why: who.why?.[lang] ?? '',
     answers: [
-      { question: 'stops', text: who.stops[lang] },
-      { question: 'too-long', text: who.tooLong[lang] },
+      { question: 'stops', text: who.stops?.[lang] ?? '' },
+      { question: 'too-long', text: who.tooLong?.[lang] ?? '' },
     ],
     dayOne: job.dayOne.map((_, i) => {
       const words = who.talk?.[i]
@@ -88,5 +97,5 @@ export async function applyAs(who: ExampleApplicant, { house, job }: Offer, sent
     const visit = journey.visits.at(-1)
     if (visit) journey = settleStop(journey, who.id, visit.id)
   }
-  return composeDossier(candidacyOf(journey, who.id), journey.visits, sentOn)
+  return { candidacy: candidacyOf(journey, who.id), visits: journey.visits }
 }

@@ -6,7 +6,7 @@ import type { Application, Desk } from './model'
 /** What to do next at a desk, told to one person who works at it. */
 
 /** From the thing that takes one click to the thing that can wait. Decides between steps that are due on the same day. */
-const STEPS = ['answer', 'review', 'rate', 'guide', 'call', 'invite', 'cards', 'decide', 'choose', 'read', 'interview', 'retake', 'close', 'wait'] as const
+const STEPS = ['answer', 'review', 'rate', 'guide', 'call', 'invite', 'decide', 'choose', 'read', 'interview', 'retake', 'close', 'wait'] as const
 
 /** One thing to do, ready to be shown. */
 export interface Due {
@@ -41,7 +41,6 @@ const T = {
   others: { en: '{name} has an interview with {with} on {when}.', fr: '{name} a un entretien avec {with} le {when}.' },
   rate: { en: 'Rate the interview with {name}. It was on {day}.', fr: 'Notez l’entretien avec {name}. Il a eu lieu le {day}.' },
   finish: { en: 'Finish rating the interview with {name}. Questions still open: {n}.', fr: 'Terminez les notes de l’entretien avec {name}. Questions encore ouvertes : {n}.' },
-  cards: { en: 'Open the cards of {name}, then decide by {day}.', fr: 'Ouvrez les cartes qui concernent {name}, puis décidez au plus tard le {day}.' },
   decide: { en: 'Decide about {name} by {day}.', fr: 'Décidez pour {name} au plus tard le {day}.' },
   answer: { en: 'Send {name} your answer by {day}.', fr: 'Envoyez votre réponse à {name} au plus tard le {day}.' },
   retake: { en: '{name} may play part of the quest again. Give them until {day}.', fr: '{name} peut refaire une partie de la quête. Laissez-lui le temps jusqu’au {day}.' },
@@ -161,7 +160,7 @@ function forOne(desk: Desk, { next, invite }: Choice, roundOpen: boolean, applic
   const retake = awaitsRetake(desk, application)
   if (retake && dayOf(now) <= retake) return todo('retake', trBoth(T.retake, { name, day: dated(retake, now) }), { until: retake })
   if (roundOpen) return dayOf(now) > until ? todo('decide', trBoth(T.decide, { name, day }), { next: T.nextRound }) : null
-  return step === 'rated' ? todo('cards', trBoth(T.cards, { name, day }), { next: T.nextDecide }) : todo('decide', trBoth(T.decide, { name, day }), { next: T.nextDecide })
+  return todo('decide', trBoth(T.decide, { name, day }), { next: T.nextDecide })
 }
 
 /** Whether somebody is one of those who hold an interview, as in "Solange Loquet and Reto Boulon". */

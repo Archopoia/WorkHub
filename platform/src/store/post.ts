@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { EXAMPLE_HOUSES } from '@/data/examples'
-import { composeDossier, recount } from '@/hiring/dossier'
+import { follow, unfollow } from '@/hiring/desk'
+import { composeDossier, composeProgress, recount } from '@/hiring/dossier'
 import type { Dossier, Reply } from '@/hiring/model'
 import { trBoth, type Text } from '@/i18n/text'
-import { addCandidacy, beginCandidacy, keepKeys, markSent, withdraw } from '@/journey/candidacy'
+import { addCandidacy, beginCandidacy, keepKeys, markSent, withdraw, write } from '@/journey/candidacy'
 import { newJourney } from '@/journey/journey'
 import { candidacyOf } from '@/journey/ledger'
 import type { Candidacy, Journey } from '@/journey/model'
@@ -63,18 +64,35 @@ const T = {
 /**
  * Begins an application and gives back its id: fresh numbers, a road dealt from them, and a pair
  * of keys to which the answers will be sealed. Only the mailbox can say later that a record was
- * made after it gave these numbers out. Without one the device draws them itself.
+ * made after it gave these numbers out. Without one the device draws them itself. `name` is how the
+ * House will know the person while they play; it can still be changed before sending.
  */
-export async function startApplication({ house, job }: Offer, notice: Candidacy['notice'], device: Device = thisDevice): Promise<string> {
+export async function startApplication({ house, job }: Offer, notice: Candidacy['notice'], name: string, device: Device = thisDevice): Promise<string> {
   const { journeys, box } = device
   const journey = await journeyIn(device)
   const given = house.example || deskFor(job.id, device) ? null : await box.entropy().catch(unanswered)
   const { candidacy } = await beginCandidacy(journey, house, job, notice, given?.bytes ?? crypto.getRandomValues(new Uint8Array(32)), new Date().toISOString())
   const { publicKey, privateKey } = await makeKeys()
   const keys = { publicKey, privateKey: { ...privateKey } }
-  await journeys.change((j) => keepKeys(addCandidacy(j, candidacy), candidacy.id, keys))
+  await journeys.change((j) => keepKeys(write(addCandidacy(j, candidacy), candidacy.id, { person: { name } }), candidacy.id, keys))
   if (given) await box.begin({ ...candidacy, keys }, given.bytes).catch(unanswered)
   return candidacy.id
+}
+
+/**
+ * Lets the House see how far somebody has come: their name, the places behind them, and what was
+ * counted there. Call it when something has changed and now and then while they play. It says
+ * nothing when it does not work, because a lost connection must not disturb whoever plays. Without
+ * a mailbox, a House in another browser hears nothing before the application itself.
+ */
+export async function shareProgress(application: string, device: Device = thisDevice): Promise<void> {
+  const journey = await journeyIn(device)
+  const candidacy = journey.candidacies.find((c) => c.id === application)
+  if (!candidacy || candidacy.sentOn || candidacy.state === 'withdrawn' || candidacy.house.example) return
+  const progress = composeProgress(candidacy, journey.visits)
+  if (!progress) return
+  if (deskFor(progress.job, device)) await device.houses.step(progress.job, (desk) => follow(desk, progress, new Date().toISOString()))
+  else await device.box.share(progress, candidacy).catch(unanswered)
 }
 
 /** Sends an application on the best way there is. Doing it again for one that is on its way sends the same once more, in case it was lost. */
@@ -115,7 +133,8 @@ export async function takeBack(application: string, device: Device = thisDevice)
   let say = T.back
   if (here) await leaves(candidacy, device)
   else if (away) say = (await device.box.withdraw(candidacy)) ? T.backMailbox : T.backFile
-  // Of an application that was never sent, the mailbox only has a few numbers, and it forgets those by itself.
+  // One that was never sent has still told the House how far it had come.
+  else if (deskFor(candidacy.job.id, device)) await device.houses.step(candidacy.job.id, (desk) => ({ ok: true, value: unfollow(desk, application) }))
   else if (!house.example) await device.box.withdraw(candidacy).catch(unanswered)
   await device.journeys.change((j) => withdraw(j, application))
   return trBoth(say, { house: house.name, contact: house.contact.email })

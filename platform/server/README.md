@@ -96,6 +96,7 @@ WantedBy=multi-user.target
 |---|---|---|
 | Jobs: the text that is public anyway, the public key of the House, the day by which it answers, the moment it closed the job | So that people find them, and nobody else can change them | `KEEP_DAYS` after closing. If nobody closes a job, `KEEP_DAYS` after the day it promised its answers |
 | Applications: a random id, the sealed envelope, a fingerprint of the applicant's secret, the numbers their quest was dealt from | So that the House can collect them, and only the applicant can take them back | Until the applicant takes them back, else with the job |
+| How far somebody who is still playing has come: one sealed envelope, with the moment it arrived | So that the House can follow them while they play | Until the next one arrives, the application is handed in or it is taken back |
 | Answers: sealed envelopes | So that the applicant can collect them | With the application |
 | Fingerprints of records, with the first and the last moment each one was seen | So that a record cannot be written afterwards | With the application |
 | Numbers that were given out and not used | So that nobody can bring their own | One day |
@@ -108,7 +109,7 @@ Addresses are never written down. To stop one address from taking the mailbox aw
 
 ## What it can see, and what it cannot
 
-It sees that somebody with a random id applied for a job, when they played, how large their envelope is and how many answers they got. Like every server it also sees the address of each request while it answers it.
+It sees that somebody with a random id applied for a job, when they played, how large their envelopes are and how many answers they got. Like every server it also sees the address of each request while it answers it.
 
 It cannot see:
 
@@ -118,7 +119,7 @@ It cannot see:
 - **Whether a House is who it says it is.** That is what `HOUSES` is for.
 - **What a House does with an application** once it has opened it.
 
-A House only ever learns yes or no: the mailbox saw this record grow, or it cannot tell. It never learns when somebody played or how long they took. A "cannot tell" is normal after a lost connection or when an earlier visit is used again. It says nothing about the person, and nobody should be asked to explain it.
+A House only ever learns yes or no: the mailbox saw this record grow, or it cannot tell. It does learn from the mailbox who is on the road for its job and when they were last there, because people are told so before they begin. A "cannot tell" is normal after a lost connection or when an earlier visit is used again. It says nothing about the person, and nobody should be asked to explain it.
 
 ## Back it up
 
@@ -147,11 +148,13 @@ Everything lies under `/api/`. Jobs and lists travel as JSON, envelopes as plain
 | `GET jobs`, `GET jobs/:job` | anybody | Open jobs, or one job, also a closed one, with the number of applications so far |
 | `PUT jobs/:job`, `DELETE jobs/:job` | the House | Publishes or changes a job, closes it |
 | `GET jobs/:job/applications` | the House | Ids of the applications, and which were taken back |
+| `GET jobs/:job/progress` | the House | One envelope for everybody who is still playing, with the time since it arrived |
 | `GET jobs/:job/applications/:application` | the House | One envelope |
 | `POST jobs/:job/applications/:application/watched` | the House | Whether records grew while the mailbox was looking |
 | `POST jobs/:job/applications/:application/replies` | the House | Leaves an answer |
 | `POST entropy` | anybody | Fresh numbers, with the time |
 | `POST jobs/:job/applications/:application/beats` | the applicant | The newest fingerprint of a record, or the numbers the quest was dealt from |
+| `PUT jobs/:job/applications/:application/progress` | the applicant | How far they have come, in place of the one before |
 | `PUT` and `DELETE jobs/:job/applications/:application` | the applicant | Hands an application in, takes it back |
 | `GET jobs/:job/applications/:application/replies` | the applicant | The answers so far |
 

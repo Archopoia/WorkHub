@@ -40,7 +40,7 @@
 | 14 | r03, r05 / r09, r14 | Confidence as a score | Logged as `commitments`. It takes about 100 judgements to say how well somebody's confidence fits, and it is a style: never merit, never on a card |
 | 15 | r17 / r11, r15 | Difficulty that follows the player, or the same for everybody in one job | The band is the job's, the same for all. Only the High Spans choose a rung inside one of the band's start, by a rule written beforehand |
 | 16 | r16, r17 / r11, r01 | Feedback at once, or none while it could change what follows | After each place: what it looked at and how that shows up in the job, no counts. Counts after the last scored place |
-| 17 | r16 / r11 | Cards before the invitation, or after the interview is rated | `afterRatings` by default. `beforeInvitation` only for places at E5 |
+| 17 | r16 / r11 | Cards before the invitation, or after the interview is rated | The founder decided on 31 December 2026: always visible, from the first place on. The studies speak for `afterRatings`. What stays of it: written answers are read without the name, and the training warns that a result seen first colours what one hears |
 | 18 | r01, r16 / r09 | "The usual range of players" on a card, or no comparison | The range on a card is the person's own (Wilson), with "another place or another day can differ more". Norms only on the player's sheet, from 100 first visits |
 | 19 | r09 / r11 | Telling a recruiter that a place had been played before | The model knows, the player is told, the recruiter is not |
 | 20 | r06, r08 / r11 | Cross-cutting chances anywhere in the world, or only where a sign stands | Only inside places with a sign. The gap on the road has its own |
@@ -1106,7 +1106,7 @@ Each line is a gate for release. Ids are those of r11.
 | H3, H4 | Ask for a reason in their own words, one person at a time | No template, no bulk refusal |
 | H5 | Let them set a result aside, or a place for the whole job | Both work and are logged |
 | H6 | Warn when decisions look automatic: under 30 s, or always along the cards | Employer's page |
-| H7 | Open cards only after the interview has been rated (`afterRatings`); before the invitation only at rung E5 | Setting, locked by the rung |
+| H7 | Cards are visible while the person plays, by decision of the founder, against the advice of row 17. Interview ratings may therefore lean towards the cards, so an agreement between the two is no evidence for the places | Text, and a limit on what the Observatory may conclude |
 | **What applicants get** | | |
 | C1 | The same cards, no later than the recruiter | Same content |
 | C2 | For each card, what would have changed it: "With 3 more faults found this would read …" | Computed by rule |

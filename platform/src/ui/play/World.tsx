@@ -29,6 +29,7 @@ import { useStill } from './hooks'
 import { Lost, type Loss } from './Lost'
 import { PausePage } from './Pause'
 import { PlayHud } from './PlayHud'
+import { useShared } from '@/ui/player/useShared'
 import { Waiting } from './Waiting'
 
 const GATE = {
@@ -174,6 +175,7 @@ export default function World(): React.ReactElement {
   }, [opened, asked])
 
   const application = opened?.realm.chart.travelled?.candidacy?.id
+  useShared(application ?? null)
   const pages = (): void => go(application ? href('/apply/:application', { application }) : href('/jobs'))
   return (
     <div className="play">

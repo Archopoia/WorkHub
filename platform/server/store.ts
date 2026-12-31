@@ -47,6 +47,7 @@ export class Store {
       CREATE INDEX IF NOT EXISTS applications_of_a_job ON applications (job);
       CREATE TABLE IF NOT EXISTS replies (application TEXT NOT NULL REFERENCES applications ON DELETE CASCADE, sealed BLOB NOT NULL, UNIQUE (application, sealed)) STRICT;
       CREATE TABLE IF NOT EXISTS beats (application TEXT NOT NULL REFERENCES applications ON DELETE CASCADE, link TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY (application, link)) STRICT, WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS progress (application TEXT PRIMARY KEY REFERENCES applications ON DELETE CASCADE, sealed BLOB NOT NULL, on_time INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS given_out (entropy TEXT PRIMARY KEY, on_time INTEGER NOT NULL) STRICT, WITHOUT ROWID;
     `)
   }
@@ -98,8 +99,19 @@ export class Store {
     return new Map(this.all<Stamp & { link: string }>('SELECT link, first, last FROM beats WHERE application = ?', id).map(({ link, first, last }) => [link, { first, last }]))
   }
 
+  /** Keeps how far somebody has come, and nothing of what lay there before. Whoever has handed in is not followed any more. */
+  share(id: string, sealed: Uint8Array, now: number): void {
+    this.run('INSERT INTO progress (application, sealed, on_time) SELECT id, ?, ? FROM applications WHERE id = ? AND dossier IS NULL ON CONFLICT (application) DO UPDATE SET sealed = excluded.sealed, on_time = excluded.on_time', sealed, now, id)
+  }
+
+  /** Everybody who is still on the road for a job. */
+  players(job: string): Array<{ id: string; sealed: Uint8Array; on_time: number }> {
+    return this.all('SELECT applications.id AS id, sealed, on_time FROM progress JOIN applications ON applications.id = application WHERE job = ? ORDER BY applications.id', job)
+  }
+
   handIn(id: string, dossier: Uint8Array): void {
     this.run('UPDATE applications SET dossier = ? WHERE id = ?', dossier, id)
+    this.run('DELETE FROM progress WHERE application = ?', id)
   }
 
   /** Applications that were handed in, by their random ids, so that the order tells nothing about who came first. */
@@ -112,6 +124,7 @@ export class Store {
     this.erase(() => {
       this.run('DELETE FROM replies WHERE application = ?', id)
       this.run('DELETE FROM beats WHERE application = ?', id)
+      this.run('DELETE FROM progress WHERE application = ?', id)
       this.run('DELETE FROM applications WHERE id = ? AND dossier IS NULL', id)
       this.run("UPDATE applications SET dossier = NULL, entropy = NULL, token = '', withdrawn = 1 WHERE id = ?", id)
     })
