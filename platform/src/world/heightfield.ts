@@ -94,9 +94,8 @@ export function wildHeight(plan: LandPlan, x: number, z: number): number {
 }
 
 /** The finished ground: wild desert eased along tracks and levelled in clearings. */
-export function landHeight(plan: LandPlan, x: number, z: number, clearingHeights: readonly number[]): number {
+export function landHeight(plan: LandPlan, x: number, z: number, clearingHeights: readonly number[], road = trackMask(plan, x, z)): number {
   let h = wildHeight(plan, x, z)
-  const road = trackMask(plan, x, z)
   if (road > 0) {
     const gentle = fbm2(x / 780, z / 780, plan.seed + 11, 2) * 16 * lerp(0.35, 1, smoothstep(40, 190, Math.hypot(x, z))) + 2.2
     h = lerp(h, lerp(h, gentle, 0.78), road)
@@ -137,14 +136,41 @@ export interface BakedLand {
   heights: Float32Array
 }
 
-/** Evaluates rows [from, to) of a square grid; split across workers for speed. */
-export function bakeRows(plan: LandPlan, size: number, cell: number, from: number, to: number): Float32Array {
+/** What of a plan can touch a band of ground. Most of it cannot, and asking every cell about it takes most of the time. */
+function within(plan: LandPlan, levels: readonly number[], lo: number, hi: number): { plan: LandPlan; levels: number[] } {
+  const tracks: Track[] = []
+  for (const { points, width } of plan.tracks) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1] as readonly [number, number]
+      const b = points[i] as readonly [number, number]
+      if (Math.min(a[1], b[1]) - width * 5 <= hi && Math.max(a[1], b[1]) + width * 5 >= lo) tracks.push({ points: [a, b], width })
+    }
+  }
+  const clearings: Clearing[] = []
+  const kept: number[] = []
+  plan.clearings.forEach((c, i) => {
+    const reach = c.radius + c.falloff
+    if (c.z - reach > hi || c.z + reach < lo) return
+    clearings.push(c)
+    kept.push(levels[i] as number)
+  })
+  return { plan: { ...plan, tracks, clearings }, levels: kept }
+}
+
+/** Evaluates rows [from, to) of a square grid. `mask`, if given, receives where the tracks run. */
+export function bakeRows(plan: LandPlan, size: number, cell: number, from: number, to: number, mask?: Float32Array, levels: readonly number[] = clearingLevels(plan)): Float32Array {
   const origin = -((size - 1) * cell) / 2
-  const levels = clearingLevels(plan)
+  const near = within(plan, levels, origin + from * cell, origin + (to - 1) * cell)
   const out = new Float32Array((to - from) * size)
   for (let j = from; j < to; j++) {
     const z = origin + j * cell
-    for (let i = 0; i < size; i++) out[(j - from) * size + i] = landHeight(plan, origin + i * cell, z, levels)
+    for (let i = 0; i < size; i++) {
+      const x = origin + i * cell
+      const at = (j - from) * size + i
+      const road = trackMask(near.plan, x, z)
+      if (mask) mask[at] = road
+      out[at] = landHeight(near.plan, x, z, near.levels, road)
+    }
   }
   return out
 }

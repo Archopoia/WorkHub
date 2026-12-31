@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
-import type { Text } from '@/i18n/text'
+import { trBoth, type Text } from '@/i18n/text'
+import { FLOCK } from '@/science/evidence'
 import { useText } from '@/ui/hooks'
 import './plain.css'
 
@@ -121,22 +122,36 @@ export function Live({ children }: { children: Text | null }): React.ReactElemen
   )
 }
 
-const SURE: readonly Text[] = [
-  { en: '0: a guess', fr: '0 : au hasard' },
-  { en: '1', fr: '1' },
-  { en: '2', fr: '2' },
-  { en: '3', fr: '3' },
-  { en: '4', fr: '4' },
-  { en: '5: certain', fr: '5 : certain' },
-]
-
-/** Asks how sure somebody is, in wax seals, like the album does. */
-export function SealsAsk({ question, onAnswer }: { question: Text; onAnswer: (seals: number) => void }): React.ReactElement {
-  const [seals, setSeals] = useState<number | null>(null)
+/**
+ * Asks how sure somebody is the way the world does: by spreading the six animals over the places
+ * that could be right. All six on one place means certain.
+ */
+export function SpreadAsk({ question, places, onAnswer }: { question: Text; places: readonly Text[]; onAnswer: (animals: number[]) => void }): React.ReactElement {
+  const t = useText()
+  const [animals, setAnimals] = useState<number[]>(() => places.map(() => 0))
+  const left = FLOCK - animals.reduce((a, b) => a + b, 0)
+  const move = (i: number, by: number): void => setAnimals((now) => now.map((n, k) => (k === i ? n + by : n)))
   return (
     <div className="ask">
-      <Pills legend={question} options={SURE.map((label, value) => ({ value, label }))} value={seals} onChange={setSeals} />
-      <Act primary disabled={seals === null} label={{ en: 'Answer', fr: 'Répondre' }} onClick={() => seals !== null && onAnswer(seals)} />
+      <fieldset className="spread">
+        <legend>{t(question)}</legend>
+        <ul>
+          {places.map((name, i) => (
+            <li key={name.en}>
+              <span>{t(name)}</span>
+              <button type="button" disabled={animals[i] === 0} aria-label={t(trBoth({ en: 'One animal fewer at: {name}', fr: 'Un animal de moins ici : {name}' }, { name }))} onClick={() => move(i, -1)}>
+                −
+              </button>
+              <output>{animals[i]}</output>
+              <button type="button" disabled={left === 0} aria-label={t(trBoth({ en: 'One animal more at: {name}', fr: 'Un animal de plus ici : {name}' }, { name }))} onClick={() => move(i, 1)}>
+                +
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p aria-live="polite">{t(left > 0 ? trBoth({ en: 'Animals still with you: {left}', fr: 'Animaux encore avec vous : {left}' }, { left }) : { en: 'All six are placed.', fr: 'Les six sont placés.' })}</p>
+      </fieldset>
+      <Act primary disabled={left > 0} label={{ en: 'Leave them there', fr: 'Les laisser là' }} onClick={() => onAnswer(animals)} />
     </div>
   )
 }

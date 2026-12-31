@@ -70,8 +70,10 @@ export interface Station<Form = unknown, State = unknown, Action = unknown> {
   pitch: Text
   /** Said before anybody plays: what is observed here, in plain words. */
   notice: Text
-  /** Said to a recruiter: what this place shows, and what it does not. */
+  /** Said to a House: what this place shows. */
   shows: Text
+  /** Said to a House, and on every card: what this place does not tell. */
+  silent: Text
   /** What it speaks about: 1 for the skill it is built for, 0.5 for skills it also says something about. Decides where on the compass it stands. */
   claims: Needs
   /** Only for jobs that really consist of this: the question a recruiter must answer with yes. */

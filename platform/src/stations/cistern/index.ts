@@ -5,16 +5,20 @@ import { programme, rules, RUNG, type Action, type Form, type State } from './ru
 
 export const cistern: Station<Form, State, Action> = {
   id: 'cistern',
-  edition: 1,
+  edition: 2,
   name: { en: 'The Cistern', fr: 'La Citerne' },
-  pitch: { en: 'Work out what an old water engine does, then make it obey.', fr: 'Comprendre ce que fait une vieille machine à eau, puis la faire obéir.' },
+  pitch: { en: 'Find the buried pipes of a dry hanging garden, then bring its water back.', fr: 'Retrouver les conduites enfouies d’un jardin suspendu à sec, puis y ramener l’eau.' },
   notice: {
-    en: 'Here I note which levers you try, what you draw, and where you bring the water. Not how long you take.',
-    fr: 'Ici, je note les leviers que vous essayez, ce que vous dessinez et où vous amenez l’eau. Pas le temps que vous prenez.',
+    en: 'Here I note which gates you try, where you lead the ropes, and how high you bring the water. Not how long you take.',
+    fr: 'Ici, je note les vannes que vous essayez, où vous tendez les cordes et jusqu’où vous amenez l’eau. Pas le temps que vous prenez.',
   },
   shows: {
-    en: 'How someone works out an unfamiliar system and then steers it. It does not measure technical knowledge.',
-    fr: 'Comment une personne comprend un système inconnu, puis le pilote. Ne mesure pas des connaissances techniques.',
+    en: 'How somebody works out what causes what in a system they have never seen, and then steers it.',
+    fr: 'Comment une personne trouve ce qui agit sur quoi dans un système qu’elle n’a jamais vu, puis le pilote.',
+  },
+  silent: {
+    en: 'Nothing about technical knowledge, about speed, or about finding causes in a field the person knows well.',
+    fr: 'Rien sur les connaissances techniques, ni sur la vitesse, ni sur la recherche de causes dans un domaine que la personne connaît bien.',
   },
   claims: { cause: 1, systems: 0.5 },
   onlyIf: null,

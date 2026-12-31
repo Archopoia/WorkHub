@@ -57,6 +57,13 @@ export interface Fact {
   text: Text
   /** Where it could go in a conversation: something done well, something to ask about, or neither. */
   tone: 'strong' | 'open' | 'plain'
+  /** The count behind the sentence, where it is one, so that a card can show how far luck reaches. */
+  count?: Tally
+  /**
+   * The same thing told as one small scene, in the second person, for somebody who has never seen the game:
+   * no number, no verdict, nothing about feelings. Used at the end of an interview, after the last rating.
+   */
+  moment?: Text
 }
 
 /** A remark on the record itself, never on the person. */
@@ -65,15 +72,18 @@ export interface RecordFlag {
   text: Text
 }
 
-/** A judgement the player put a number of wax seals on: the stated chance of being right, and whether it was. */
-export interface Sealed {
+/** Animals in the flock. Leaving some of them at a place says how sure somebody is of it. */
+export const FLOCK = 6
+
+/** A judgement somebody committed to: the chance they gave it by how they acted, and whether it was right. */
+export interface Commitment {
   p: number
   right: boolean
 }
 
-/** Stated chance behind a number of seals: none is a coin toss, five is certainty. */
-export function sealed(seals: number, right: boolean): Sealed {
-  return { p: 0.5 + 0.1 * Math.min(5, Math.max(0, Math.round(seals))), right }
+/** The chance behind a number of animals left at one place out of the whole flock. */
+export function committed(animals: number, right: boolean): Commitment {
+  return { p: Math.min(FLOCK, Math.max(0, Math.round(animals))) / FLOCK, right }
 }
 
 /** Everything a finished station says. */
@@ -81,8 +91,8 @@ export interface Reading {
   evidence: Evidence[]
   facts: Fact[]
   flags: RecordFlag[]
-  /** Pooled over all stations: how well stated confidence matches being right. */
-  sealed: Sealed[]
+  /** Pooled over all stations: how well the chances people give match being right. */
+  commitments: Commitment[]
   /** Pooled over all stations; see TALLY_IDS. */
   tallies?: Partial<Record<TallyId, Tally>>
   /** Raw measures kept for research, by name. */

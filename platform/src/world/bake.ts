@@ -1,4 +1,4 @@
-import { bakeRows, trackMask, type BakedLand, type LandPlan } from './heightfield'
+import { bakeRows, clearingLevels, type BakedLand, type LandPlan } from './heightfield'
 
 export interface BakedWorld {
   plan: LandPlan
@@ -26,11 +26,11 @@ export async function bakeWorld(plan: LandPlan, onProgress: (done: number) => vo
   const origin = -((SIZE - 1) * CELL) / 2
   const farOrigin = -((FAR_SIZE - 1) * FAR_CELL) / 2
   const total = SIZE + FAR_SIZE
+  const levels = clearingLevels(plan)
   let since = now()
   for (let j = 0; j < SIZE; j += 8) {
     const to = Math.min(SIZE, j + 8)
-    heights.set(bakeRows(plan, SIZE, CELL, j, to), j * SIZE)
-    for (let r = j; r < to; r++) for (let i = 0; i < SIZE; i++) track[r * SIZE + i] = trackMask(plan, origin + i * CELL, origin + r * CELL)
+    heights.set(bakeRows(plan, SIZE, CELL, j, to, track.subarray(j * SIZE, to * SIZE), levels), j * SIZE)
     if (now() - since > 14) {
       onProgress(to / total)
       await pause()
@@ -39,7 +39,7 @@ export async function bakeWorld(plan: LandPlan, onProgress: (done: number) => vo
   }
   for (let j = 0; j < FAR_SIZE; j += 8) {
     const to = Math.min(FAR_SIZE, j + 8)
-    farHeights.set(bakeRows(plan, FAR_SIZE, FAR_CELL, j, to), j * FAR_SIZE)
+    farHeights.set(bakeRows(plan, FAR_SIZE, FAR_CELL, j, to, undefined, levels), j * FAR_SIZE)
     if (now() - since > 14) {
       onProgress((SIZE + to) / total)
       await pause()

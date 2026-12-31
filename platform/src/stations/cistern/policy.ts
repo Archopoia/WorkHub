@@ -2,65 +2,50 @@ import type { Rng } from '@/core/rng'
 import { logistic } from '@/science/gaussian'
 import type { Presence } from '@/science/people'
 import type { Policy, Timed } from '../contract'
-import { blankPlan, flow, gap, isolated, NOTCHES, reached, rules, settings, STEER_ROUNDS, TRY_ROUNDS, truePlan, type Action, type Engine, type Form, type Own, type Plan, type Round, type State } from './rules'
+import { blankPlan, gap, isolated, NOTCHES, reached, rules, settings, shut, steered, STEER_STROKES, STEPS, still, TRY_STROKES, type Action, type Form, type Plan, type State, type Stroke, type Terrace } from './rules'
 
-const noWater = (n: number): number[] => Array.from({ length: n }, () => 0)
-
-/** What somebody believes after a few rounds: the best they can say about each pipe and each basin. */
-function conclude(e: Engine, tries: readonly Round[], cause: number, systems: number, rng: Rng): { plan: Plan; sure: number } {
-  const plan = blankPlan(e)
+/** What somebody believes after a few strokes: the best they can say about each pipe and each pool. */
+function conclude(t: Terrace, siphons: boolean, tries: readonly Stroke[], cause: number, systems: number, rng: Rng): Plan {
+  const plan = blankPlan(t)
   const careful = logistic(1.5 * cause + 2.9)
   const wise = logistic(1.6 * systems - 0.2)
-  let doubt = 0
-  const idle = tries.find((r) => r.levers.every((u) => u === 0))
-  // What the water does alone, as far as this person noticed: a share of some basin's level, gained or lost.
-  const alone = Array.from({ length: e.basins }, (_, o) => ({ share: 0, of: o }))
-  if (idle && rng.chance(0.4 + 0.6 * wise)) {
-    const moved = idle.after.map((v, o) => v - (idle.before[o] as number))
-    const falling = moved.map((d, o) => ({ d, o })).filter((x) => x.d <= -0.75)
-    const rising = moved.map((d, o) => ({ d, o })).filter((x) => x.d >= 0.75)
-    for (const r of rising) {
-      // What one basin loses the other gains: that is a siphon, if one thinks of comparing.
-      const giver = falling.find((f) => Math.abs(f.d + r.d) < 0.3)
-      if (giver && rng.chance(0.3 + 0.65 * wise)) {
-        plan.joins.push({ from: giver.o, to: r.o })
-        alone[r.o] = { share: r.d / (idle.before[giver.o] as number), of: giver.o }
-      } else {
-        plan.own[r.o] = 'rises'
-        alone[r.o] = { share: r.d / Math.max(1, idle.before[r.o] as number), of: r.o }
-      }
-    }
-    for (const f of falling) {
-      alone[f.o] = { share: f.d / Math.max(1, idle.before[f.o] as number), of: f.o }
-      if (!plan.joins.some((j) => j.from === f.o)) plan.own[f.o] = 'leaks'
-    }
+  const quiet = tries.find((r) => r.gates.every((u) => u === 0))
+  // What the water does alone, as far as this person noticed, in steps per stroke.
+  const alone = shut(t.pools)
+  if (quiet && rng.chance(0.4 + 0.6 * wise)) {
+    const falling: number[] = []
+    const rising: number[] = []
+    quiet.after.forEach((v, o) => {
+      const d = v - (quiet.before[o] as number)
+      alone[o] = d
+      if (d < 0) falling.push(o)
+      if (d > 0) rising.push(o)
+    })
+    // What one pool loses another gains: a siphon, if one thinks of comparing.
+    if (siphons && falling.length > 0 && rising.length > 0 && rng.chance(0.3 + 0.65 * wise)) {
+      const from = falling.length > 1 ? rng.pick(falling) : (falling[0] as number)
+      plan.joins.push({ from, to: rising[0] as number })
+      falling.splice(falling.indexOf(from), 1)
+    } else if (!siphons && rising.length > 0) plan.wells = rng.pick(rising)
+    if (falling.length > 0) plan.seeps = rng.pick(falling)
   }
-  for (let j = 0; j < e.levers; j++) {
-    const clean = tries.find((r) => isolated(r.levers) === j)
-    const touched = clean ?? tries.find((r) => r.levers[j] !== 0)
-    if (!touched) {
-      doubt++
-      continue
-    }
-    const push = Math.sign(touched.levers[j] as number)
-    for (let o = 0; o < e.basins; o++) {
-      const drift = alone[o] as { share: number; of: number }
-      const expected = drift.share * (touched.before[drift.of] as number)
-      const d = (touched.after[o] as number) - (touched.before[o] as number) - expected
-      // Without a clean test, other levers are in the picture too, and it takes thought to subtract them.
+  for (let j = 0; j < t.gates; j++) {
+    const clean = tries.find((r) => isolated(r.gates) === j && r.after.every((v, o) => v >= (r.before[o] as number) - 1))
+    const touched = clean ?? tries.find((r) => (r.gates[j] as number) > 0)
+    if (!touched) continue
+    for (let o = 0; o < t.pools; o++) {
+      const rose = (touched.after[o] as number) - (touched.before[o] as number)
+      // Without a clean test other gates are in the picture too, and it takes thought to subtract them.
       const muddled = !clean && !rng.chance(0.25 + 0.5 * logistic(cause))
-      const seen: -1 | 0 | 1 = muddled ? (rng.pick([-1, 0, 1]) as -1 | 0 | 1) : Math.abs(d) < 0.6 ? 0 : ((Math.sign(d) * push) as -1 | 1)
-      const slip = !rng.chance(careful)
-      ;(plan.pipe[o] as number[])[j] = slip && rng.chance(0.5) ? rng.pick([-1, 0, 1]) : seen
-      if (muddled) doubt += 0.5
-      if (slip) doubt += 0.15
+      const seen = muddled ? rng.chance(0.45) : rose - (alone[o] as number) > 0 || (touched.before[o] as number) + (touched.gates[j] as number) > STEPS + 1
+      const slip = !rng.chance(careful) && rng.chance(0.5)
+      ;(plan.pipe[o] as boolean[])[j] = slip ? rng.chance(0.4) : seen
     }
   }
-  if (!idle) doubt += 0.4
-  return { plan, sure: Math.min(5, Math.max(0, Math.round(4.4 - doubt * 1.1 + rng.normal(0, 0.9)))) }
+  return plan
 }
 
-/** Plays the engines as somebody of known skill would: tests more or less cleanly, forgets, overlooks, corrects. */
+/** Plays the garden as somebody of known skill would: tests more or less cleanly, forgets, overlooks, corrects. */
 export const policy: Policy<Form, Action> = (form, who: Presence, rng) => {
   const cause = who.on('cause')
   const systems = who.on('systems')
@@ -73,57 +58,67 @@ export const policy: Policy<Form, Action> = (form, who: Presence, rng) => {
     record.push({ t: Math.round(t * 100) / 100, a })
     s = rules.act(form, s, a, t)
   }
-  for (const e of form.engines) {
+  form.terraces.forEach((terrace, i) => {
+    if (i > 0) act({ do: 'climb' }, 9)
+    const { gates } = terrace
     const tidy = logistic(1.2 * cause + 2.2)
-    const waits = logistic(1.1 * systems + 0.4 * cause + 0.1)
+    const waits = logistic(1.1 * systems + 0.4 * cause + 0.4)
     const queue: number[][] = []
-    for (const j of rng.shuffle(Array.from({ length: e.levers }, (_, i) => i))) {
-      const u = noWater(e.levers)
-      if (rng.chance(tidy)) u[j] = rng.pick([-NOTCHES, NOTCHES])
-      else for (let k = 0; k < e.levers; k++) u[k] = rng.int(-NOTCHES, NOTCHES)
+    for (const j of rng.shuffle(shut(gates).map((_, k) => k))) {
+      const u = shut(gates)
+      if (rng.chance(tidy)) u[j] = rng.chance(0.75) ? NOTCHES : 1
+      else for (let k = 0; k < gates; k++) u[k] = rng.int(0, NOTCHES)
       queue.push(u)
     }
-    if (rng.chance(waits)) queue.splice(rng.chance(0.5) ? 0 : queue.length, 0, noWater(e.levers))
+    if (rng.chance(waits)) queue.splice(rng.chance(0.6) ? 0 : queue.length, 0, shut(gates))
     const more = Math.max(0, Math.round(rng.normal(1 + 0.6 * cause, 1.3)))
-    for (let i = 0; i < more; i++) queue.push(settings(e.levers)[rng.int(0, 5 ** e.levers - 1)] as number[])
-    for (const u of queue.slice(0, TRY_ROUNDS)) {
-      if (s.level.some((v) => v < 2 || v > 22)) act({ do: 'settle' }, 2)
-      act({ do: 'ring', levers: u }, 8)
-    }
-    const tries = s.logs[s.at]?.tries ?? []
-    const { plan, sure } = conclude(e, tries, cause, systems, rng)
-    plan.pipe.forEach((row, basin) => row.forEach((sign, lever) => sign !== 0 && act({ do: 'pipe', basin, lever, sign: sign as -1 | 1 }, 3)))
-    plan.own.forEach((own: Own, basin) => own !== 'still' && act({ do: 'own', basin, own }, 3))
-    for (const j of plan.joins) act({ do: 'join', ...j, on: true }, 3)
-    act({ do: 'plan', seals: sure }, 6)
-    steer(e, systems, rng, () => s, act)
-    act({ do: 'next' }, 5)
-  }
+    for (let k = 0; k < more; k++) queue.push(rng.pick(settings(gates)))
+    for (const u of queue.slice(0, TRY_STROKES)) act({ do: 'stroke', gates: u }, 7 + 3 * u.filter((v) => v > 0).length)
+    const plan = conclude(terrace, form.siphons, s.logs[s.at]?.tries ?? [], cause, systems, rng)
+    if (plan.seeps !== null) act({ do: 'mark', what: 'seeps', pool: plan.seeps }, 7)
+    if (plan.wells !== null) act({ do: 'mark', what: 'wells', pool: plan.wells }, 7)
+    for (const j of plan.joins) act({ do: 'join', ...j, on: true }, 7)
+    for (let gate = 0; gate < gates; gate++) plan.pipe.forEach((row, pool) => row[gate] && act({ do: 'pipe', pool, gate, on: true }, 6))
+    act({ do: 'dig' }, 6)
+    steer(terrace, systems, rng, () => s, act)
+  })
   return record
 }
 
-/** Brings water to the marks with a mental picture of the engine that is more or less complete. */
-function steer(e: Engine, systems: number, rng: Rng, state: () => State, act: (a: Action, seconds: number) => void): void {
-  const truth = truePlan(e)
-  const all = settings(e.levers)
-  const noise = 2.6 * Math.exp(-0.62 * systems)
-  const tries = Math.round(Math.min(all.length, 5 + 16 * Math.exp(0.75 * systems)))
-  for (let r = 0; r < STEER_ROUNDS; r++) {
+/** Brings water to the turtles with a mental picture of the terrace that is more or less complete. */
+function steer(t: Terrace, systems: number, rng: Rng, state: () => State, act: (a: Action, seconds: number) => void): void {
+  const all = settings(t.gates)
+  const noise = 0.85 * Math.exp(-0.75 * systems)
+  const looks = Math.round(Math.min(all.length, 7 + 10 * Math.exp(0.75 * systems)))
+  // The pipes lie open, but keeping the water's own movement in mind takes effort, and planning ahead more so.
+  const minds = rng.chance(logistic(1.5 * systems + 0.35))
+  const plans = rng.chance(logistic(1.6 * systems - 0.3))
+  const picture = minds ? t : still(t)
+  for (let r = 0; r < STEER_STROKES; r++) {
     const { level } = state()
-    if (reached(e, level) && r > 0) break
-    // The plan is on the table, but keeping the water's own movement in mind takes effort.
-    const minds = rng.chance(logistic(1.5 * systems + 0.35))
-    const model: Engine = minds ? e : { ...e, own: truth.own.map(() => 1), siphon: null }
-    let best = noWater(e.levers)
+    if (reached(t, level) && r > 0) break
+    let best = shut(t.gates)
     let least = Infinity
-    for (let i = 0; i < tries; i++) {
-      const u = tries >= all.length ? (all[i] as number[]) : rng.pick(all)
-      const g = gap(e, flow(model, level, u)) + rng.normal(0, noise)
+    for (let i = 0; i < looks; i++) {
+      const u = looks >= all.length ? (all[i] as number[]) : rng.pick(all)
+      const after = steered(picture, level, u)
+      let g = value(picture, after, plans && r < STEER_STROKES - 1 ? 1 : 0)
+      g += rng.normal(0, noise)
       if (g < least) {
         least = g
         best = u
       }
     }
-    act({ do: 'ring', levers: best }, 9)
+    act({ do: 'stroke', gates: best }, 9)
   }
+}
+
+/** How far from the turtles this is, counting water that is too high as worse, with one stroke of foresight if wished. */
+function value(t: Terrace, level: readonly number[], ahead: number): number {
+  const over = level.reduce((sum, v, o) => sum + Math.max(0, v - (t.wish[o] as number)), 0)
+  const now = gap(t, level) + over
+  if (ahead === 0 || now === 0) return now
+  let best = Infinity
+  for (const u of settings(t.gates)) best = Math.min(best, value(t, steered(t, level, u), 0))
+  return best + 0.25 + 0.1 * now
 }

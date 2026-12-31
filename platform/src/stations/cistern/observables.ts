@@ -8,7 +8,7 @@ export const observables: readonly Observable[] = [
   {
     id: 'cistern.pipes',
     name: { en: 'Hidden pipes mapped', fr: 'Conduites cachées retrouvées' },
-    counts: { en: 'Draws the pipes that exist and leaves out those that do not.', fr: 'Dessine les conduites qui existent et laisse de côté celles qui n’existent pas.' },
+    counts: { en: 'Leads ropes where pipes run under the sand and leaves out those that do not exist.', fr: 'Tend des cordes là où des conduites passent sous le sable et laisse de côté celles qui n’existent pas.' },
     loads: { cause: 1 },
     kind: 'ability',
     use: 'scored',
@@ -19,7 +19,7 @@ export const observables: readonly Observable[] = [
   {
     id: 'cistern.drift',
     name: { en: 'What the water does by itself', fr: 'Ce que l’eau fait toute seule' },
-    counts: { en: 'Notices a leak, a spring or a siphon that no lever explains.', fr: 'Remarque une fuite, une source ou un siphon qu’aucun levier n’explique.' },
+    counts: { en: 'Notices a pool that seeps away, wells up or runs into another, which no gate explains.', fr: 'Remarque un bassin qui s’infiltre, qui jaillit ou qui coule dans un autre, ce qu’aucune vanne n’explique.' },
     loads: { cause: 0.55, systems: 0.6 },
     kind: 'ability',
     use: 'scored',
@@ -29,8 +29,8 @@ export const observables: readonly Observable[] = [
   },
   {
     id: 'cistern.steer',
-    name: { en: 'Water brought to the marks', fr: 'Eau amenée aux repères' },
-    counts: { en: 'Brings every basin between its ribbons in a few rounds, with the plan in hand.', fr: 'Amène chaque bassin entre ses rubans en quelques coups, plan en main.' },
+    name: { en: 'Water brought to the turtles', fr: 'Eau amenée aux tortues' },
+    counts: { en: 'Brings every pool to the step where its turtles wait, in a few strokes, with the pipes laid bare.', fr: 'Amène chaque bassin à la marche où attendent ses tortues, en quelques coups de pompe, conduites à découvert.' },
     loads: { systems: 1 },
     kind: 'ability',
     use: 'scored',
@@ -40,8 +40,8 @@ export const observables: readonly Observable[] = [
   },
   {
     id: 'cistern.isolate',
-    name: { en: 'Levers tried one at a time', fr: 'Leviers essayés un par un' },
-    counts: { en: 'Moves one lever and leaves the others alone.', fr: 'Bouge un levier et laisse les autres en place.' },
+    name: { en: 'Gates tried one at a time', fr: 'Vannes essayées une par une' },
+    counts: { en: 'Opens one gate and leaves the others shut.', fr: 'Ouvre une vanne et laisse les autres fermées.' },
     loads: { cause: 1 },
     kind: 'knowledge',
     use: 'logged',
@@ -52,7 +52,7 @@ export const observables: readonly Observable[] = [
   {
     id: 'cistern.wait',
     name: { en: 'Watching without touching', fr: 'Regarder sans toucher' },
-    counts: { en: 'Lets one round pass with every lever at rest.', fr: 'Laisse passer un coup, tous les leviers au repos.' },
+    counts: { en: 'Works the pump once with every gate shut.', fr: 'Actionne la pompe une fois, toutes les vannes fermées.' },
     loads: { systems: 0.6, cause: 0.5 },
     kind: 'knowledge',
     use: 'logged',

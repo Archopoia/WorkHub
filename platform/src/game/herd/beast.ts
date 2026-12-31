@@ -4,6 +4,7 @@ import { ink } from '@/engine/render/InkMaterial'
 import { paint } from '@/engine/render/palette'
 import { Sculpt } from '@/engine/nature/Sculpt'
 import { Troupe } from '@/engine/nature/Troupe'
+import { FLOCK } from '@/science/evidence'
 import { clamp, lerp } from '@/world/noise'
 import { pitch, roll, tip, yaw } from './turns'
 
@@ -40,9 +41,6 @@ export interface BeastPose {
 export function calmPose(): BeastPose {
   return { gait: 0, stride: 0, bound: 0, rest: 0, graze: 0, turn: 0, scent: 0, squash: 0, bloom: 0, time: 0 }
 }
-
-/** Number of animals in a herd; each has its own horns and fleece. */
-export const HERD_SIZE = 6
 
 const FLEECE = [PAINT.cream, PAINT.rose, PAINT.sky, PAINT.lemon, PAINT.lavender, PAINT.leaf]
 const SIZES = [1.08, 0.94, 1, 0.88, 1.14, 0.82]
@@ -125,7 +123,7 @@ export class BeastBodies {
   private readonly front = new THREE.Vector3()
 
   constructor() {
-    this.troupe = new Troupe(template(), HERD_SIZE, ink({ vertexColors: true, hatch: 0.55, line: 1 }), FLEECE.map(paint))
+    this.troupe = new Troupe(template(), FLOCK, ink({ vertexColors: true, hatch: 0.55, line: 1 }), FLEECE.map(paint))
     this.troupe.mesh.castShadow = true
     this.troupe.mesh.receiveShadow = true
     this.troupe.mesh.name = 'herd'

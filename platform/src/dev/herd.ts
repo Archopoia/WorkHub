@@ -4,7 +4,8 @@ import { Figure } from '@/engine/figure/Figure'
 import { TRAVELLER } from '@/engine/figure/look'
 import { ink, sunDirection } from '@/engine/render/InkMaterial'
 import { InkPipeline } from '@/engine/render/InkPipeline'
-import { BeastBodies, calmPose, HERD_SIZE, type BeastPose } from '@/game/herd/beast'
+import { BeastBodies, calmPose, type BeastPose } from '@/game/herd/beast'
+import { FLOCK } from '@/science/evidence'
 
 /** Portraits of the herd: ?set=line | moods | bound&face=90&dist=6&up=1 */
 const q = new URLSearchParams(location.search)
@@ -25,10 +26,10 @@ floor.receiveShadow = true
 scene.add(floor)
 
 const SETS: Record<string, Array<Partial<BeastPose>>> = {
-  line: Array.from({ length: HERD_SIZE }, (_, i) => ({ time: i * 1.7 })),
+  line: Array.from({ length: FLOCK }, (_, i) => ({ time: i * 1.7 })),
   moods: [{ scent: 1, turn: 0.5 }, { graze: 1 }, { rest: 1, time: 1 }, { gait: 0.12, stride: 1 }, { scent: 0.5, bloom: 1, turn: -0.6 }, { rest: 1, scent: 1, bloom: 0.66 }],
-  walk: Array.from({ length: HERD_SIZE }, (_, i) => ({ gait: i / 6, stride: 1 })),
-  bound: Array.from({ length: HERD_SIZE }, (_, i) => ({ gait: i / 6, stride: 1, bound: 1, scent: 0.6 })),
+  walk: Array.from({ length: FLOCK }, (_, i) => ({ gait: i / 6, stride: 1 })),
+  bound: Array.from({ length: FLOCK }, (_, i) => ({ gait: i / 6, stride: 1, bound: 1, scent: 0.6 })),
 }
 const herd = new BeastBodies()
 scene.add(herd.object)

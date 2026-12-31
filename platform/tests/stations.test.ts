@@ -54,7 +54,10 @@ function checkReading(station: Station, reading: Reading, where: string): void {
     expect(f.text.en, `${f.id}: a fact holds a number`).toMatch(/\d|\b(no|none|one|two|three|four|five|six|seven|eight|nine|ten|every|all|both|never|once|twice)\b/i)
   }
   for (const x of reading.flags) checkText({ path: `${where} flag ${x.id}`, text: x.text })
-  for (const s of reading.sealed) expect(s.p).toBeGreaterThanOrEqual(0.5)
+  for (const c of reading.commitments) {
+    expect(c.p).toBeGreaterThanOrEqual(0)
+    expect(c.p).toBeLessThanOrEqual(1)
+  }
   for (const [id, t] of Object.entries(reading.tallies ?? {})) {
     expect(TALLY_IDS as readonly string[]).toContain(id)
     expect(t.hits).toBeLessThanOrEqual(t.of)
@@ -67,7 +70,7 @@ for (const station of Object.values(STATIONS)) {
 
   describe(station.id, () => {
     it('says who it is in both languages', () => {
-      for (const t of texts({ name: station.name, pitch: station.pitch, notice: station.notice, shows: station.shows, onlyIf: station.onlyIf, families: station.families, observables: station.observables.map(({ name, counts }) => ({ name, counts })) })) checkText(t)
+      for (const t of texts({ name: station.name, pitch: station.pitch, notice: station.notice, shows: station.shows, silent: station.silent, onlyIf: station.onlyIf, families: station.families, observables: station.observables.map(({ name, counts }) => ({ name, counts })) })) checkText(t)
       expect(Object.keys(station.claims).every(isFacetId)).toBe(true)
       for (const o of station.observables) {
         expect(o.id.startsWith(`${station.id}.`), o.id).toBe(true)

@@ -5,8 +5,9 @@ import { floorUnder, MOVEMENT, pushOut, wrap } from '@/engine/player/Mover'
 import type { Worker } from '@/engine/player/stance'
 import type { World } from '@/engine/World'
 import type { Feel, Held, Reachable } from '@/game/hands/reach'
+import { FLOCK } from '@/science/evidence'
 import { clamp, lerp, smoothstep } from '@/world/noise'
-import { BeastBodies, calmPose, HERD_SIZE, LANDS_AT, type BeastPose } from './beast'
+import { BeastBodies, calmPose, LANDS_AT, type BeastPose } from './beast'
 
 export interface FoldSpec {
   id: string
@@ -46,7 +47,7 @@ export class Fold {
   }
 
   get room(): boolean {
-    return this.beasts.length < (this.spec.slots ?? HERD_SIZE) && (this.spec.open?.() ?? true)
+    return this.beasts.length < (this.spec.slots ?? FLOCK) && (this.spec.open?.() ?? true)
   }
 }
 
@@ -144,7 +145,7 @@ export class Herd {
     seed = 1,
   ) {
     this.rng = createRng(`herd${seed}`)
-    this.beasts = Array.from({ length: HERD_SIZE }, (_, i) => new Beast(i, this))
+    this.beasts = Array.from({ length: FLOCK }, (_, i) => new Beast(i, this))
     for (const b of this.beasts) b.pose.time = this.rng.range(0, 40)
     world.scene.add(this.bodies.object)
   }
@@ -387,7 +388,7 @@ export class Herd {
 
   private slot(b: Beast, fold: Fold, out: THREE.Vector3): void {
     const m = fold.middle()
-    const n = Math.max(fold.spec.slots ?? HERD_SIZE, 1)
+    const n = Math.max(fold.spec.slots ?? FLOCK, 1)
     const a = ((fold.beasts.indexOf(b) + 0.5) / n) * Math.PI * 2 + 0.6
     const r = fold.spec.radius
     out.set(m.x + Math.sin(a) * r, m.y, m.z + Math.cos(a) * r)
