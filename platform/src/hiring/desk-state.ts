@@ -86,11 +86,12 @@ export interface AnswerToRead {
   rating: Rating | null
 }
 
-/** All answers to one question, in this reader's order. The second question opens once the first is rated for everybody, so that one good answer does not colour the next. */
+/** All answers to one question, in this reader's order. The second question opens once the first is rated for everybody, so that one good answer does not colour the next. What this reader never rated and nobody can rate any more is left out. */
 export function answersToRead(desk: Desk, reader: string, question: string, now: string): Result<AnswerToRead[]> {
   const closed = notReadable(desk, reader, question, now)
   if (closed) return closed
-  const people = new Map(present(desk).map((a) => [idOf(a), a]))
+  const open = new Set(stillReadable(desk))
+  const people = new Map(present(desk).flatMap((a) => (open.has(a) || ownRating(a.answerRatings, reader, question) ? [[idOf(a), a] as const] : [])))
   return {
     ok: true,
     value: readingOrder(desk, reader, question).flatMap((id) => {

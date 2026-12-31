@@ -347,6 +347,16 @@ describe('the order in which people are met', () => {
     expect(leftToRead(desk, MAUDE.name)).toBeNull()
   })
 
+  it('offers nobody an answer whose rating it would refuse', () => {
+    const now = at('02-16')
+    const { desk: calling } = life.at('calling')
+    for (const { application, rating } of allowed(answersToRead(calling, 'Somebody New', 'q1', now))) {
+      expect(rating).toBeNull()
+      expect(rateAnswer(calling, application, { question: 'q1', value: 3 }, 'Somebody New', now).ok).toBe(true)
+    }
+    expect(allowed(answersToRead(calling, MAUDE.name, 'q1', now)).length).toBeGreaterThan(0)
+  })
+
   it('leaves out the name and the address where somebody signs an answer, and no other word', () => {
     const { desk: all } = life.at('read')
     const shown = (name: string, text: string, lang: 'en' | 'fr' = 'fr'): string => {
