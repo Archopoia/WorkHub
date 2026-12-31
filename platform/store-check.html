@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>loading</title>
+  </head>
+  <body>
+    <!-- The stores without any page around them, for tools/store-check.mjs. -->
+    <script type="module">
+      import { deviceShelf } from '/src/store/db.ts'
+      import { journeyStore } from '/src/store/journey.ts'
+      import { houseKeys, houseStore } from '/src/store/house.ts'
+      import { boardStore } from '/src/store/board.ts'
+      import { keepingStore } from '/src/store/keeping.ts'
+      import { forgetEverything } from '/src/store/forget.ts'
+      import { houseFile, journeyFile, readBackup, restore } from '/src/store/backup.ts'
+      import { sendAnswer, sendApplication, startApplication } from '/src/store/post.ts'
+      import { exampleStore } from '/src/store/exampleStore.ts'
+      import { letterTo, openDesk } from '/src/hiring/desk.ts'
+      import { settleStop, write } from '/src/journey/candidacy.ts'
+      import { cisternVisit, pumpRoom } from '/tests/fixtures/dairy.ts'
+
+      window.stores = { journeyStore, houseStore, houseKeys, boardStore, keepingStore, exampleStore, forgetEverything, houseFile, journeyFile, readBackup, restore, startApplication, sendApplication, sendAnswer }
+      window.steps = { deviceShelf, letterTo, openDesk, settleStop, write, cisternVisit, pumpRoom }
+      document.title = 'ready'
+    </script>
+  </body>
+</html>

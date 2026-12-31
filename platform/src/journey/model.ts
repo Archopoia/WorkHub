@@ -49,6 +49,8 @@ export const Candidacy = z.object({
   house: House,
   job: Job,
   road: Road,
+  /** Where the road runs on the land, by ids of world/land.ts. Settled when somebody first sets out, and kept from then on, so that it is found again after the job has closed. */
+  plot: z.object({ spring: z.string(), spots: z.array(z.string()) }).nullable(),
   notice: z.object({ edition: z.int().min(1), on: Instant, lang: z.enum(['en', 'fr']) }),
   startedOn: Instant,
   state: z.enum(CANDIDACY_STATES),
