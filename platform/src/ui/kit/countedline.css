@@ -1,0 +1,49 @@
+.k-counted {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-width: var(--width-text);
+}
+
+.k-counted > p:first-child {
+  font-weight: 600;
+}
+
+.k-counted-bar {
+  width: min(100%, 26rem);
+  height: auto;
+}
+
+.k-counted-cell {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.k-counted-hit {
+  fill: var(--paint-navy);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.k-counted-reach {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.k-counted-luck,
+.k-luck-note {
+  font-size: var(--type-note);
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+/* Drawn in ink, so it keeps its paper where people set their own colours. */
+@media (forced-colors: active) {
+  .k-counted-bar {
+    background: var(--paper);
+    forced-color-adjust: none;
+  }
+}

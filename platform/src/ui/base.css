@@ -1,26 +1,114 @@
-@import '@fontsource/patrick-hand-sc/latin-400.css';
-@import '@fontsource/patrick-hand-sc/latin-ext-400.css';
-@import '@fontsource/patrick-hand/latin-400.css';
+/*
+ * The album: fonts, ink, paints, sizes and the rules every page starts from.
+ * Imported once by src/app/main.tsx. Pages use the names below and no colour of their own.
+ *
+ * latin-ext comes before latin: both files claim the plain space, and the browser takes the last
+ * rule, so the extra file is only fetched when a text really needs one of its letters.
+ */
 @import '@fontsource/patrick-hand/latin-ext-400.css';
+@import '@fontsource/patrick-hand/latin-400.css';
 @import '@fontsource-variable/montserrat/wght.css';
 @import '@fontsource-variable/playfair-display/wght.css';
 
 :root {
+  color-scheme: light;
+
+  /* Ink and paper */
   --ink: #1d1826;
   --ink-soft: #4b4258;
+  --ink-far: #5b6a86;
   --paper: #fffaf0;
   --paper-deep: #f5e8cc;
   --caption: #ffe9a8;
+
+  /* WorkHub's own black, red and gold, as on the front page of the project */
+  --black: #0d0d0d;
   --red: #c41e3a;
   --red-deep: #96142b;
   --gold: #ffe692;
   --gold-deep: #e5c14b;
   --teal: #2f8f8a;
-  --night: #0d0d0d;
-  --hand: 'Patrick Hand SC', 'Patrick Hand', 'Comic Sans MS', cursive;
-  --body: 'Montserrat Variable', Montserrat, system-ui, sans-serif;
+
+  /* The paint box of the world, name for name: src/engine/kit/paint.ts */
+  --paint-bone: #f4ead6;
+  --paint-cream: #f1dcb6;
+  --paint-sand: #e9c79c;
+  --paint-ochre: #dba65f;
+  --paint-clay: #d98f74;
+  --paint-terracotta: #c56f56;
+  --paint-coral: #ec8d7a;
+  --paint-rose: #eebfb4;
+  --paint-crimson: #c4343f;
+  --paint-gold: #f0c04f;
+  --paint-lemon: #f7e08a;
+  --paint-olive: #a9a865;
+  --paint-moss: #7fa56f;
+  --paint-leaf: #9cc08a;
+  --paint-jade: #5f9f92;
+  --paint-turquoise: #4fb7b9;
+  --paint-sky: #9bd3d6;
+  --paint-azure: #4a8fb5;
+  --paint-navy: #2f4a6d;
+  --paint-plum: #7a4b78;
+  --paint-lavender: #b9a5cf;
+  --paint-mauve: #b9727a;
+  --paint-wood: #c08a5b;
+  --paint-bark: #8c6350;
+  --paint-iron: #6b7486;
+  --paint-slate: #4b5469;
+  --paint-night: #2a2740;
+  --paint-skinA: #f0c3a0;
+  --paint-skinB: #d99f78;
+  --paint-skinC: #a86f50;
+  --paint-skinD: #74493a;
+
+  /* Lines: hatching, details, frames, what matters most */
+  --line-hair: 1px;
+  --line-fine: 1.5px;
+  --line: 2px;
+  --line-bold: 3.5px;
+
+  /* Letters: titles, reading, and the hand of whoever speaks */
   --title: 'Playfair Display Variable', 'Playfair Display', Georgia, serif;
-  --shadow: 3px 4px 0 rgb(29 24 38 / 0.28);
+  --body: 'Montserrat Variable', Montserrat, system-ui, sans-serif;
+  --hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+
+  --type-title: clamp(1.9rem, 1.45rem + 1.9vw, 3rem);
+  --type-heading: clamp(1.4rem, 1.25rem + 0.65vw, 1.75rem);
+  --type-small-heading: 1.1875rem;
+  --type-lead: clamp(1.125rem, 1.05rem + 0.3vw, 1.3125rem);
+  --type-text: 1.0625rem;
+  --type-note: 1rem;
+  --type-hand: 1.3125rem;
+
+  /* Room between things */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --gutter: 0.875rem;
+  --margin: clamp(1rem, 0.2rem + 3.4vw, 2.5rem);
+  --width-page: 73rem;
+  --width-text: 42rem;
+
+  --focus: #1b5f8a;
+
+  /* Shade is drawn, never blurred: short strokes of uneven length, one tile of them. */
+  --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3Cpath d='M-2 9 9-2M-1 17 7 9M10 6l8-8M-2 26 14 10M17 7l9-9M-1 34l9-9M12 21 35-2M-2 44l20-20M22 20 44-2M7 44l13-13M25 26l19-19M16 44l8-8M28 32l16-16M25 44l19-19M34 44l10-10' fill='none' stroke='%231d1826' stroke-width='1.1' stroke-linecap='round' opacity='.5'/%3E%3C/svg%3E");
+
+  /* A frame drawn by hand: four lines of uneven weight that cross at the corners. */
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%231d1826'%3E%3Cpath d='M1.4 4.4C30 3.5 55 4.5 80 3.8 95 3.4 108 4 119.2 3.7L119.1 5.7C105 6.3 90 5.6 74 6.1 50 6.8 28 5.7 1.6 6.3Z'/%3E%3Cpath d='M.8 114.2C28 113.6 52 114.6 77 113.9 93 113.5 107 114.2 118.6 113.8L118.8 115.7C104 116.4 88 115.7 70 116.2 48 116.8 26 115.9 1 116.1Z'/%3E%3Cpath d='M4 .9C3.4 28 4.4 54 3.8 78 3.4 94 4.1 107 3.7 118.8L5.8 119C6.4 104 5.7 88 6.1 72 6.7 48 5.7 27 6 1.2Z'/%3E%3Cpath d='M113.9 1.3C113.4 30 114.5 52 113.8 80 113.5 95 114.2 106 113.9 119.1L115.9 118.9C116.5 106 115.7 90 116.2 70 116.7 50 115.8 26 116 1Z'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --type-text: 1rem;
+    --gutter: 0.625rem;
+  }
 }
 
 * {
@@ -34,16 +122,82 @@ body,
   height: 100%;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   font-family: var(--body);
+  font-size: var(--type-text);
+  font-weight: 480;
+  line-height: 1.55;
   color: var(--ink);
-  background: var(--paper-deep);
+  background: var(--paper);
   -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--title);
+  font-weight: 800;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--type-title);
+}
+
+h2 {
+  font-size: var(--type-heading);
+}
+
+h3 {
+  font-size: var(--type-small-heading);
+  line-height: 1.25;
+}
+
+p,
+ul,
+ol,
+dl,
+figure,
+blockquote {
+  margin: 0;
+}
+
+p {
+  max-width: var(--width-text);
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--red-deep);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 0.16em;
+}
+
+strong {
+  font-weight: 700;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  font: inherit;
-  color: inherit;
   cursor: pointer;
 }
 
@@ -51,9 +205,18 @@ button:disabled {
   cursor: default;
 }
 
+svg {
+  display: block;
+}
+
+/* A title takes the focus when a page opens, so that it is read out. It is not something to press. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
 :focus-visible {
-  outline: 3px solid var(--teal);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
 }
 
 .visually-hidden {
@@ -70,6 +233,8 @@ button:disabled {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

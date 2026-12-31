@@ -1,0 +1,35 @@
+.k-table {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.k-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.k-table caption {
+  padding-bottom: var(--space-2);
+  font-weight: 700;
+  text-align: left;
+}
+
+.k-table th,
+.k-table td {
+  padding: 0.6rem 0.9rem 0.6rem 0;
+  border-bottom: var(--line-hair) solid var(--ink-far);
+  text-align: left;
+  vertical-align: top;
+}
+
+.k-table thead th {
+  border-bottom: var(--line) solid var(--ink);
+  font-size: var(--type-note);
+  line-height: 1.3;
+}
+
+.k-table tbody th {
+  font-weight: 700;
+}

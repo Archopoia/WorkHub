@@ -1,0 +1,32 @@
+.k-dialog {
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1.1rem, 0.6rem + 2vw, 2rem);
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.k-dialog::backdrop {
+  background: rgb(13 13 13 / 0.72);
+}
+
+.k-dialog-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.k-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .k-dialog-buttons {
+    flex-direction: column-reverse;
+  }
+}

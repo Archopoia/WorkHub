@@ -1,0 +1,15 @@
+.k-caption {
+  width: fit-content;
+  max-width: 34rem;
+  padding: 0.35rem 0.8rem 0.4rem;
+  border: var(--line-fine) solid var(--ink);
+  background: var(--caption);
+  font-family: var(--hand);
+  font-size: var(--type-hand);
+  line-height: 1.25;
+}
+
+.k-caption strong {
+  font-weight: 400;
+  color: var(--red-deep);
+}

@@ -1,0 +1,174 @@
+.k-compass {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.k-compass > svg {
+  width: 100%;
+  max-width: 34rem;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.k-compass > svg[data-roomy='true'] {
+  max-width: 53.75rem;
+}
+
+.k-compass-paper {
+  fill: var(--paper);
+}
+
+.k-compass-hatch {
+  stroke: var(--ink-far);
+  stroke-width: 1.4;
+}
+
+.k-compass-ring {
+  fill: none;
+  stroke: var(--ink-far);
+  stroke-width: 0.8;
+}
+
+.k-compass-ring[data-usual='true'] {
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+.k-compass-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.k-compass-line[data-bold] {
+  stroke-width: 2.4;
+}
+
+.k-compass-direction {
+  fill: var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+}
+
+.k-compass-slice {
+  fill: transparent;
+  stroke: var(--ink-far);
+  stroke-width: 0.6;
+}
+
+.k-compass-skill {
+  outline: none;
+  cursor: pointer;
+}
+
+.k-compass-skill text {
+  fill: var(--ink);
+  font-size: 15.5px;
+  font-weight: 500;
+}
+
+.k-compass-skill[data-chosen='true'] .k-compass-slice {
+  fill: var(--caption);
+}
+
+.k-compass-skill[data-chosen='true'] text {
+  font-weight: 700;
+}
+
+.k-compass-skill:focus-visible .k-compass-slice {
+  stroke: var(--focus);
+  stroke-width: 4;
+}
+
+.k-compass-band {
+  fill: var(--teal);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.k-compass-mean {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.k-compass-dot {
+  fill: var(--ink);
+}
+
+.k-compass-empty {
+  stroke: var(--ink-far);
+}
+
+.k-compass-tick {
+  fill: none;
+  stroke: var(--ink-far);
+  stroke-width: 0.8;
+}
+
+.k-compass-rose circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.k-compass-rose path {
+  fill: var(--gold-deep);
+  stroke: var(--ink);
+  stroke-width: 0.9;
+}
+
+.k-compass-rose path[data-dark] {
+  fill: var(--red);
+}
+
+.k-compass-words {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+
+.k-compass-words > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 9rem;
+}
+
+.k-compass-words ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-note);
+  line-height: 1.4;
+}
+
+.k-compass-words li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.k-compass-words li > svg {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.k-compass summary {
+  min-height: 2.75rem;
+  padding: 0.55rem 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Drawn in ink, so it keeps its paper where people set their own colours. */
+@media (forced-colors: active) {
+  .k-compass svg {
+    background: var(--paper);
+    forced-color-adjust: none;
+  }
+}

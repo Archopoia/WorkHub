@@ -1,0 +1,13 @@
+.k-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.k-copy textarea {
+  flex-basis: 100%;
+  padding: 0.6rem;
+  border: var(--line) solid var(--ink);
+  background: #fff;
+}

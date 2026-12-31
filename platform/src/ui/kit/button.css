@@ -1,0 +1,106 @@
+.k-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.45rem 1.25rem;
+  border: var(--line) solid var(--ink);
+  border-radius: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: var(--type-text);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.k-button:hover:not(:disabled) {
+  background-image: var(--hatch);
+}
+
+.k-button:active:not(:disabled) {
+  background-color: var(--paint-cream);
+}
+
+.k-button:disabled {
+  border-color: var(--ink-soft);
+  border-style: dashed;
+  color: var(--ink-soft);
+}
+
+.k-main {
+  background-color: var(--red);
+  color: #fff;
+  box-shadow: inset 0 0 0 3px var(--red), inset 0 0 0 4.5px var(--gold);
+}
+
+.k-main:hover:not(:disabled),
+.k-main:active:not(:disabled) {
+  background-color: var(--red-deep);
+  background-image: none;
+  box-shadow: inset 0 0 0 3px var(--red-deep), inset 0 0 0 4.5px var(--gold);
+}
+
+.k-main:disabled {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.k-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: auto calc(-1 * var(--margin)) 0;
+  padding: var(--space-3) var(--margin);
+  border-top: var(--line) solid var(--ink);
+  background: var(--paper);
+}
+
+.k-actions p {
+  flex: 1 1 14rem;
+  font-size: var(--type-note);
+  line-height: 1.35;
+}
+
+.k-actions-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.k-actions-main {
+  margin-left: auto;
+}
+
+/* On phones the note stands above, and the main button takes what the others leave of one row. */
+@media (max-width: 40rem) {
+  .k-actions {
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .k-actions p {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .k-actions-main {
+    flex: 1 1 50%;
+  }
+
+  .k-actions-main > .k-button {
+    width: 100%;
+  }
+}
+
+/* On low windows the bar would cover what is read; it then waits at the end of the page. */
+@media (max-height: 26rem) {
+  .k-actions {
+    position: static;
+  }
+}

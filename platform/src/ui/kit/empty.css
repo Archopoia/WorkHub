@@ -1,0 +1,29 @@
+.k-empty {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.k-empty-picture {
+  height: 12rem;
+  overflow: hidden;
+}
+
+.k-empty > div:last-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+@media (max-width: 48rem) {
+  .k-empty {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The picture of the page is right above. */
+  .k-empty-picture {
+    display: none;
+  }
+}

@@ -1,0 +1,56 @@
+.k-frame {
+  border: var(--line) solid var(--ink);
+  border-image: var(--frame) 12 / 12px / 4px stretch;
+}
+
+.k-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--width-page);
+  margin: 0 auto;
+  padding: var(--gutter) var(--margin) var(--space-8);
+}
+
+.k-page-head {
+  position: relative;
+}
+
+.k-page-picture {
+  height: clamp(8rem, 5rem + 12vw, 14rem);
+  overflow: hidden;
+  background: var(--paint-sand);
+}
+
+.k-page h1 {
+  max-width: 100%;
+}
+
+.k-page-head[data-picture='true'] h1 {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: calc(100% - 1.5rem);
+  margin: -1.6rem 0 0 1rem;
+  padding: 0.35rem 1.1rem 0.5rem;
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-image: var(--frame) 12 / 12px / 4px stretch;
+}
+
+.k-page-head[data-picture='false'] h1 {
+  padding-top: var(--space-5);
+}
+
+.k-page-lead {
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+/* Whoever sets their own colours gets plain borders in them. */
+@media (forced-colors: active) {
+  .k-frame,
+  .k-page-head[data-picture='true'] h1 {
+    border-image: none;
+  }
+}

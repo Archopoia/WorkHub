@@ -1,0 +1,21 @@
+.s-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-5);
+  padding: var(--space-2) var(--margin);
+  border-top: 3px solid var(--gold);
+  background: var(--black);
+  font-size: var(--type-note);
+}
+
+.s-foot a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #fff;
+}
+
+.s-foot :focus-visible {
+  outline-color: var(--gold);
+}

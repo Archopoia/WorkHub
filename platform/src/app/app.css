@@ -1,0 +1,11 @@
+.a-waiting {
+  margin: auto;
+  padding: var(--space-7);
+  animation: a-waiting 0.3s 0.5s both;
+}
+
+@keyframes a-waiting {
+  from {
+    visibility: hidden;
+  }
+}

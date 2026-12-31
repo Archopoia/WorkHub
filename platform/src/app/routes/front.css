@@ -1,0 +1,142 @@
+.f-wall {
+  /* The frame of the album, in gold. */
+  --gold-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%23ffe692'%3E%3Cpath d='M1.4 4.4C30 3.5 55 4.5 80 3.8 95 3.4 108 4 119.2 3.7L119.1 5.7C105 6.3 90 5.6 74 6.1 50 6.8 28 5.7 1.6 6.3Z'/%3E%3Cpath d='M.8 114.2C28 113.6 52 114.6 77 113.9 93 113.5 107 114.2 118.6 113.8L118.8 115.7C104 116.4 88 115.7 70 116.2 48 116.8 26 115.9 1 116.1Z'/%3E%3Cpath d='M4 .9C3.4 28 4.4 54 3.8 78 3.4 94 4.1 107 3.7 118.8L5.8 119C6.4 104 5.7 88 6.1 72 6.7 48 5.7 27 6 1.2Z'/%3E%3Cpath d='M113.9 1.3C113.4 30 114.5 52 113.8 80 113.5 95 114.2 106 113.9 119.1L115.9 118.9C116.5 106 115.7 90 116.2 70 116.7 50 115.8 26 116 1Z'/%3E%3C/svg%3E");
+  --gap: clamp(0.625rem, 0.3rem + 1vw, 1.125rem);
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0 var(--margin);
+  background: var(--black);
+  color: var(--gold);
+}
+
+.f-wall :focus-visible {
+  outline-color: #fff;
+}
+
+.f-wall header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.f-wall header p {
+  font-family: var(--title);
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.f-wall .s-languages {
+  margin-right: -0.7rem;
+  color: #fff;
+}
+
+.f-wall main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.f-wall h1 {
+  padding: 0.15em 0 0.4em;
+  /* Two lines on a phone, one everywhere else. */
+  font-size: max(min(9.5vw, 2.6rem), min(5.6vw, 6rem));
+  line-height: 1.06;
+}
+
+.f-doors {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+  min-height: 20rem;
+  --name: 4.75rem;
+}
+
+/* One desert behind three openings: the mask cuts away what the wall covers. */
+.f-desert {
+  position: absolute;
+  inset: 0 0 var(--name);
+  --opening: calc((100% - 2 * var(--gap)) / 3);
+  mask-image: repeating-linear-gradient(90deg, #000 0 var(--opening), transparent 0 calc(var(--opening) + var(--gap)));
+  overflow: hidden;
+  container-type: size;
+}
+
+/* The ground stands at the lower edge. The picture is as wide as the wall, wider where the openings are tall, and never so wide that somebody walks out of it. */
+.f-desert svg {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: max(100cqw, 110.4cqh, min(194cqw, 43rem));
+  height: auto;
+  transform: translateX(-50%);
+}
+
+.f-doors a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: var(--gold);
+  text-decoration: none;
+  border: var(--line) solid var(--gold);
+  border-image: var(--gold-frame) 12 / 12px / 4px stretch;
+}
+
+.f-doors span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--name);
+  padding: 0.25rem 0.5rem;
+  border-top: var(--line) solid var(--gold);
+  background: var(--black);
+  font-family: var(--title);
+  font-size: clamp(1.0625rem, 0.7rem + 1.4vw, 1.625rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.f-doors a:first-of-type span {
+  background: var(--red);
+  color: #fff;
+}
+
+.f-doors a:hover span {
+  background: var(--gold);
+  color: var(--black);
+}
+
+.f-wall footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-5);
+  padding: var(--space-2) 0;
+  font-size: var(--type-note);
+}
+
+.f-wall footer a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #fff;
+}
+
+@media (max-width: 40rem) {
+  .f-doors {
+    --name: 5.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .f-doors a {
+    border-image: none;
+  }
+}

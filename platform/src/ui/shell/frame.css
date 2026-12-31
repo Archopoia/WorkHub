@@ -1,0 +1,33 @@
+.s-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.s-frame > main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.s-frame > main > .k-page {
+  flex: 1;
+  width: 100%;
+}
+
+.s-skip {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  z-index: 10;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: var(--line) solid var(--ink);
+  background: var(--gold);
+  font-weight: 700;
+}
+
+.s-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
