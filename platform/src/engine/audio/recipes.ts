@@ -1,22 +1,32 @@
 import { createRng, type Rng } from '@/core/rng'
-import { birdsong, dune, thunder } from './creatures'
+import { contact, grip, lift, slide } from './contacts'
+import { birdsong, bleat, dune, geese, hoof, snore, sneeze, thunder, wings } from './creatures'
 import { DARK, take, tape, type Take } from './dsp'
-import { clunk, drop, gleam, hinge, notch, pawl, rustle, sandfall, scrawl, setDown, slats, sparkle, splash, strain, telescope } from './hands'
+import { clunk, drop, gleam, hinge, pawl, rustle, sandfall, scrawl, slats, sparkle, splash, strain, telescope } from './hands'
 import { note, stillness } from './instruments'
-import { murmur } from './murmur'
+import { chew, kettle, sigh } from './kitchen'
+import { answer, murmur, sing } from './murmur'
+import { ahem, heave, scribble, sip, slap, tongue } from './people'
+import { dipper, gulps, ladle, outpour, overflow, poolStep, runnel, surge } from './pools'
 import { room } from './rooms'
-import { alarmCall, bowl, gongStroke, hornCall, touch, whistleCall } from './signals'
+import { touch, whistleCall } from './signals'
 import { flap, footfall, thud, unfold } from './steps'
-import { air, canvas, drift, embers, flow, foliage, insects, pouring } from './textures'
+import { air, canvas, drift, embers, flow, foliage, insects } from './textures'
+import { camelBell, crack, creak, crumble, flare, goatBell, gust, jarDrum, knock, leaves, pop, roll, sail, shellGong, soundingStone, squeak, sweep, tap, wicket } from './works'
 
 /** Everything the foundry can bake, by name. */
 const RECIPES = {
   footfall, thud, flap, unfold,
-  notch, clunk, pawl, setDown, sandfall, scrawl, rustle, telescope, sparkle, hinge, strain, slats, gleam, splash, drop,
-  whistleCall, hornCall, gongStroke, bowl, alarmCall, touch,
-  air, drift, flow, pouring, embers, foliage, canvas, insects,
-  birdsong, dune, thunder,
-  murmur, note, stillness, room,
+  contact, grip, lift, slide,
+  clunk, pawl, sandfall, scrawl, rustle, telescope, sparkle, hinge, strain, slats, gleam, splash, drop,
+  camelBell, crack, creak, crumble, flare, goatBell, gust, jarDrum, knock, leaves, pop, roll, sail, shellGong, soundingStone, squeak, sweep, tap, wicket,
+  chew, kettle, sigh,
+  dipper, gulps, ladle, outpour, overflow, poolStep, runnel, surge,
+  whistleCall, touch,
+  air, drift, flow, embers, foliage, canvas, insects,
+  birdsong, bleat, dune, geese, hoof, snore, sneeze, thunder, wings,
+  ahem, heave, scribble, sip, slap, tongue,
+  answer, murmur, sing, note, stillness, room,
 }
 
 /** Name of something that can be baked, and what has to be known for it. */

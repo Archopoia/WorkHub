@@ -9,7 +9,7 @@ const BUSES: readonly Bus[] = ['music', 'ambience', 'effects', 'voices']
 /** Those that share the walls around the player. */
 const ECHOING: readonly Bus[] = ['ambience', 'effects', 'voices']
 
-/** Loudness of the whole and of each group, 0..1. */
+/** Loudness of the whole and of each group: 0 is silence, 1 as composed, and there is a little more above that. */
 export interface Volumes extends Record<Bus, number> {
   master: number
 }
@@ -41,10 +41,10 @@ interface Cue {
 
 /** Sounds a listener can follow at once; beyond that the one that has faded most makes room. */
 const VOICES = 64
-/** What the built-in make-up gain of the limiter adds, taken away again. */
-const MAKE_UP = 0.72
+const LOUDEST = 1.5
 /** Highest sample that ever leaves the desk: -1.3 dBFS. */
 const CEILING = 0.86
+/** How far above full scale the ceiling still catches what comes. */
 const HEADROOM = 2
 
 /** A parameter that glides to its value and is left alone while nothing changes. */
@@ -168,7 +168,7 @@ export class Desk {
   private readonly heard: Hearing = { gain: 1, pan: 0, cutoff: 20000 }
   private ear = { x: 0, y: 0, z: 0, yaw: 0 }
   private open = false
-  private volume = 1
+  private volume = 1 / HEADROOM
 
   constructor(
     readonly context: BaseAudioContext,
@@ -182,13 +182,12 @@ export class Desk {
     glue.ratio.value = 6
     glue.attack.value = 0.004
     glue.release.value = 0.26
-    const makeUp = c.createGain()
-    makeUp.gain.value = MAKE_UP / HEADROOM
-    const ceiling = c.createWaveShaper()
-    ceiling.curve = softCeiling()
+    // The limiter lifts everything quiet by 3.8 dB, which a landscape as quiet as this one can use.
     this.master = c.createGain()
     this.master.gain.value = 0
-    sum.connect(glue).connect(makeUp).connect(ceiling).connect(this.master).connect(c.destination)
+    const ceiling = c.createWaveShaper()
+    ceiling.curve = softCeiling()
+    sum.connect(glue).connect(this.master).connect(ceiling).connect(c.destination)
 
     this.bus = { music: c.createGain(), ambience: c.createGain(), effects: c.createGain(), voices: c.createGain() }
     this.faders = { music: c.createGain(), ambience: c.createGain(), effects: c.createGain(), voices: c.createGain() }
@@ -226,10 +225,10 @@ export class Desk {
 
   setVolumes(v: Volumes): void {
     // Ears hear in ratios: squaring makes a slider feel even.
-    for (const b of BUSES) this.faders[b].gain.setTargetAtTime(limit(v[b], 0, 1) ** 2, this.now, 0.05)
+    for (const b of BUSES) this.faders[b].gain.setTargetAtTime(limit(v[b], 0, LOUDEST) ** 2, this.now, 0.05)
     // What cannot be heard must not have an echo either.
-    for (const b of ECHOING) this.echo[b].gain.setTargetAtTime(limit(v[b], 0, 1) ** 2, this.now, 0.05)
-    this.volume = limit(v.master, 0, 1) ** 2
+    for (const b of ECHOING) this.echo[b].gain.setTargetAtTime(limit(v[b], 0, LOUDEST) ** 2, this.now, 0.05)
+    this.volume = limit(v.master, 0, LOUDEST) ** 2 / HEADROOM
     if (this.open) this.fade(true, 0.05)
   }
 

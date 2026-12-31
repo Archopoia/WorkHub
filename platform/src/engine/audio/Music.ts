@@ -1,12 +1,16 @@
 import { createRng } from '@/core/rng'
+import type { DomainId } from '@/science/taxonomy'
 import { Knob, type Desk } from './Desk'
 import type { Foundry } from './Foundry'
 import { order, type Order } from './recipes'
 import { bloom, compose, groundOf, type Act, type Bloom, type Note, type Phrase } from './score'
 
 /** Loudness of the whole orchestra. */
-const ORCHESTRA = 0.58
-const STILLNESS = 0.085
+const ORCHESTRA = 0.4
+/** … and of a flowering, which has the stage for itself. */
+const FLOWERING = 0.55
+/** … and of the one chord behind work: felt when it stops, not while it is there. */
+const STILLNESS = 0.055
 /** Phrases are written this long before they sound, so every note is baked in time. */
 const FORESIGHT = 5
 /** Notes further away than this are not baked yet, so that the shelf never overflows. */
@@ -14,7 +18,7 @@ const HORIZON = 8
 /** Notes are handed to the audio clock this long before they sound; so long may the game hang without a hole in the music. */
 const AHEAD = 0.6
 /** Silence after a change of act, before the new music begins. */
-const BREATH: Record<Act, number> = { calm: 2.5, travel: 1.2, work: 0, tension: 0.8, wonder: 0.3, rest: 2 }
+const BREATH: Record<Act, number> = { calm: 2.5, travel: 1.2, work: 0, hush: 0, tension: 0.8, wonder: 0.3, rest: 2 }
 /** Peace after a spring has come back. */
 const PEACE = 24
 
@@ -22,6 +26,7 @@ const PEACE = 24
 interface Group {
   dry: GainNode
   wet: GainNode
+  loudness: number
 }
 
 interface Waiting {
@@ -33,12 +38,12 @@ interface Waiting {
 
 /** Plays the score: writes ahead, bakes ahead, and hands notes to the audio clock just in time. */
 export class Music {
-  region = 0
+  region: DomainId = 'reasoning'
   act: Act = 'calm'
   life = 0
   private sounding: Act | null = null
   /** Where the phrase in hand belongs, and when it begins. */
-  private written = { region: 0, start: 0 }
+  private written: { region: DomainId; start: number } = { region: 'reasoning', start: 0 }
   private index = 0
   private nextAt: number
   private readonly waiting: Waiting[] = []
@@ -46,7 +51,7 @@ export class Music {
   /** Until when a flowering has the stage for itself, and how long nobody dares to play after it. */
   private reserved = 0
   private peace = 0
-  private drone: { source: AudioBufferSourceNode; out: GainNode; region: number } | null = null
+  private drone: { source: AudioBufferSourceNode; out: GainNode; region: DomainId } | null = null
 
   constructor(
     private readonly desk: Desk,
@@ -77,7 +82,7 @@ export class Music {
       const phrase = compose(scene, this.index, createRng(`${this.seed} ${scene.region} ${scene.act} ${this.index}`))
       this.index++
       this.nextAt = Math.max(this.nextAt, now + 0.25)
-      this.perform(phrase, this.nextAt)
+      this.perform(phrase, this.nextAt, ORCHESTRA)
       this.written = { region: scene.region, start: this.nextAt }
       this.nextAt += phrase.seconds
     }
@@ -89,7 +94,7 @@ export class Music {
     const now = this.desk.now
     this.leave(now, 2)
     const phrase = bloom(this.region, seconds, createRng(`${this.seed} bloom ${this.region}`))
-    this.perform(phrase, now + 0.4)
+    this.perform(phrase, now + 0.4, FLOWERING)
     this.reserved = now + seconds + 1
     this.peace = now + seconds + PEACE
     this.nextAt = this.peace
@@ -98,9 +103,9 @@ export class Music {
     return phrase
   }
 
-  private perform(phrase: Phrase, from: number): void {
+  private perform(phrase: Phrase, from: number, loudness: number): void {
     const c = this.desk.context
-    const group: Group = { dry: c.createGain(), wet: c.createGain() }
+    const group: Group = { dry: c.createGain(), wet: c.createGain(), loudness }
     group.dry.connect(this.desk.bus.music)
     group.wet.connect(this.desk.echo.music)
     this.group = group
@@ -122,7 +127,7 @@ export class Music {
       if (buffer) {
         const { gain, pan: side, room } = w.note
         // Something slow may slip in late; something struck may not. What stands in the middle needs no panner.
-        if (late < (w.note.length > 1.5 ? 1.2 : 0.09)) this.desk.play(buffer, { bus: 'music', gain: gain * ORCHESTRA, at: w.start, pan: side || undefined, room, through: w.group })
+        if (late < (w.note.length > 1.5 ? 1.2 : 0.09)) this.desk.play(buffer, { bus: 'music', gain: gain * w.group.loudness, at: w.start, pan: side || undefined, room, through: w.group })
       } else if (late < 1.2) {
         if (w.start < now + HORIZON) this.foundry.want(w.what, w.start)
         this.waiting[kept++] = w

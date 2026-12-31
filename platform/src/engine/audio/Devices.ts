@@ -5,6 +5,7 @@ import { ease, limit, mix } from './dsp'
 import { Endless, Layer } from './Endless'
 import type { Foundry } from './Foundry'
 import { order } from './recipes'
+import type { Surface } from './steps'
 
 /** Top speed of the skiff in metres per second. */
 const FASTEST = 27
@@ -12,53 +13,70 @@ const FASTEST = 27
 const KEEL = 146.83
 const SEED = 977
 
+/** What the skiff makes of the ground: how much sand it throws up, how much water, and how much its hull rumbles. */
+interface Ground {
+  sand: number
+  water: number
+  rumble: number
+}
+const GROUNDS: Record<Surface, Ground> = {
+  sand: { sand: 1, water: 0, rumble: 1 },
+  grass: { sand: 0.45, water: 0, rumble: 0.8 },
+  stone: { sand: 0.35, water: 0, rumble: 1.2 },
+  wood: { sand: 0.2, water: 0, rumble: 1.3 },
+  metal: { sand: 0.2, water: 0, rumble: 1.2 },
+  water: { sand: 0, water: 1, rumble: 0.45 },
+}
+
 /** What goes on without pause. The game writes it, `Devices` reads it. */
 export interface Doings {
   /** Speed of the skiff in metres per second, null on foot. */
   ride: number | null
+  /** What the skiff runs over. */
+  under: Surface
   gliding: boolean
-  /** Water running into a jar, a fire burning: at a place, right here (true) or not at all. */
-  jar: Place | boolean
-  fire: Place | boolean
+  /** The fire that is nearest, if there is one. */
+  fire: Place | null
 }
 
-/** Things that sound for as long as they run: the skiff, the glider, a jar being filled, a fire. */
+/** Things that sound for as long as they run: the skiff, the glider, a fire. */
 export class Devices {
+  /** 0..1, how much of itself the skiff shows while something more important sounds. */
+  presence = 1
   private pace = 0
   /** 0..1, how much the pace is changing. */
   private thrill = 0
-  private filled = 0
   private before = 0
+  private readonly ground: Ground = { ...GROUNDS.sand }
   private readonly sand: Endless
+  private readonly bow: Endless
   private readonly hull: Endless
   private readonly cloth: Endless
-  private readonly pouring: Endless
   private readonly embers: Endless
   private readonly spray: Layer
+  private readonly wave: Layer
   private readonly rumble: Layer
   private readonly sail: Layer
   private readonly keel: { voices: Knob[]; layer: Layer }
-
-  private readonly jar: Spot
   private readonly hearth: Spot
 
   constructor(desk: Desk, foundry: Foundry, rng: Rng) {
     const { bus } = desk
     this.sand = new Endless(desk, foundry, order('drift', { heavy: true }), rng.fork('sand'))
+    this.bow = new Endless(desk, foundry, order('flow', { kind: 'fall' }), rng.fork('bow'), { length: 6.5, overlap: 1.6, stray: 0.003 })
     this.hull = new Endless(desk, foundry, order('air', { bright: false }), rng.fork('hull'))
     this.cloth = new Endless(desk, foundry, order('canvas', {}), rng.fork('cloth'))
-    this.pouring = new Endless(desk, foundry, order('pouring', {}), rng.fork('jar'), { length: 4, overlap: 1, stray: 0.03 })
     this.embers = new Endless(desk, foundry, order('embers', {}), rng.fork('hearth'), { length: 9, overlap: 1, stray: 0.06 })
     this.spray = new Layer(desk, this.sand.out, 'bandpass', 0.14)
+    this.wave = new Layer(desk, this.bow.out, 'lowpass', 0.14)
     this.rumble = new Layer(desk, this.hull.out, 'lowpass', 0.14)
     this.sail = new Layer(desk, this.cloth.out, 'lowpass', 0.25)
     this.keel = singingKeel(desk)
-    for (const layer of [this.spray, this.rumble, this.sail, this.keel.layer]) layer.out.connect(bus.effects)
-    this.jar = new Spot(desk, new Layer(desk, this.pouring.out, 'peaking', 0.12), 4)
+    for (const layer of [this.spray, this.wave, this.rumble, this.sail, this.keel.layer]) layer.out.connect(bus.effects)
     this.hearth = new Spot(desk, new Layer(desk, this.embers.out, 'lowpass', 0.4), 5)
   }
 
-  tick(now: number, { ride, gliding, jar, fire }: Doings): void {
+  tick(now: number, { ride, under, gliding, fire }: Doings): void {
     const dt = limit(now - this.before, 0, 0.2)
     this.before = now
     const riding = ride !== null
@@ -67,26 +85,29 @@ export class Devices {
     const stir = limit(Math.abs(change) * 14, 0, 1)
     this.thrill += (stir - this.thrill) * (1 - Math.exp(-dt / (stir > this.thrill ? 0.2 : 2)))
     const v = this.pace
+    const { ground } = this
+    for (const k of ['sand', 'water', 'rumble'] as const) ground[k] += (GROUNDS[under][k] - ground[k]) * (1 - Math.exp(-dt / 0.2))
     const bump = 0.5 + 0.5 * noise2(now * 7.3, 0.5, SEED)
     const drift = 0.5 + 0.5 * noise2(now * 1.1, 8.5, SEED)
-    this.spray.set(now, 0.26 * v * (0.55 + 0.6 * drift), 700 + 1700 * v, 0.5)
-    this.rumble.set(now, 0.21 * ease(0.02, 0.75, v) * (0.35 + 0.9 * bump), 130 + 200 * v + 110 * bump, 1)
+    this.spray.set(now, 0.2 * this.presence * ground.sand * v * (0.55 + 0.6 * drift), 700 + 1700 * v, 0.5)
+    // A bow wave: it lies down with the hull and rises again, slower than sand is rough.
+    const swell = 0.5 + 0.5 * noise2(now * 2.3, 4.5, SEED)
+    this.wave.set(now, 0.3 * ground.water * v ** 0.8 * (0.55 + 0.75 * swell), 1200 + 8000 * v, -3)
+    this.rumble.set(now, 0.165 * this.presence * ground.rumble * ease(0.02, 0.75, v) * (0.35 + 0.9 * bump), 130 + 200 * v + 110 * bump, 1)
     // The keel sings while the pace changes; on a long steady ride it only hums to itself.
     const hum = riding ? 0.055 * (0.4 + 0.6 * ease(0, 0.6, v)) * mix(0.1 + 0.25 * drift, 1, this.thrill) : 0
-    this.keel.layer.set(now, hum, 420 + 900 * v, -2)
+    this.keel.layer.set(now, hum * this.presence, 420 + 900 * v, -2)
     // It climbs from D to A as the skiff gathers speed, and wavers a little on rough sand.
     const hz = KEEL * 2 ** ((7 * ease(0.05, 0.9, v) + 0.16 * (drift - 0.5) * v) / 12)
     this.keel.voices.forEach((k, i) => k.turn(hz * ([1, 1.0045, 2.003][i] as number), now))
     this.sand.tick(now, this.spray.loudness > 0.002)
+    this.bow.tick(now, this.wave.loudness > 0.002)
     this.hull.tick(now, this.rumble.loudness > 0.002)
 
     const cloth = gliding ? 0.32 + 0.16 * drift : riding ? 0.16 * v : 0
     this.sail.set(now, cloth, 1500 + 1500 * drift, -2)
     this.cloth.tick(now, cloth > 0.002)
 
-    // A jar sounds higher the fuller it gets.
-    this.filled = jar ? Math.min(1, this.filled + dt / 9) : 0
-    this.pouring.tick(now, this.jar.follow(now, jar, 0.17, mix(380, 1700, this.filled ** 1.5), 4.5))
     this.embers.tick(now, this.hearth.follow(now, fire, 0.36, 6500, -3))
   }
 }
@@ -94,7 +115,7 @@ export class Devices {
 /** The exit of something that runs at one place of the world. */
 class Spot {
   private readonly side: Knob | null
-  private place: Place | true = true
+  private place: Place = { x: 0, z: 0 }
 
   constructor(
     private readonly desk: Desk,
@@ -112,18 +133,13 @@ class Spot {
   }
 
   /** Sets level and side for the listener; tells whether there is anything to hear. */
-  follow(now: number, at: Place | boolean, loudness: number, hz: number, q: number): boolean {
-    // It fades where it was, even if nobody says any more where that is.
+  follow(now: number, at: Place | null, loudness: number, hz: number, q: number): boolean {
+    // It fades where it was, when nobody says any more where that is.
     if (at) this.place = at
-    let level = at ? loudness : 0
-    let side = 0
-    if (this.place !== true) {
-      const { x, y = Number.NaN, z } = this.place
-      const heard = this.desk.hear(x, y, z, this.reach)
-      level *= heard.gain
-      side = heard.pan
-    }
-    this.side?.turn(side, now)
+    const { x, y = Number.NaN, z } = this.place
+    const { gain, pan } = this.desk.hear(x, y, z, this.reach)
+    const level = at ? loudness * gain : 0
+    this.side?.turn(pan, now)
     this.layer.set(now, level, hz, q)
     return level > 0.002
   }

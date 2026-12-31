@@ -177,7 +177,7 @@ export class Ambience {
     const { wind, height, storm, night } = shown
 
     this.muffle.turn(18000 * (260 / 18000) ** ease(0, 0.85, this.room), now)
-    this.level.turn(0.74 * mix(1, 0.4, this.room) * (1 - 0.3 * storm) * this.presence, now)
+    this.level.turn(mix(0.42, 0.48, storm) * mix(1, 0.4, this.room) * this.presence, now)
     for (const ear of this.ears) ear.tick(now, shown, this.room, s)
 
     const gust = gustAt(now, 0, s)

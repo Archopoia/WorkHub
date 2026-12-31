@@ -28,31 +28,18 @@ function throat(rng: Rng, hz: number, ring: number): Mode[] {
   return [1, 1.68, 2.55, 3.9, 5.8].map((ratio, i) => ({ hz: hz * ratio * rng.range(0.94, 1.06), ring: ring / (1 + i * 0.45), gain: rng.range(0.6, 1) / (1 + i * 0.35) }))
 }
 
-/** A groaning stretch, scaled so its loudest jerk is `peak`. */
-function groan(rng: Rng, seconds: number, pace: (t: number) => number, force: (t: number) => number, hz: number, ring: number): Float32Array {
-  const sung = resonate(jerks(rng, R, seconds, pace, force), R, throat(rng, hz, ring))
+/** A groaning stretch of dry fibre or an old hinge; its loudest jerk is 1. */
+export function groan(rng: Rng, seconds: number, pace: (t: number) => number, force: (t: number) => number, hz: number, ring: number, rate = R): Float32Array {
+  const sung = resonate(jerks(rng, rate, seconds, pace, force), rate, throat(rng, hz, ring))
   // Dry fibre and old hinges have no glitter.
-  new Filter('low', R, 4600, 0.6).over(sung)
+  new Filter('low', rate, 4600, 0.6).over(sung)
   let top = 0
   for (const v of sung) top = Math.max(top, Math.abs(v))
   if (top > 0) for (let i = 0; i < sung.length; i++) sung[i] = (sung[i] as number) / top
   return sung
 }
 
-/** One tooth of a valve wheel: bronze on bronze with a short rub of the stem. */
-export function notch(_: object, rng: Rng): Take {
-  const out = tape(R, 0.34)
-  const at = 0.045
-  lay(out, R, 0, groan(rng, 0.1, () => rng.range(120, 150), (t) => bump(t, 0.035, 0.018), 320, 0.02), 0.26)
-  strike(out, R, at, body(MATTER.bronze, rng.range(505, 560), rng, 0.05, 0.07), 0.00022, 0.6)
-  strike(out, R, at, body(MATTER.iron, rng.range(186, 214), rng, 0.05, 0.3), 0.0007, 0.55)
-  strike(out, R, at + rng.range(0.012, 0.018), body(MATTER.bronze, rng.range(610, 680), rng, 0.05, 0.05), 0.00018, 0.22)
-  strike(out, R, at, body(MATTER.edge, rng.range(2100, 2500), rng, 0.08), 0.0001, 0.34)
-  lay(out, R, 0, breeze(rng, 0.3, 1700, 0.8, (t) => 0.5 * bump(t, 0.03, 0.014) + 0.3 * swell(t - at, 0.002, 0.02), 5000), 0.4)
-  return take(R, finish(out, R, 1, 0.003, 0.08))
-}
-
-/** A lever thrown home: a dry slide, then iron falling into a wooden seat. `weight` 0..1. */
+/** Wood and iron falling home into a seat, after a dry slide. `weight` 0..1. */
 export function clunk({ weight }: { weight: number }, rng: Rng): Take {
   const out = tape(R, 0.62)
   const home = 0.075
@@ -95,34 +82,6 @@ export function sandfall(_: object, rng: Rng): Take {
   // What slides below the surface is heard as weight.
   lay(out, R, 0, breeze(rng, seconds, 260, 0.7, (t) => rush(t) ** 1.6, 900), 0.8)
   return take(R, balance(finish(out, R, 1, 0.02, 0.3), R, 0.2))
-}
-
-type Stuff = 'stone' | 'wood' | 'metal'
-
-/** Something heavy set down: it touches, rocks, and settles. */
-export function setDown({ stuff }: { stuff: Stuff }, rng: Rng): Take {
-  const out = tape(R, stuff === 'metal' ? 0.95 : 0.5)
-  const again = 0.02 + rng.range(0.05, 0.078)
-  if (stuff === 'stone') {
-    strike(out, R, 0.02, body(MATTER.stone, rng.range(225, 275), rng, 0.09, 1.5), 0.0008, 0.8)
-    strike(out, R, again, body(MATTER.stone, rng.range(290, 340), rng, 0.09, 1.3), 0.0007, 0.38)
-    strike(out, R, 0.02, [{ hz: rng.range(66, 76), ring: 0.15, gain: 1 }], 0.007, 0.7)
-    lay(out, R, 0, breeze(rng, 0.4, 900, 0.6, (t) => 0.5 * swell(t - 0.02, 0.001, 0.02) + 0.5 * bump(t, again + 0.03, 0.026), 4500), 0.75)
-    grains(out, R, rng, (t) => 900 * bump(t, again + 0.02, 0.035), 900, { low: 900, high: 5200, short: 0.0005, long: 0.0024, gain: 0.26, spread: 2.2 })
-  } else if (stuff === 'wood') {
-    strike(out, R, 0.02, body(MATTER.wood, rng.range(162, 194), rng, 0.06, 1.2), 0.0004, 0.9)
-    strike(out, R, again, body(MATTER.wood, rng.range(205, 235), rng, 0.06), 0.0004, 0.36)
-    lay(out, R, 0, breeze(rng, 0.3, 1100, 0.7, (t) => 0.5 * swell(t - 0.02, 0.001, 0.009) + 0.2 * swell(t - again, 0.001, 0.012), 4200), 0.7)
-    strike(out, R, 0.02, [{ hz: 84, ring: 0.1, gain: 1 }], 0.007, 0.35)
-  } else {
-    strike(out, R, 0.02, doubled(body(MATTER.iron, rng.range(268, 312), rng, 0.06, 1.7), rng, 1, 7), 0.00022, 0.75)
-    strike(out, R, 0.02, body(MATTER.edge, rng.range(2200, 2700), rng, 0.08), 0.0001, 0.2)
-    strike(out, R, again, body(MATTER.iron, rng.range(330, 380), rng, 0.06, 1), 0.00018, 0.3)
-    strike(out, R, again + rng.range(0.03, 0.045), body(MATTER.iron, rng.range(330, 380), rng, 0.06, 0.8), 0.00018, 0.14)
-    lay(out, R, 0, breeze(rng, 0.2, 2400, 0.8, (t) => 0.4 * swell(t - 0.02, 0.0006, 0.007), 6500), 0.6)
-    strike(out, R, 0.02, [{ hz: 92, ring: 0.12, gain: 1 }], 0.006, 0.4)
-  }
-  return take(R, finish(out, R, 1, 0.003, 0.12))
 }
 
 /** Chalk on stone: two or three strokes, dry and grainy, each with a small squeal in it. */

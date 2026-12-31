@@ -17,10 +17,11 @@ interface Tread {
   seconds: number
 }
 
+/** The traveller is small and quick: four steps a second at a walk. The foot is flat long before the other one lands, or the two would make a gallop. */
 function tread(run: boolean, rng: Rng): Tread {
   return run
-    ? { heel: 0.014, ball: rng.range(0.05, 0.066), force: rng.range(0.85, 1), seconds: 0.36 }
-    : { heel: 0.018, ball: rng.range(0.1, 0.128), force: rng.range(0.55, 0.72), seconds: 0.46 }
+    ? { heel: 0.014, ball: rng.range(0.044, 0.056), force: rng.range(0.85, 1), seconds: 0.36 }
+    : { heel: 0.016, ball: rng.range(0.07, 0.086), force: rng.range(0.55, 0.72), seconds: 0.4 }
 }
 
 /** The weight of a body arriving: felt more than heard. */

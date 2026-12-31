@@ -11,9 +11,14 @@
       p { margin: 0 0 20px; max-width: 70ch }
       main { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px }
       section { padding: 14px 16px 16px; background: #fbf3df; border: 2px solid #1d1826; border-radius: 4px }
+      .wide { grid-column: 1 / -1 }
       h2 { margin: 0 0 10px; font-size: 16px }
+      section p { margin-bottom: 12px }
       .row { display: flex; flex-wrap: wrap; gap: 6px }
-      .row + label, label + .row, .row + .row { margin-top: 10px }
+      .row + label, label + .row, .row + .row, button + .row { margin-top: 10px }
+      .moment { display: grid; grid-template-columns: 250px 1fr; gap: 14px; align-items: center; margin-bottom: 8px }
+      .moment button { text-align: left }
+      @media (max-width: 640px) { .moment { grid-template-columns: 1fr; gap: 4px; margin-bottom: 14px } }
       button { padding: 6px 10px; background: #9bd3d6; color: inherit; border: 1.5px solid #1d1826; border-radius: 3px; font: inherit; cursor: pointer }
       button:hover { background: #f4b183 }
       button[aria-pressed='true'] { background: #e8765a }
@@ -24,7 +29,7 @@
   </head>
   <body>
     <h1>Sound</h1>
-    <p>Everything the game can be heard doing. The first click starts the audio; baking the kit takes a few seconds.</p>
+    <p>Everything the game can be heard doing. All of it is made here when the page opens, which takes a few seconds.</p>
     <main id="bench"></main>
     <script type="module" src="/src/dev/sound.ts"></script>
   </body>

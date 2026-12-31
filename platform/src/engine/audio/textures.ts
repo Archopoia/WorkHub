@@ -42,19 +42,35 @@ export function drift({ heavy }: { heavy: boolean }, rng: Rng): Take {
   return loop(out, BRIGHT)
 }
 
-type Flow = 'stream' | 'fall' | 'pool'
+type Flow = 'stream' | 'riffle' | 'fall' | 'pool'
 
-/** Running water, built bubble by bubble. */
+/** Radii of the bubbles that sing A, B, D or E, the four notes all regions share. */
+const SUNG = [52, 57, 59, 62, 64, 69, 71, 74, 76, 81, 83, 86, 88, 93, 95].map((pitch) => 3.26 / hertz(pitch))
+
+/**
+ * Running water, built bubble by bubble. Most of the bubbles that are big enough to have a pitch
+ * are tuned: nobody hears a chord in it, but the water never quarrels with the music, and a
+ * stream that comes back brings a little of its own.
+ */
 export function flow({ kind }: { kind: Flow }, rng: Rng): Take {
   const rate = MELLOW
-  const seconds = kind === 'pool' ? 15 : 10
+  const seconds = kind === 'pool' ? 15 : kind === 'riffle' ? 8 : 10
   const out = tape(rate, seconds)
-  /** `rate` bubbles per second of radius small..big (metres). */
-  const boil = (perSecond: number, small: number, big: number, loud: number, clumps: (t: number) => number): void => {
+  const drop = (at: number, radius: number, gain: number, rise: number, tuned: number): void => {
+    if (rng.next() >= tuned) {
+      bubble(out, rate, at, radius, gain, rise)
+      return
+    }
+    let nearest = SUNG[0] as number
+    for (const r of SUNG) if (Math.abs(Math.log(r / radius)) < Math.abs(Math.log(nearest / radius))) nearest = r
+    bubble(out, rate, at, nearest * rng.range(0.997, 1.003), gain * 0.85, rise * 0.22, 1.6)
+  }
+  /** Bubbles per second of radius small..big (metres), and the share of them that is tuned. */
+  const boil = (perSecond: number, small: number, big: number, loud: number, clumps: (t: number) => number, tuned = 0): void => {
     let t = 0
     while (t < seconds) {
       t += -Math.log(1 - rng.next()) / perSecond
-      if (rng.next() < clumps(t)) bubble(out, rate, t, small * (big / small) ** rng.next(), loud * rng.next() ** 2, rng.range(0.01, 0.13))
+      if (rng.next() < clumps(t)) drop(t, small * (big / small) ** rng.next(), loud * rng.next() ** 2, rng.range(0.01, 0.13), tuned)
     }
   }
   const pulse = (hz: number): ((t: number) => number) => {
@@ -67,14 +83,21 @@ export function flow({ kind }: { kind: Flow }, rng: Rng): Take {
   }
   const hiss = pink(rng)
   if (kind === 'stream') {
-    boil(620, 0.0008, 0.0021, 0.32, () => 1)
-    boil(150, 0.0019, 0.0048, 0.5, pulse(5))
-    boil(46, 0.0048, 0.0105, 0.62, pulse(2.6))
+    boil(560, 0.0008, 0.0021, 0.32, () => 1)
+    boil(150, 0.0019, 0.0048, 0.5, pulse(5), 0.6)
+    boil(46, 0.0048, 0.0105, 0.62, pulse(2.6), 0.75)
     const band = new Filter('band', rate, 1150, 0.5)
     for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + band.run(hiss()) * 0.16
+  } else if (kind === 'riffle') {
+    const chatter = pulse(8)
+    boil(980, 0.0007, 0.0017, 0.34, (t) => 0.35 + 0.65 * chatter(t))
+    boil(230, 0.0015, 0.0036, 0.5, pulse(6.5), 0.6)
+    boil(22, 0.0038, 0.0078, 0.5, pulse(4), 0.75)
+    const band = new Filter('band', rate, 2100, 0.5)
+    for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + band.run(hiss()) * 0.17
   } else if (kind === 'fall') {
     boil(900, 0.0009, 0.0034, 0.2, () => 1)
-    boil(70, 0.004, 0.013, 0.42, pulse(3))
+    boil(70, 0.004, 0.013, 0.42, pulse(3), 0.5)
     const roar = new Filter('low', rate, 420)
     const mist = pink(rng)
     const spray = new Filter('band', rate, 1300, 0.35)
@@ -87,7 +110,7 @@ export function flow({ kind }: { kind: Flow }, rng: Rng): Take {
     while (t < seconds - 0.4) {
       const force = rng.range(0.3, 1)
       const bubbles = rng.int(4, 11)
-      for (let i = 0; i < bubbles; i++) bubble(out, rate, t + rng.next() ** 1.4 * 0.5, 0.0032 * 3.4 ** rng.next(), force * rng.range(0.1, 0.5), rng.range(0.03, 0.12))
+      for (let i = 0; i < bubbles; i++) drop(t + rng.next() ** 1.4 * 0.5, 0.0032 * 3.4 ** rng.next(), force * rng.range(0.1, 0.5), rng.range(0.03, 0.12), 0.7)
       const from = Math.round((t - 0.16) * rate)
       for (let i = 0; i < 0.9 * rate; i++) if (from + i >= 0 && from + i < lap.length) lap[from + i] = (lap[from + i] as number) + force * bump(i / rate, 0.26, i / rate < 0.26 ? 0.1 : 0.17)
       t += rng.range(0.55, 1.5)
@@ -95,21 +118,6 @@ export function flow({ kind }: { kind: Flow }, rng: Rng): Take {
     for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + wash.run(hiss()) * (0.1 + 0.75 * (lap[i] as number))
   }
   return loop(out, rate)
-}
-
-/** Water falling into a jar: a thick string of middling bubbles. */
-export function pouring(_: object, rng: Rng): Take {
-  const rate = MELLOW
-  const out = tape(rate, 7)
-  let t = 0
-  while (t < 7) {
-    t += -Math.log(1 - rng.next()) / 330
-    bubble(out, rate, t, 0.0013 * 5.2 ** (rng.next() ** 1.25), 0.4 * rng.next() ** 1.8, rng.range(0.02, 0.15))
-  }
-  const hiss = pink(rng)
-  const band = new Filter('band', rate, 900, 0.5)
-  for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + band.run(hiss()) * 0.12
-  return loop(out, rate, 0.7)
 }
 
 /** Embers: sparse ticks, sudden handfuls, now and then a log that cracks. */

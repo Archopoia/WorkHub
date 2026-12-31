@@ -1,19 +1,22 @@
 /**
- * Listens with numbers and pictures: renders every sound of sound.html offline in headless
- * Chromium, measures it and draws spectrograms.
- *   node tools/sound-check.mjs                    all effects and scenes
- *   node tools/sound-check.mjs effects [text]     effects whose name or group contains the text
- *   node tools/sound-check.mjs scenes [text]      scenes; add --stems to hear music, ambience and effects apart
- *   node tools/sound-check.mjs play [minutes]     busy play at random (3 minutes unless told otherwise): does anything pile up?
- * --wav also saves the sound itself. Pictures go to $SHOTS_DIR (or the system's temporary folder).
+ * Listens with numbers and pictures: renders what lies on the bench of sound.html in a headless
+ * browser, faster than real time, measures it and draws spectrograms. Whatever needs a look is
+ * marked, and then the exit code is 1.
+ *   node tools/sound-check.mjs sounds [text]      single sounds: steps, voices, everything that has a name
+ *   node tools/sound-check.mjs moments [text]     moments of the game
+ *   node tools/sound-check.mjs scenes [text]      places to stand in
+ *   node tools/sound-check.mjs regions [text]     the music of the eight regions
+ *   node tools/sound-check.mjs play [minutes]     everything at once and at random (3 minutes unless told otherwise): does anything pile up?
+ *   node tools/sound-check.mjs wake               the ears on a real page: closed until the first touch, while the game rests and in the end; and what they cost
+ *   node tools/sound-check.mjs                    all of this, many minutes of work
+ * Only what matches the text is played, "names [a-f]" for example. --stems also renders music, place, effects and voices apart,
+ * --wav saves the sound itself. Files go to $SHOTS_DIR (or the system's temporary folder).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
+import { openPages } from './browser.mjs'
 
 const db = (x) => 20 * Math.log10(Math.max(1e-9, x))
 
@@ -103,13 +106,12 @@ const BANDS = [[20, 120, 'sub'], [120, 500, 'low'], [500, 2000, 'mid'], [2000, 6
 
 function measure(channels, rate) {
   const n = channels[0].length
-  let peak = 0, sum = 0, clipped = 0, offset = 0, start = 0, end = 0, click = 0
+  let peak = 0, sum = 0, offset = 0, start = 0, end = 0, click = 0
   for (const c of channels) {
     let dc = 0
     for (let i = 0; i < n; i++) {
       const v = Math.abs(c[i])
       if (v > peak) peak = v
-      if (v >= 0.999) clipped++
       sum += c[i] * c[i]
       dc += c[i]
     }
@@ -159,7 +161,6 @@ function measure(channels, rate) {
     lufs: integrated,
     loudest: momentary,
     blocks,
-    clipped,
     offset,
     start: db(start),
     end: db(end),
@@ -304,126 +305,86 @@ function saveWav(path, channels, rate) {
 
 // ---------------------------------------------------------------- listening
 
-const words = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+/** What each word on the command line plays: groups of the bench, which faders are down, and the silence around it. */
+const KINDS = {
+  sounds: { groups: ['Moving', 'Voices', 'Names'], volumes: { music: 0, ambience: 0 }, lead: 0.2, tail: 1.6, alone: true },
+  moments: { groups: ['Moments'], volumes: {} },
+  scenes: { groups: ['Scenes'], volumes: {} },
+  regions: { groups: ['Regions'], volumes: { ambience: 0 } },
+}
+const BUSES = ['music', 'ambience', 'effects', 'voices']
+
 const flag = (name) => process.argv.includes(`--${name}`)
-const [what = 'all', text = ''] = words
+const [what = 'all', ...rest] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const text = rest.join(' ')
+const MODES = [...Object.keys(KINDS), 'play', 'wake']
+if (what !== 'all' && !MODES.includes(what)) throw new Error(`${what}? One of ${MODES.join(', ')}`)
 const out = process.env.SHOTS_DIR ?? join(tmpdir(), 'sound-check')
 mkdirSync(out, { recursive: true })
 
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
-const page = await browser.newPage()
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)) })
-page.on('pageerror', (e) => console.log('[pageerror]', e.message))
-// Somebody saving a file must not reload the page in the middle of a measurement.
-await page.routeWebSocket(/.*/, () => {})
-await page.goto('http://localhost:5173/sound.html')
-await page.waitForFunction(() => document.title === 'ready')
-const bench = await page.evaluate(() => ({ effects: window.__sound.effects, scenes: window.__sound.scenes }))
+const pages = await openPages()
+const { page, problems } = await pages.open('sound.html')
+const exhibits = await page.evaluate(async () => {
+  globalThis.bench = await import('/src/dev/sound.ts')
+  return bench.EXHIBITS.map(({ name, group }) => ({ name, group }))
+})
 
-/** `lead` seconds of nothing before and `tail` seconds after, so that both edges of a sound can be judged. */
-async function render(exhibit, volumes, lead = 0, tail = 0) {
-  const calls = exhibit.calls.map(([at, ...call]) => [at + lead, ...call])
-  const r = await page.evaluate(([seconds, c, v]) => window.__sound.render(seconds, c, v), [exhibit.seconds + lead + tail, calls, volumes])
-  const channel = (text) => { const b = Buffer.from(text, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
+/** Both channels of an exhibit, or of so many seconds of everything at once. */
+async function render(name, volumes = {}, lead = 0, tail = 0) {
+  const r = await page.evaluate(([n, ...how]) => bench.render(typeof n === 'number' ? bench.busyPlay(n) : bench.EXHIBITS.find((e) => e.name === n), ...how), [name, volumes, lead, tail])
+  const channel = (base64) => { const b = Buffer.from(base64, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
   return { rate: r.rate, channels: [channel(r.left), channel(r.right)] }
 }
 
-/** What is wrong with a sound, in words. */
-function complaints(m, scene) {
+/**
+ * The ceiling of the desk is straight up to -4.4 dB below full scale; what is louder is bent, never clipped, and
+ * nothing gets past -1.3 dB. No single sound should touch it, a scene may lean on it for a moment.
+ */
+const LOUDEST = { alone: -4.4, scene: -3, everything: -1.2 }
+
+/** What is wrong, in words. `alone` is a single sound with silence around it. */
+function complaints(m, alone, most = alone ? LOUDEST.alone : LOUDEST.scene) {
   const list = []
   if (!Number.isFinite(m.rms)) list.push('not a number')
-  if (m.peak > -1) list.push(`peak ${m.peak.toFixed(1)}`)
-  if (m.clipped) list.push(`${m.clipped} clipped`)
-  if (m.offset > 0.002) list.push('offset')
-  if (scene) return list
-  if (m.peak > -8) list.push('too loud')
+  if (m.peak > most) list.push('too loud')
   if (m.peak < -34) list.push('too quiet')
-  if (m.start > -34) list.push('click at start')
-  if (m.end > -60) list.push('cut off at end')
+  if (m.offset > 0.002) list.push('offset')
+  if (!alone) return list
+  if (m.start > -60) list.push('begins before it was asked for')
+  if (m.end > -60) list.push('cut off at the end')
   if (m.flatness > 0.4) list.push('only noise')
   if (m.purity > 0.985) list.push('bare sine')
   return list
 }
 
-/** Everything a player and a world can ask for, all of it at once and at random, but the same every time. */
-function busyPlay(seconds) {
-  let state = 1
-  const rnd = (from = 0, to = 1) => from + ((to - from) * (state = (state * 48271) % 2147483647)) / 2147483647
-  const any = (list) => list[Math.floor(rnd(0, list.length))]
-  const near = () => ({ x: rnd(-9, 9), z: rnd(-9, 9) })
-  const who = () => any(['mara', 'odo', 'ines', 'bako', 'keeper'])
-  const ground = () => any(['sand', 'stone', 'wood', 'grass', 'water', 'metal'])
-  const water = () => ({ x: rnd(-40, 40), y: 0, z: rnd(-40, 40), size: rnd(), kind: any(['stream', 'fall', 'pool', 'drip']) })
-  // How many seconds lie between two of them, and what is called.
-  const habits = [
-    [0.1, (t) => ['setListener', { x: 30 * Math.sin(t / 30), y: 1.6, z: 30 * Math.cos(t / 23), yaw: t / 9 }]],
-    [0.1, (t) => ['setAir', { wind: 0.5 + 0.5 * Math.sin(t / 31), height: 0.5 + 0.5 * Math.sin(t / 47), speed: 0.5 + 0.5 * Math.sin(t / 12), storm: 0.5 + 0.5 * Math.sin(t / 23), night: 0.5 + 0.5 * Math.sin(t / 40) }]],
-    [0.2, (t) => ['skiff', t % 40 < 20 ? 14 + 12 * Math.sin(t / 3) : null]],
-    [0.3, () => ['step', { surface: ground(), run: rnd() < 0.5 }]],
-    [0.1, (t) => ['valve', t % 9 < 4 ? 0.1 : 0]],
-    [0.1, (t) => ['lever', (t % 5) / 4]],
-    [0.5, () => [any(['ratchet', 'stone', 'wood', 'metal', 'sand', 'chalk', 'cloth', 'shutter', 'flash']), near()]],
-    [2, () => [any(['focus', 'confirm', 'back', 'page', 'paper', 'jump'])]],
-    [2, () => ['alarm', Math.floor(rnd(0, 6)), near()]],
-    [2, () => ['bell', Math.floor(rnd(0, 8)), near()]],
-    [2, () => ['pigment', Math.floor(rnd(0, 8)), near()]],
-    [2, () => ['say', who(), Math.floor(rnd(3, 26)), any(['calm', 'warm', 'asking', 'worried', 'stern', 'sad', 'urgent']), Math.floor(rnd(0, 1e6)), near()]],
-    [3, () => [any(['waterSplash', 'rope', 'land']), rnd()]],
-    [6, () => [any(['door', 'pour', 'fire']), rnd() < 0.5, near()]],
-    [6, () => [any(['glide', 'lens']), rnd() < 0.5]],
-    [7, () => ['hush', who()]],
-    [9, () => [any(['whistle', 'horn', 'gong']), near()]],
-    [9, () => [any(['setLife', 'setRoom']), rnd()]],
-    [12, () => ['setWaters', Array.from({ length: 12 }, water)]],
-    [16, () => ['setScene', { region: Math.floor(rnd(0, 8)), act: any(['calm', 'travel', 'work', 'tension', 'wonder', 'rest']), life: rnd() }]],
-    [20, () => ['setVolumes', { [any(['music', 'ambience', 'effects', 'voices'])]: rnd(0.4, 1) }]],
-    [70, () => ['awakening', rnd(14, 40)]],
-  ]
-  const calls = []
-  for (const [gap, call] of habits) for (let t = gap * rnd(); t < seconds; t += gap * rnd(0.5, 1.5)) calls.push([t, ...call(t)])
-  return { seconds, calls }
-}
-
 let bad = 0
-function report(name, m, scene) {
-  const wrong = complaints(m, scene)
+function report(name, m, ...how) {
+  const wrong = complaints(m, ...how)
   if (wrong.length) bad++
   const n = (v, d = 1) => v.toFixed(d).padStart(d ? 6 : 5)
-  console.log(`${name.padEnd(30)} peak ${n(m.peak)}  rms ${n(m.rms)}  lufs ${n(m.lufs)}  max ${n(m.loudest)}  start ${n(m.start, 0)}  end ${n(m.end, 0)}  click ${n(m.click, 0)}  dc ${m.offset.toExponential(0)}  centre ${n(m.centroid, 0)}  flat ${m.flatness.toFixed(2)}  pure ${m.purity.toFixed(2)}  ${m.bands.map((b) => b.toFixed(0).padStart(3)).join('')}  ${wrong.length ? `<- ${wrong.join(', ')}` : ''}`)
+  console.log(`${name.padEnd(36)} peak ${n(m.peak)}  lufs ${n(m.lufs)}  max ${n(m.loudest)}  start ${n(m.start, 0)}  end ${n(m.end, 0)}  click ${n(m.click, 0)}  dc ${m.offset.toExponential(0)}  centre ${n(m.centroid, 0)}  flat ${m.flatness.toFixed(2)}  pure ${m.purity.toFixed(2)}  ${m.bands.map((b) => b.toFixed(0).padStart(3)).join('')}  ${wrong.length ? `<- ${wrong.join(', ')}` : ''}`)
 }
-const matches = (e) => `${e.group} ${e.name}`.toLowerCase().includes(text.toLowerCase())
 
-if (what === 'all' || what === 'effects') {
-  const groups = Map.groupBy(bench.effects.filter(matches), (e) => e.group)
-  for (const [group, list] of groups) {
-    const panels = []
-    for (const e of list) {
-      const { rate, channels } = await render(e, { music: 0, ambience: 0 }, 0.2, 1.7)
+for (const [kind, { groups, volumes, lead, tail, alone = false }] of Object.entries(KINDS)) {
+  if (what !== 'all' && what !== kind) continue
+  const panels = []
+  for (const { name } of exhibits.filter((e) => groups.includes(e.group) && new RegExp(text, 'i').test(`${e.group} ${e.name}`))) {
+    const stems = flag('stems') ? BUSES.map((bus) => [`${name} (${bus})`, Object.fromEntries(BUSES.map((b) => [b, b === bus ? 1 : 0]))]) : []
+    for (const [label, faders] of [[name, volumes], ...stems]) {
+      const { rate, channels } = await render(name, faders, lead, tail)
       const m = measure(channels, rate)
-      report(e.name, m, false)
-      panels.push(panel(e.name, channels, rate, m, { width: 470, height: 170, wave: 40 }))
-      if (flag('wav')) saveWav(join(out, `sound_${e.name.replace(/\W+/g, '_')}.wav`), channels, rate)
+      // Nothing at all on this bus.
+      if (faders !== volumes && m.peak < -70) continue
+      if (faders === volumes) report(label, m, alone)
+      else console.log(`${label.padEnd(36)} peak ${m.peak.toFixed(1).padStart(6)}  lufs ${m.lufs.toFixed(1).padStart(6)}  max ${m.loudest.toFixed(1).padStart(6)}`)
+      panels.push(panel(label, channels, rate, m, alone ? { width: 470, height: 170, wave: 40 } : { width: 1240, height: 250, wave: 60 }))
+      if (flag('wav')) saveWav(join(out, `${label.replace(/\W+/g, '_')}.wav`), channels, rate)
     }
-    sheet(panels, 4).save(join(out, `sound_${group.toLowerCase()}.png`))
   }
+  const most = alone ? 16 : 3
+  for (let i = 0; i < panels.length; i += most) sheet(panels.slice(i, i + most), alone ? 4 : 1).save(join(out, `${[kind, text.replace(/\W+/g, '_'), i / most + 1].filter(Boolean).join('-')}.png`))
 }
-if (what === 'all' || what === 'scenes') {
-  const apart = { music: { ambience: 0, effects: 0 }, ambience: { music: 0, effects: 0 }, effects: { music: 0, ambience: 0 } }
-  for (const e of bench.scenes.filter(matches)) {
-    const panels = []
-    const stems = [['', {}]]
-    if (flag('stems')) for (const [bus, volumes] of Object.entries(apart)) if (bus !== 'effects' || e.calls.some(([, method]) => !method.startsWith('set'))) stems.push([` (${bus})`, volumes])
-    for (const [stem, volumes] of stems) {
-      const { rate, channels } = await render(e, volumes)
-      const m = measure(channels, rate)
-      report(e.name + stem, m, true)
-      panels.push(panel(e.name + stem, channels, rate, m, { width: 1240, height: 250, wave: 60 }))
-      if (flag('wav')) saveWav(join(out, `scene_${(e.name + stem).replace(/\W+/g, '_')}.wav`), channels, rate)
-    }
-    sheet(panels, 1).save(join(out, `scene_${e.name.replace(/\W+/g, '_')}.png`))
-  }
-}
-if (what === 'play') {
+if (what === 'all' || what === 'play') {
   const cdp = await page.context().newCDPSession(page)
   const living = new Set()
   cdp.on('WebAudio.audioNodeCreated', ({ node }) => living.add(node.nodeId))
@@ -439,11 +400,11 @@ if (what === 'play') {
     }
   }
   const counting = count()
-  const { rate, channels } = await render(busyPlay(60 * (Number(text) || 3)), {})
+  const { rate, channels } = await render(60 * (Number(text) || 3))
   playing = false
   await counting
   const m = measure(channels, rate)
-  report('busy play', m, true)
+  report('busy play', m, false, LOUDEST.everything)
   panel('busy play', channels, rate, m, { width: 1240, height: 250, wave: 60 }).save(join(out, 'play.png'))
   // Busy moments differ; what is left in the quietest ones must not grow. The beginning does not count.
   const third = Math.floor(census.length / 3)
@@ -451,5 +412,76 @@ if (what === 'play') {
   if (piling) bad++
   console.log(`living audio nodes, every three seconds: ${census.join(' ')}${piling ? '  <- piling up' : ''}`)
 }
-await browser.close()
+if (what === 'all' || what === 'wake') {
+  const page = await (await pages.browser.newContext()).newPage()
+  page.on('pageerror', (e) => problems.add(`[pageerror] ${e.message}`))
+  // To a page, whatever this script asks of it is a touch. So it tries out by itself what happens before the first one.
+  await page.addInitScript(() => {
+    const Real = globalThis.AudioContext
+    globalThis.opened = []
+    globalThis.AudioContext = class extends Real {
+      constructor(...how) {
+        super(...how)
+        opened.push(this)
+      }
+    }
+    globalThis.found = () => opened.map((c) => c.state).join(' and ') || 'nothing'
+    globalThis.look = () => ears.frame(1 / 60, { x: 0, y: 1.6, z: -300, yaw: performance.now() / 5000 }, { life: 0.5, height: 0, speed: 3.4, night: 0, storm: 0.3 })
+    addEventListener('load', async () => {
+      const { SoundBoard } = await import('/src/game/SoundBoard.ts')
+      globalThis.ears = new SoundBoard()
+      const from = performance.now()
+      const baked = ears.prepare().then(() => performance.now() - from)
+      for (let i = 0; i < 20; i++) {
+        look()
+        ears.play('knock')
+        ears.murmur('mara', 9, 'speech', { x: 1, y: 1.6, z: -302 })
+      }
+      const seconds = (await baked) / 1000
+      setTimeout(() => console.log(`untouched ${navigator.userActivation.hasBeenActive ? 'after all' : found()} ${seconds.toFixed(1)}`), 700)
+    })
+  })
+  const untouched = page.waitForEvent('console', { predicate: (m) => m.text().startsWith('untouched '), timeout: 90_000 })
+  await page.goto(`${pages.base}sound.html`)
+  const [, before, seconds] = (await untouched).text().split(' ')
+  const judge = (what, wanted, found) => {
+    if (found !== wanted) bad++
+    console.log(`${what.padEnd(36)} ${found}${found === wanted ? '' : `  <- should be ${wanted}`}`)
+  }
+  judge('before anybody touches anything', 'nothing', before)
+  console.log(`everything was baked after ${seconds} s`)
+  const after = async (what, wanted, act) => {
+    await act()
+    await page.waitForTimeout(700)
+    judge(what, wanted, await page.evaluate(() => found()))
+  }
+  const hide = (hidden) => page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: h })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  await after('a click', 'running', () => page.mouse.click(4, 4))
+  await after('a key', 'running', () => page.keyboard.press('w'))
+  await after('a pause', 'suspended', () => page.evaluate(() => ears.pause(true)))
+  await after('a key during the pause', 'suspended', () => page.keyboard.press('ArrowDown'))
+  await after('nobody looks at the page', 'suspended', () => hide(true))
+  await after('the pause ends, nobody looks', 'suspended', () => page.evaluate(() => ears.pause(false)))
+  await after('somebody looks again', 'running', () => hide(false))
+  const cost = await page.evaluate(() => {
+    const time = (n, act) => { const from = performance.now(); for (let i = 0; i < n; i++) act(i); return (performance.now() - from) / n }
+    return [time(3000, look), time(400, () => ears.sound.tick()), time(200, () => ears.play('knock', { x: 3, z: -302 }))]
+  })
+  console.log(`milliseconds: a picture ${cost[0].toFixed(3)}, the desk, 20 times a second, ${cost[1].toFixed(3)}, a sound ${cost[2].toFixed(3)}`)
+  await after('the end', 'closed', () => page.evaluate(() => ears.dispose()))
+  await after('a click after the end', 'closed', () => page.mouse.click(4, 4))
+  await after('the next world is prepared', 'closed', () => page.evaluate(async () => {
+    const { SoundBoard } = await import('/src/game/SoundBoard.ts')
+    globalThis.ears = new SoundBoard()
+    void ears.prepare()
+  }))
+  await after('its first picture', 'closed and running', () => page.evaluate(() => look()))
+}
+for (const problem of problems) console.log(problem)
+await pages.close()
+bad += problems.size
 console.log(bad ? `${bad} to look at` : 'nothing to complain about')
+process.exit(bad ? 1 : 0)

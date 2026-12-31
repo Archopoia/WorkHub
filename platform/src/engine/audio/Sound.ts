@@ -5,10 +5,10 @@ import { Devices, type Doings } from './Devices'
 import { ease, limit } from './dsp'
 import { Flood } from './Flood'
 import { Foundry } from './Foundry'
-import { ALARM_KINDS, BELL_STEPS, KIT, PIGMENT_COLORS, takesOf, type Piece } from './kit'
+import { KIT, takesOf, WORDS, type Piece, type SoundName, type Word } from './kit'
 import { Music } from './Music'
 import { rhythm, type Mood } from './murmur'
-import { order } from './recipes'
+import { order, type Order } from './recipes'
 import type { Scene } from './score'
 import type { Surface } from './steps'
 import { Waters, type Water } from './Waters'
@@ -33,6 +33,18 @@ interface Live {
   flood: Flood
 }
 
+/** What somebody says. The same id always has the same voice, the same seed the same sentence. */
+export interface Line {
+  id: string
+  syllables: number
+  mood: Mood
+  seed: number
+  /** Makes the voice fit the body: 0 deep, 1 high; left out, it follows from the id as well. */
+  register?: number
+  /** Seconds there are for it. A longer line loses syllables, so that nobody talks on when the moment is over. */
+  within?: number
+}
+
 /** Somebody who speaks: about to, as long as nothing plays yet, or until a moment of context time. */
 interface Speaker {
   playing: Playing | null
@@ -45,13 +57,15 @@ const TICK = 50
 const WAKING = 500
 /** Seconds of sound kept in hand: too short to notice, long enough to survive a busy moment. */
 const LATENCY = 0.025
-/** Radians between two teeth of a valve wheel. */
-const TOOTH = 0.26
-/** Positions between the two ends of a lever at which it clicks. */
-const DETENTS = 6
+/** Metres at which somebody is half as loud: talking, calling out, humming to themselves. */
+const TALK = 14
+const CALL = 26
+const HUM = 10
+/** Loudness of somebody at arm's length: everything else in the mix is measured against it. */
+const VOICE = 0.4
 /** A panner takes 3 dB from what lies straight ahead; given back, a thing at hand is as loud as one without a place. */
 const PLACED = Math.SQRT2
-const TEXTURES = [order('air', { bright: false }), order('air', { bright: true }), order('drift', { heavy: false }), order('drift', { heavy: true }), order('foliage', {}), order('flow', { kind: 'stream' }), order('flow', { kind: 'pool' }), order('flow', { kind: 'fall' }), order('canvas', {}), order('embers', {}), order('pouring', {}), order('insects', { night: false }), order('insects', { night: true })]
+const TEXTURES = [order('air', { bright: false }), order('air', { bright: true }), order('drift', { heavy: false }), order('drift', { heavy: true }), order('foliage', {}), order('flow', { kind: 'stream' }), order('flow', { kind: 'riffle' }), order('flow', { kind: 'pool' }), order('flow', { kind: 'fall' }), order('canvas', {}), order('embers', {}), order('insects', { night: false }), order('insects', { night: true })]
 
 /**
  * Everything one hears. All of it is synthesised here: nothing is downloaded, nothing is sampled.
@@ -65,12 +79,14 @@ export class Sound {
   private readonly foundry: Foundry | null
   private readonly volumes: Volumes = { master: 1, music: 1, ambience: 1, effects: 1, voices: 1 }
   private readonly air: Air = { wind: 0.25, height: 0, speed: 0, storm: 0, night: 0 }
-  private readonly scene: Scene = { region: 0, act: 'calm', life: 0 }
+  private readonly scene: Scene = { region: 'reasoning', act: 'calm', life: 0 }
   private readonly ear = { x: 0, y: 0, z: 0, yaw: 0 }
   private readonly lastTake = new Map<Piece, number>()
   private readonly speakers = new Map<string, Speaker>()
-  private readonly doings: Doings = { ride: null, gliding: false, jar: false, fire: false }
-  private around: readonly Water[] = []
+  private readonly doings: Doings = { ride: null, under: 'sand', gliding: false, fire: null }
+  /** Until when a name is not to be heard again, and how strong it was the last time. */
+  private readonly again = new Map<SoundName, { until: number; strength: number }>()
+  private around: Iterable<Water> = []
   private life = 0
   private room = 0
   private live: Live | null = null
@@ -82,10 +98,6 @@ export class Sound {
   /** When the machine was last asked to wake, on the clock of the page. */
   private called = 0
   private ground: Surface = 'sand'
-  private turned = 0
-  private toothAt = 0
-  /** The lever in hand: how far it is thrown, and where it stands. */
-  private readonly grip = { position: Number.NaN, x: 0, z: 0 }
   private peering = false
   private floodUntil = 0
 
@@ -101,7 +113,7 @@ export class Sound {
     if (!this.foundry || this.closed) return Promise.resolve()
     if (!this.prepared) {
       this.prepared = true
-      const plan = [...takesOf(), ...TEXTURES]
+      const plan = [...takesOf(KIT), ...takesOf(WORDS), ...TEXTURES]
       plan.forEach((o, i) => this.foundry?.want(o, i * 0.025, { keep: true }))
     }
     return this.foundry.idle()
@@ -124,6 +136,11 @@ export class Sound {
     this.wake()
   }
 
+  /** Whether it can be heard: the player has touched something, and nothing has put the machine to sleep again. */
+  get running(): boolean {
+    return this.live !== null && (this.context?.state ?? 'running') === 'running'
+  }
+
   /** Fades to silence and rests, e.g. while the page is hidden. */
   suspend(): void {
     const { live } = this
@@ -138,7 +155,7 @@ export class Sound {
     this.wake()
   }
 
-  /** Volumes from 0 to 1; those left out stay as they are. */
+  /** 0 is silence, 1 as composed, 1.5 as loud as it gets; those left out stay as they are. */
   setVolumes(volumes: Partial<Volumes>): void {
     Object.assign(this.volumes, volumes)
     this.live?.desk.setVolumes(this.volumes)
@@ -176,12 +193,13 @@ export class Sound {
     Object.assign(ambience.air, this.air)
     ambience.life = this.life
     ambience.room = this.room
-    const still = this.scene.act === 'work'
+    const still = this.scene.act === 'work' || this.scene.act === 'hush'
     ambience.still = still
-    ambience.presence = (now < this.floodUntil ? 0.4 : 1) * (this.peering ? 0.7 : 1)
+    waters.tick(now, this.around, this.ear, still)
+    // Whoever rides beside water is to hear the water, not the sand and the wind.
+    ambience.presence = (now < this.floodUntil ? 0.4 : 1) * (this.peering ? 0.7 : 1) * (1 - 0.8 * waters.company)
     ambience.tick(now)
-    waters.set(this.around)
-    waters.tick(now, still)
+    devices.presence = 1 - 0.6 * waters.company
     devices.tick(now, this.doings)
     music.tick(now)
     flood.tick(now)
@@ -212,9 +230,14 @@ export class Sound {
     this.life = limit(life, 0, 1)
   }
 
-  /** All waters nearby; the nearest four are heard. The list is read again and again, so it may be changed in place. */
-  setWaters(waters: readonly Water[]): void {
+  /** All waters there are; the nearest are heard. They are looked at again and again, so they may change in place. */
+  setWaters(waters: Iterable<Water>): void {
     this.around = waters
+  }
+
+  /** The fire that is nearest to the ears, null where none burns. */
+  setFire(at: Place | null): void {
+    this.doings.fire = at
   }
 
   /** 0 under the open sky, 0.5 in a chamber, 1 in a great cistern. */
@@ -245,10 +268,11 @@ export class Sound {
     if (force > 0.45) this.cue(KIT.cloth, force)
   }
 
-  /** Riding the skiff at so many metres per second; null when on foot. May be called every frame. */
-  skiff(speed: number | null): void {
+  /** Riding the skiff at so many metres per second, over sand or over water; null when on foot. May be called every frame. */
+  skiff(speed: number | null, surface: Surface = 'sand'): void {
     if ((speed === null) !== (this.doings.ride === null)) this.cue(speed === null ? KIT.cloth : KIT.unfold, 0.8)
     this.doings.ride = speed
+    this.doings.under = surface
   }
 
   /** Glider open or folded. May be called every frame. */
@@ -257,177 +281,61 @@ export class Sound {
     this.doings.gliding = on
   }
 
-  /** A coat or flag caught by the air. */
-  cloth(at?: Place): void {
-    this.cue(KIT.cloth, 1, at)
-  }
-
-  // ------------------------------------------------------------------ hands
-
-  /** Turning a valve wheel by so many radians, in either direction; it clicks from tooth to tooth. */
-  valve(delta: number, at?: Place): void {
-    const { live } = this
-    if (!live) return
-    this.turned += Math.abs(delta) || 0
-    if (this.turned < TOOTH || live.desk.now < this.toothAt) return
-    this.turned %= TOOTH
-    this.toothAt = live.desk.now + 0.05
-    this.cue(KIT.notch, 1, at)
-  }
-
-  /** The lever is now at 0..1: soft clicks on the way, a heavy clunk at both ends. A lever at another place starts afresh. */
-  lever(position: number, at?: Place): void {
-    const { grip } = this
-    const next = limit(position, 0, 1)
-    const same = Math.abs((at?.x ?? 0) - grip.x) + Math.abs((at?.z ?? 0) - grip.z) < 0.5
-    const before = same ? grip.position : Number.NaN
-    grip.position = next
-    grip.x = at?.x ?? 0
-    grip.z = at?.z ?? 0
-    if (Number.isNaN(before) || before === next) return
-    if (next === 0 || next === 1) this.cue(KIT.seat, 1, at)
-    else if (Math.floor(before * DETENTS) !== Math.floor(next * DETENTS)) this.cue(KIT.detent, 1, at)
-  }
-
-  /** One tooth of a winch. */
-  ratchet(at?: Place): void {
-    this.cue(KIT.ratchet, 1, at)
-  }
-
-  /** A stone set down. */
-  stone(at?: Place): void {
-    this.cue(KIT.stone, 1, at)
-  }
-
-  /** Wood set down. */
-  wood(at?: Place): void {
-    this.cue(KIT.wood, 1, at)
-  }
-
-  /** Metal set down. */
-  metal(at?: Place): void {
-    this.cue(KIT.metal, 1, at)
-  }
-
-  /** A load of sand let go: it rushes and trickles away for about two seconds. */
-  sand(at?: Place): void {
-    this.cue(KIT.sand, 1, at)
-  }
-
-  /** Something falls into water; `size` 0 a pebble, 1 a person. */
-  waterSplash(size: number, at?: Place): void {
-    this.cue(KIT.splash[Math.round(limit(size, 0, 1) * 3)], 1, at)
-  }
-
-  /** Water running into a jar, for as long as it is on; it climbs in pitch as the jar fills. */
-  pour(on: boolean, at?: Place): void {
-    this.doings.jar = on && (at ?? true)
-  }
-
-  /** A chalk mark. */
-  chalk(at?: Place): void {
-    this.cue(KIT.chalk, 1, at)
-  }
-
-  /** Journal or map unfolded. */
-  paper(): void {
-    this.cue(KIT.paper)
-  }
-
   /** Lens raised or lowered; the world steps back a little while one looks through it. May be called every frame. */
   lens(on: boolean): void {
     if (on !== this.peering) this.cue(on ? KIT.lens.on : KIT.lens.off)
     this.peering = on
   }
 
-  /** Collecting a pigment: each colour has its own few notes of glass. */
-  pigment(color: number, at?: Place): void {
-    this.cue(KIT.pigment[wrap(color, PIGMENT_COLORS)], 1, at)
-  }
-
-  door(open: boolean, at?: Place): void {
-    this.cue(open ? KIT.door.open : KIT.door.close, 1, at)
-  }
-
-  /** A rope groaning under a load of 0..1. */
-  rope(tension: number, at?: Place): void {
-    this.cue(KIT.rope[Math.round(limit(tension, 0, 1) * 4)], 1, at)
-  }
-
-  /** A fire burning, for as long as it is on. */
-  fire(on: boolean, at?: Place): void {
-    this.doings.fire = on && (at ?? true)
-  }
-
-  /** The slats of the heliograph. */
-  shutter(at?: Place): void {
-    this.cue(KIT.shutter, 1, at)
-  }
-
-  /** Sunlight thrown by the mirror of the heliograph. */
-  flash(at?: Place): void {
-    this.cue(KIT.flash, 1, at)
-  }
-
-  /** Whistling with two fingers for the herd; a second long. */
-  whistle(at?: Place): void {
-    this.cue(KIT.whistle, 1, at)
-  }
-
-  horn(at?: Place): void {
-    this.cue(KIT.horn, 1, at)
-  }
-
-  gong(at?: Place): void {
-    this.cue(KIT.gong, 1, at)
-  }
-
-  /** A bell; `pitch` counts steps upwards from 0 to 7 on notes that fit all music. */
-  bell(pitch: number, at?: Place): void {
-    this.cue(KIT.bell[limit(Math.round(pitch), 0, BELL_STEPS - 1)], 1, at)
-  }
-
-  /** Six signals that differ in material, register and rhythm: clapper, whistle, hand bell, bass reed, rattle, glass. */
-  alarm(kind: number, at?: Place): void {
-    this.cue(KIT.alarm[wrap(kind, ALARM_KINDS)], 1, at)
-  }
-
-  // ------------------------------------------------------------------ interface
-
-  /** Something has been singled out. */
-  focus(): void {
-    this.cue(KIT.focus)
-  }
-
-  confirm(): void {
-    this.cue(KIT.confirm)
-  }
-
-  back(): void {
-    this.cue(KIT.back)
-  }
-
-  /** A page turned. */
-  page(): void {
-    this.cue(KIT.page)
+  /**
+   * Any sound that has a name. `strength` 0..1 is how heavy or how hard, and for tuned things
+   * how high. What each name stands for is listed in `game/SoundBoard.ts`.
+   */
+  play(name: SoundName, strength = 1, at?: Place): void {
+    const { live, again } = this
+    if (!live) return
+    const { pieces, least, gap, from }: Word = WORDS[name]
+    const force = limit(strength, 0, 1)
+    if (gap > 0) {
+      const { now } = live.desk
+      const last = again.get(name)
+      // Something stronger may always interrupt a patter of small ones.
+      if (last && now < last.until && force <= last.strength) return
+      again.set(name, { until: now + gap, strength: force })
+    }
+    this.cue(pieces[Math.round(limit((force - from) / (1 - from), 0, 1) * (pieces.length - 1))], least ** (1 - force), at)
   }
 
   // ------------------------------------------------------------------ voices
 
-  /**
-   * Murmurs for as long as so many syllables take and returns that time in seconds.
-   * The same id always has the same voice, the same seed the same sentence. `register` makes
-   * the voice fit the body: 0 deep, 1 high; left out, it follows from the id as well.
-   */
-  say(id: string, syllables: number, mood: Mood, seed: number, at?: Place, register?: number): number {
-    const speech = { speaker: id, syllables, mood, seed, register }
-    const { seconds } = rhythm(speech)
+  /** Murmurs a line and returns how many seconds that takes. */
+  say({ id, syllables, mood, seed, register, within = Infinity }: Line, at?: Place): number {
+    let speech = { speaker: id, syllables: Math.max(1, Math.round(syllables)), mood, seed, register }
+    let { seconds } = rhythm(speech)
+    while (seconds > within && speech.syllables > 1) {
+      speech = { ...speech, syllables: speech.syllables - 1 }
+      seconds = rhythm(speech).seconds
+    }
+    this.utter(id, order('murmur', speech), mood === 'urgent' ? CALL : TALK, at)
+    return seconds
+  }
+
+  /** Yes or no with closed lips, in somebody's own voice. */
+  answer(id: string, yes: boolean, at?: Place, register?: number): void {
+    this.utter(id, order('answer', { speaker: id, yes, register }, this.rng.int(0, 3)), HUM, at)
+  }
+
+  /** Somebody sings one line of a working song, a little more than three seconds; there are four of them. */
+  sing(id: string, line: number, at?: Place, register?: number): void {
+    this.utter(id, order('sing', { speaker: id, line, register }), CALL, at)
+  }
+
+  private utter(id: string, what: Order, reach: number, at?: Place): void {
     this.hush(id)
     const { live, foundry } = this
-    if (!live || !foundry || this.asleep) return seconds
+    if (!live || !foundry || this.asleep) return
     const speaker: Speaker = { playing: null, until: 0 }
     this.speakers.set(id, speaker)
-    const what = order('murmur', speech)
     foundry.want(what, live.desk.now - 1, {
       whenReady: () => {
         // They may have been hushed, or be saying something else, before this was baked.
@@ -435,14 +343,13 @@ export class Sound {
         const { desk } = live
         const buffer = foundry.ready(what, desk.context)
         if (!buffer) return
-        const heard = at && desk.hear(at.x, at.y ?? Number.NaN, at.z, 8)
-        const gain = 0.3 * (heard ? heard.gain * PLACED : 1)
+        const heard = at && desk.hear(at.x, at.y ?? Number.NaN, at.z, reach)
+        const gain = VOICE * (heard ? heard.gain * PLACED : 1)
         speaker.playing = desk.play(buffer, { bus: 'voices', gain, pan: heard?.pan, room: 0.4, cutoff: heard?.cutoff })
-        speaker.until = desk.now + seconds
+        speaker.until = desk.now + buffer.duration
         this.makeRoomForVoices(desk)
       },
     })
-    return seconds
   }
 
   /** Ends what somebody is saying, e.g. when the balloon is closed early. */
@@ -460,7 +367,7 @@ export class Sound {
 
   /** Tells the music where the player is, what is going on, and how alive the land is. May be called every frame. */
   setScene({ region, act, life }: Scene): void {
-    if (Number.isFinite(region)) this.scene.region = region
+    this.scene.region = region
     this.scene.act = act
     this.scene.life = life
   }
@@ -561,10 +468,6 @@ export class Sound {
       },
     })
   }
-}
-
-function wrap(i: number, n: number): number {
-  return ((Math.round(i) % n) + n) % n
 }
 
 function contextClass(): typeof AudioContext | null {

@@ -1,5 +1,6 @@
 import { createRng, type Rng } from '@/core/rng'
-import { balance, bump, contour, DARK, Filter, finish, limit, mix, readWave, take, tape, wander, wave, white, type Take } from './dsp'
+import { balance, contour, DARK, ease, Filter, finish, hertz, limit, mix, take, wander, wave, type Take } from './dsp'
+import { utter } from './voice'
 
 /*
  * People talking in the next room: melody, rhythm and a different throat for everyone,
@@ -11,14 +12,18 @@ import { balance, bump, contour, DARK, Filter, finish, limit, mix, readWave, tak
 export const MOODS = ['calm', 'warm', 'asking', 'worried', 'stern', 'sad', 'urgent'] as const
 export type Mood = (typeof MOODS)[number]
 
-/** Something said: who, how long in syllables, in what mood; the seed makes the sentence repeatable. */
-interface Speech {
+/** Whose voice it is. */
+interface Speaker {
   speaker: string
+  /** 0 deep, 1 high; left out, it follows from the name like the rest of the voice. */
+  register?: number
+}
+
+/** Something said: who, how long in syllables, in what mood; the seed makes the sentence repeatable. */
+interface Speech extends Speaker {
   syllables: number
   mood: Mood
   seed: number
-  /** 0 deep, 1 high; left out, it follows from the name like the rest of the voice. */
-  register?: number
 }
 
 interface Manner {
@@ -73,7 +78,7 @@ const ONSETS: ReadonlyArray<{ mouth: Vowel; voice: number; air: number; length: 
   { mouth: [340, 1320, 1700], voice: 0.55, air: 0, length: 0.04 }, // r
 ]
 
-function throatOf({ speaker, register }: Speech): Throat {
+function throatOf({ speaker, register }: Speaker): Throat {
   const rng = createRng(`throat:${speaker}`)
   const own = rng.next()
   const high = register === undefined ? own : limit(register, 0, 1)
@@ -124,42 +129,18 @@ export function rhythm(speech: Speech): { seconds: number; beats: Beat[] } {
   return { seconds: at + 0.25, beats }
 }
 
-/** Resonance with unit gain at rest, so a chain of them forms a mouth. */
-class Cavity {
-  private a = 1
-  private b = 0
-  private c = 0
-  private y1 = 0
-  private y2 = 0
+/** What a voice does on one syllable: moments, and semitones above or below its own pitch. */
+type Tune = (beat: Beat, i: number, total: number) => ReadonlyArray<readonly [at: number, semitones: number]>
 
-  tune(rate: number, hz: number, width: number): void {
-    const r = Math.exp((-Math.PI * width) / rate)
-    this.c = -r * r
-    this.b = 2 * r * Math.cos((2 * Math.PI * hz) / rate)
-    this.a = 1 - this.b - this.c
-  }
-
-  run(x: number): number {
-    const y = this.a * x + this.b * this.y1 + this.c * this.y2
-    this.y2 = this.y1
-    this.y1 = y
-    return y
-  }
-}
-
-/** Speaks a whole balloon. */
-export function murmur(speech: Speech, rng: Rng): Take {
+/** Syllables sent through somebody's throat, as heard from the next room. */
+function speak(throat: Throat, manner: Pick<Manner, 'force' | 'breath'>, { seconds, beats }: { seconds: number; beats: readonly Beat[] }, tuneOf: Tune, rng: Rng): Take {
   const rate = DARK
-  const throat = throatOf(speech)
-  const manner = MANNERS[speech.mood]
-  const { seconds, beats } = rhythm(speech)
-  const out = tape(rate, seconds)
   const f1: Array<[number, number]> = []
   const f2: Array<[number, number]> = []
   const f3: Array<[number, number]> = []
   const voice: Array<[number, number]> = [[0, 0]]
   const air: Array<[number, number]> = [[0, 0]]
-  const melody: Array<[number, number]> = []
+  const melody: Array<readonly [number, number]> = []
   const total = beats.length
   beats.forEach((b, i) => {
     const onset = ONSETS[b.onset] as (typeof ONSETS)[number]
@@ -175,45 +156,91 @@ export function murmur(speech: Speech, rng: Rng): Take {
     voice.push([b.at + onset.length * 0.3, onset.voice * loud], [b.at + onset.length * 0.8, onset.voice * loud], [open + 0.03, loud], [hold, loud * 0.86])
     if (b.rest > 0 || i === total - 1) voice.push([shut + 0.03, 0], [shut + b.rest, 0])
     air.push([b.at, 0], [b.at + onset.length * 0.5, onset.air], [open + 0.02, 0])
-    // The tune sinks over each breath, leaps on accents, and ends the way the mood ends.
-    const x = i / Math.max(1, total - 1)
-    const lean = manner.lift + manner.span * (0.45 - 0.8 * x) + b.accent * rng.range(0.35, 0.75) * manner.span + rng.range(-0.5, 0.5)
-    melody.push([b.at + b.length * 0.25, lean], [b.at + b.length * 0.7, lean - 0.5 + rng.range(-0.4, 0.4)])
-    if (i === total - 1) melody.push([shut, manner.lift + manner.end])
-    else if (b.rest > 0) melody.push([shut, lean - 1.6])
+    melody.push(...tuneOf(b, i, total))
   })
   const [m1, m2, m3, level, breathing, tune] = [contour(f1), contour(f2), contour(f3), contour(voice), contour(air), contour(melody)]
-  const folds = wave((h) => h ** -throat.tilt, Math.min(40, Math.floor(9000 / (throat.hz * 1.6))), null)
-  const hiss = white(rng)
   const shake = wander(rng, rate, 7)
   const drift = wander(rng, rate, 1.3)
-  const mouth = [new Cavity(), new Cavity(), new Cavity(), new Cavity()] as const
-  mouth[3].tune(rate, 3500 * throat.size, 260)
-  let phase = 0
-  let hz = throat.hz
-  let v = 0
-  let a = 0
-  for (let i = 0; i < out.length; i++) {
-    if (i % 48 === 0) {
-      const t = i / rate
-      hz = throat.hz * 2 ** ((tune(t) + 0.16 * drift() + throat.rough * shake()) / 12)
-      v = level(t) * manner.force
-      a = breathing(t) + v * throat.breath * manner.breath
-      mouth[0].tune(rate, m1(t) * throat.size, 85 + 60 * (1 - v))
-      mouth[1].tune(rate, m2(t) * throat.size, 120)
-      mouth[2].tune(rate, m3(t) * throat.size, 190)
-    }
-    phase += hz / rate
-    phase -= Math.floor(phase)
-    let x = readWave(folds, phase) * v + hiss() * a * (0.35 + 0.65 * bump(phase, 0.45, 0.2))
-    for (const m of mouth) x = m.run(x)
-    out[i] = x
-  }
-  // The wall between here and there.
+  const out = utter(rng, rate, {
+    seconds,
+    folds: wave((h) => h ** -throat.tilt, Math.min(40, Math.floor(9000 / (throat.hz * 1.6))), null),
+    hz: (t) => throat.hz * 2 ** ((tune(t) + 0.16 * drift() + throat.rough * shake()) / 12),
+    voice: (t) => level(t) * manner.force,
+    air: (t) => breathing(t) + level(t) * manner.force * throat.breath * manner.breath,
+    mouth: (t) => [[m1(t) * throat.size, 85 + 60 * (1 - level(t) * manner.force)], [m2(t) * throat.size, 120], [m3(t) * throat.size, 190], [3500 * throat.size, 260]],
+  })
+  return take(rate, behindTheWall(out, rate))
+}
+
+/** The wall between here and there. */
+function behindTheWall(out: Float32Array, rate: number): Float32Array {
   new Filter('high', rate, 115).over(out)
   new Filter('low', rate, 1500, 0.62).over(out)
   new Filter('low', rate, 2600, 0.6).over(out)
   new Filter('peak', rate, 290, 0.9, 3).over(out)
   finish(out, rate, 1, 0.01, 0.12, 80)
-  return take(rate, balance(out, rate, 0.2))
+  return balance(out, rate, 0.2)
+}
+
+/** Speaks a whole balloon. */
+export function murmur(speech: Speech, rng: Rng): Take {
+  const manner = MANNERS[speech.mood]
+  // The tune sinks over each breath, leaps on accents, and ends the way the mood ends.
+  return speak(throatOf(speech), manner, rhythm(speech), (b, i, total) => {
+    const x = i / Math.max(1, total - 1)
+    const lean = manner.lift + manner.span * (0.45 - 0.8 * x) + b.accent * rng.range(0.35, 0.75) * manner.span + rng.range(-0.5, 0.5)
+    const points: Array<[number, number]> = [[b.at + b.length * 0.25, lean], [b.at + b.length * 0.7, lean - 0.5 + rng.range(-0.4, 0.4)]]
+    if (i === total - 1) points.push([b.at + b.length, manner.lift + manner.end])
+    else if (b.rest > 0) points.push([b.at + b.length, lean - 1.6])
+    return points
+  }, rng)
+}
+
+/** Yes or no with closed lips: yes climbs, no falls, and one is as loud as the other. */
+export function answer({ yes, ...speaker }: Speaker & { yes: boolean }, rng: Rng): Take {
+  const rate = DARK
+  const throat = throatOf(speaker)
+  const [first, gap, second] = [rng.range(0.13, 0.17), rng.range(0.05, 0.075), rng.range(0.24, 0.31)]
+  const again = 0.02 + first + gap
+  const end = again + second
+  const level = contour([[0, 0], [0.05, 0.8], [0.02 + first * 0.8, 0.7], [0.02 + first, 0], [again, 0], [again + 0.04, 1], [again + second * 0.6, 0.75], [end, 0]])
+  const tune = contour(yes ? [[0.03, 0.2], [first, 0], [again, 3], [again + second * 0.55, 5.2], [end, 4.2]] : [[0.03, 4.4], [first, 3.4], [again, 1], [again + second * 0.5, -1], [end, -3.4]])
+  const shake = wander(rng, rate, 7)
+  const out = utter(rng, rate, {
+    seconds: end + 0.12,
+    folds: wave((h) => h ** -throat.tilt, 30, null),
+    hz: (t) => throat.hz * 2 ** ((tune(t) + throat.rough * shake()) / 12),
+    voice: level,
+    // The little puff through the nose between the two.
+    air: (t) => 0.1 * level(t) + 0.3 * ease(again - 0.045, again - 0.01, t) * (1 - ease(again, again + 0.05, t)),
+    mouth: () => [[285 * throat.size, 90], [1150 * throat.size, 200], [2250 * throat.size, 260], [3400 * throat.size, 320]],
+  })
+  return take(rate, behindTheWall(out, rate))
+}
+
+/** Lengths of the syllables of a line that is hauled to, in beats. */
+const HAUL = [1, 1, 1, 1, 1.5, 0.5, 1, 2] as const
+const BEAT = 0.36
+/** The four notes all regions share, over the octaves people sing in. */
+const LADDER = [38, 40, 45, 47, 50, 52, 57, 59, 62, 64] as const
+/** Ways through a line, in steps of the ladder; the last note calls for an answer. */
+const LINES = [[0, 0, 1, 2, 3, 2, 1, 2], [2, 2, 1, 2, 3, 3, 2, 1], [1, 2, 3, 3, 2, 1, 0, 1], [0, 2, 2, 1, 2, 3, 3, 2]] as const
+
+/** One line of a working song, eight syllables on the notes that fit all music. */
+export function sing({ line, ...speaker }: Speaker & { line: number }, rng: Rng): Take {
+  const throat = throatOf(speaker)
+  const own = 69 + 12 * Math.log2(throat.hz / 440)
+  const base = Math.max(0, LADDER.findIndex((p) => p > own + 1))
+  const steps = LINES[((Math.round(line) % LINES.length) + LINES.length) % LINES.length] as (typeof LINES)[number]
+  let at = 0.03
+  const beats = HAUL.map((beats, i): Beat => {
+    const length = beats * BEAT
+    const beat: Beat = { at, length: length * (i === HAUL.length - 1 ? 0.9 : 0.97), accent: i % 2 ? 0 : 1, rest: 0, vowel: rng.pick(throat.vowels), onset: rng.weighted(throat.onsets) }
+    at += length
+    return beat
+  })
+  return speak(throat, { force: 1, breath: 1 }, { seconds: at + 0.3, beats }, (b, i) => {
+    const pitch = 12 * Math.log2(hertz(LADDER[Math.min(LADDER.length - 1, base + (steps[i] as number))] as number) / throat.hz)
+    return [[b.at + 0.02, pitch - 0.7], [b.at + 0.09, pitch], [b.at + b.length * 0.9, pitch - 0.1]]
+  }, rng)
 }

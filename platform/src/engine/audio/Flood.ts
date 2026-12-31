@@ -29,8 +29,10 @@ export class Flood {
     private readonly rng: Rng,
   ) {
     this.deep = new Endless(desk, foundry, order('air', { bright: false }), rng.fork('deep'))
-    this.flow = new Endless(desk, foundry, order('flow', { kind: 'stream' }), rng.fork('stream'))
-    this.fall = new Endless(desk, foundry, order('flow', { kind: 'fall' }), rng.fork('fall'))
+    // Both are tuned to the notes of the music that flowers above them.
+    const steady = { length: 6.5, overlap: 1.6, stray: 0.003 }
+    this.flow = new Endless(desk, foundry, order('flow', { kind: 'stream' }), rng.fork('stream'), steady)
+    this.fall = new Endless(desk, foundry, order('flow', { kind: 'fall' }), rng.fork('fall'), steady)
     this.tremor = new Layer(desk, this.deep.out, 'lowpass', 0.2)
     this.stream = new Layer(desk, this.flow.out, 'lowpass', 0.3)
     this.gush = new Layer(desk, this.fall.out, 'lowpass', 0.3)
@@ -59,8 +61,8 @@ export class Flood {
     const after = ease(breaks - 0.15, breaks + 0.5, t)
     const settled = ease(peaks, home, t)
     const gone = 1 - ease(seconds - 1, seconds + 7, t)
-    this.tremor.set(now, (0.6 * rising ** 1.5 * (1 - 0.75 * after) + 0.13 * after * (1 - settled)) * gone, 60 + 110 * rising, 2)
-    this.gush.set(now, 0.42 * after * mix(1, 0.24, ease(breaks + 0.6, begins + 2.5, t)) * (1 - 0.9 * settled) * gone, 500 + 4200 * after, -2)
+    this.tremor.set(now, (0.6 * rising ** 1.5 * (1 - 0.75 * after) + 0.1 * after * (1 - settled)) * gone, 60 + 110 * rising, 2)
+    this.gush.set(now, 0.4 * after * mix(1, 0.24, ease(breaks + 0.6, begins + 2.5, t)) * (1 - 0.9 * settled) * gone, 500 + 4200 * after, -2)
     this.stream.set(now, (0.16 * ease(breaks * 0.55, breaks, t) + 0.12 * after + 0.1 * settled) * gone, 260 + 1500 * rising ** 2 + 6500 * after, -2)
     this.deep.tick(now, this.tremor.loudness > 0.002)
     this.flow.tick(now, this.stream.loudness > 0.002)

@@ -1,4 +1,5 @@
 import type { Rng } from '@/core/rng'
+import type { DomainId } from '@/science/taxonomy'
 import { ease, limit, mix } from './dsp'
 import { TAIL, type Instrument, type Tone } from './instruments'
 
@@ -7,20 +8,20 @@ import { TAIL, type Instrument, type Tone } from './instruments'
  * down a fifth, like a dune) is asked all over the desert, in each region's own scale, gait
  * and voice. Its answer is only ever given in full when a spring wakes up.
  *
- * Every scale contains A, B, D and E. Those four notes belong to everybody: bells, horn,
- * pigments, interface and night insects use nothing else, so nothing ever clashes.
+ * Every scale contains A, B, D and E. Those four notes belong to everybody: bells, strings,
+ * rising pools, running water, pigments and night insects use nothing else, so nothing ever clashes.
  *
  * Pure: scene in, notes out.
  */
 
-/** What is going on, as far as the music is concerned. */
-export const ACTS = ['calm', 'travel', 'work', 'tension', 'wonder', 'rest'] as const
+/** What is going on, as far as the music is concerned. In `work` it holds one chord, in `hush` there is nothing but the place itself. */
+export const ACTS = ['calm', 'travel', 'work', 'hush', 'tension', 'wonder', 'rest'] as const
 export type Act = (typeof ACTS)[number]
 
 /** All that the music knows about the game. */
 export interface Scene {
-  /** 0 north, then clockwise by eighths. */
-  region: number
+  /** The part of the desert one is in, named after the skills its places speak about. */
+  region: DomainId
   act: Act
   /** 0 bare desert .. 1 lush. */
   life: number
@@ -68,24 +69,28 @@ interface Region {
   figure: ReadonlyArray<number | null>
 }
 
-const REGIONS: readonly Region[] = [
-  // North, reasoning: Lydian; bowed glass under stars.
-  { tonic: 74, mode: [0, 2, 4, 6, 7, 9, 11], tempo: 52, bar: 4, gait: [3, 3, 1, 1, 6], lead: 'glass', friend: 'bar', bed: 'viol', chords: [0, 1, 4, 0], open: 1, figure: [0, null, 4, 7, null, 4, 8, null] },
-  // North-east, planning: Ionian; plucked, everything in its place.
-  { tonic: 57, mode: [0, 2, 4, 5, 7, 9, 11], tempo: 76, bar: 4, gait: [1, 1, 0.5, 1.5, 4], lead: 'pluck', friend: 'flute', bed: 'organ', chords: [0, 3, 5, 4], open: 4, figure: [0, 4, 7, 4, 8, 4, 7, 4] },
-  // East, rigour: Dorian; village metal, interlocking.
-  { tonic: 64, mode: [0, 2, 3, 5, 7, 9, 10], tempo: 63, bar: 4, gait: [2, 2, 1, 1, 4], lead: 'bar', friend: 'glass', bed: 'viol', chords: [0, 3, 6, 0], open: 6, figure: [0, 7, 4, 7, 3, 7, 4, 7] },
-  // South-east, tenacity: Aeolian; low strings that keep walking.
-  { tonic: 47, mode: [0, 2, 3, 5, 7, 8, 10], tempo: 56, bar: 3, gait: [2, 2, 1, 1, 4], lead: 'viol', friend: 'pluck', bed: 'choir', chords: [0, 5, 3, 4], open: 4, figure: [0, null, 4, 7, 4, null] },
-  // South, adaptability: Phrygian; a flute over a bar of five.
-  { tonic: 64, mode: [0, 1, 3, 5, 7, 8, 10], tempo: 88, bar: 5, gait: [2, 3, 1, 1, 6], lead: 'flute', friend: 'pluck', bed: 'viol', chords: [0, 6, 1, 1], open: 1, figure: [0, 4, 7, 4, 0, null, 3, 7, 6, null] },
-  // South-west, cooperation: the six-note scale people learn to sing with; a choir and a lute trade lines.
-  { tonic: 55, mode: [0, 2, 4, 5, 7, 9, 12], tempo: 126, bar: 6, gait: [3, 3, 2, 1, 9], lead: 'choir', friend: 'pluck', bed: 'organ', chords: [0, 3, 1, 4], open: 1, figure: [0, 4, 7, 9, 7, 4] },
-  // West, influence: Mixolydian; a reed organ that speaks.
-  { tonic: 62, mode: [0, 2, 4, 5, 7, 9, 10], tempo: 60, bar: 4, gait: [1.5, 2.5, 1, 1, 4], lead: 'organ', friend: 'viol', bed: 'choir', chords: [0, 6, 3, 0], open: 6, figure: [0, null, 4, 5, null, 4, 7, null] },
-  // North-west, creativity: the overtone scale; a high flute, seven beats, odd corners.
-  { tonic: 67, mode: [0, 2, 4, 6, 7, 9, 10], tempo: 96, bar: 7, gait: [2, 2, 1.5, 1.5, 7], lead: 'flute', friend: 'bar', bed: 'glass', chords: [0, 1, 4, 0], open: 1, figure: [0, 4, 8, null, 3, 7, null] },
-]
+/** Every direction of the compass has a scale, a gait and a voice of its own. */
+const REGIONS: Readonly<Record<DomainId, Region>> = {
+  // North: Lydian; bowed glass under stars.
+  reasoning: { tonic: 74, mode: [0, 2, 4, 6, 7, 9, 11], tempo: 52, bar: 4, gait: [3, 3, 1, 1, 6], lead: 'glass', friend: 'bar', bed: 'viol', chords: [0, 1, 4, 0], open: 1, figure: [0, null, 4, 7, null, 4, 8, null] },
+  // North-east: Ionian; plucked, everything in its place.
+  planning: { tonic: 57, mode: [0, 2, 4, 5, 7, 9, 11], tempo: 76, bar: 4, gait: [1, 1, 0.5, 1.5, 4], lead: 'pluck', friend: 'flute', bed: 'organ', chords: [0, 3, 5, 4], open: 4, figure: [0, 4, 7, 4, 8, 4, 7, 4] },
+  // East: Dorian; village metal, interlocking.
+  rigour: { tonic: 64, mode: [0, 2, 3, 5, 7, 9, 10], tempo: 63, bar: 4, gait: [2, 2, 1, 1, 4], lead: 'bar', friend: 'glass', bed: 'viol', chords: [0, 3, 6, 0], open: 6, figure: [0, 7, 4, 7, 3, 7, 4, 7] },
+  // South-east: Aeolian; low strings that keep walking.
+  tenacity: { tonic: 47, mode: [0, 2, 3, 5, 7, 8, 10], tempo: 56, bar: 3, gait: [2, 2, 1, 1, 4], lead: 'viol', friend: 'pluck', bed: 'choir', chords: [0, 5, 3, 4], open: 4, figure: [0, null, 4, 7, 4, null] },
+  // South: the six-note scale people learn to sing with; a choir and a lute trade lines.
+  cooperation: { tonic: 55, mode: [0, 2, 4, 5, 7, 9, 12], tempo: 126, bar: 6, gait: [3, 3, 2, 1, 9], lead: 'choir', friend: 'pluck', bed: 'organ', chords: [0, 3, 1, 4], open: 1, figure: [0, 4, 7, 9, 7, 4] },
+  // South-west: Mixolydian; a reed organ that speaks.
+  influence: { tonic: 62, mode: [0, 2, 4, 5, 7, 9, 10], tempo: 60, bar: 4, gait: [1.5, 2.5, 1, 1, 4], lead: 'organ', friend: 'viol', bed: 'choir', chords: [0, 6, 3, 0], open: 6, figure: [0, null, 4, 5, null, 4, 7, null] },
+  // West: Phrygian; a flute over a bar of five.
+  adaptability: { tonic: 64, mode: [0, 1, 3, 5, 7, 8, 10], tempo: 88, bar: 5, gait: [2, 3, 1, 1, 6], lead: 'flute', friend: 'pluck', bed: 'viol', chords: [0, 6, 1, 1], open: 1, figure: [0, 4, 7, 4, 0, null, 3, 7, 6, null] },
+  // North-west: the overtone scale; a high flute, seven beats, odd corners.
+  creativity: { tonic: 67, mode: [0, 2, 4, 6, 7, 9, 10], tempo: 96, bar: 7, gait: [2, 2, 1.5, 1.5, 7], lead: 'flute', friend: 'bar', bed: 'glass', chords: [0, 1, 4, 0], open: 1, figure: [0, 4, 8, null, 3, 7, null] },
+}
+
+/** The regions as they lie around the world, clockwise from north, an eighth of the circle each. */
+export const RING = Object.keys(REGIONS) as readonly DomainId[]
 
 /** Loudness and distance of each instrument when it leads; roles scale this down. */
 const SEAT: Record<Instrument, { gain: number; room: number }> = {
@@ -433,23 +438,18 @@ function rest(region: Region, life: number, index: number, rng: Rng): Phrase {
 }
 
 /** The note under the stillness of the work act. */
-export function groundOf(region: number): number {
-  return into((REGIONS[wrap(region)] as Region).tonic, 43)
+export function groundOf(region: DomainId): number {
+  return into(REGIONS[region].tonic, 43)
 }
 
-function wrap(region: number): number {
-  const n = REGIONS.length
-  return ((Math.round(region) % n) + n) % n
-}
-
-/** Writes the next stretch of music. `work` has none: it is one held chord, see `groundOf`. */
+/** Writes the next stretch of music. `work` has none, it is one held chord, see `groundOf`; `hush` has not even that. */
 export function compose(scene: Scene, index: number, rng: Rng): Phrase {
   const { notes, seconds } = draft(scene, index, rng)
   return { notes: makeWay(notes), seconds }
 }
 
 function draft(scene: Scene, index: number, rng: Rng): Phrase {
-  const region = REGIONS[wrap(scene.region)] as Region
+  const region = REGIONS[scene.region]
   const life = limit(scene.life, 0, 1)
   switch (scene.act) {
     case 'travel':
@@ -461,6 +461,7 @@ function draft(scene: Scene, index: number, rng: Rng): Phrase {
     case 'rest':
       return rest(region, life, index, rng)
     case 'work':
+    case 'hush':
       return { notes: [], seconds: Infinity }
     default:
       return calm(region, life, index, rng)
@@ -502,8 +503,8 @@ export interface Bloom extends Phrase {
  * A spring comes back. Whatever the region's scale, the music opens into the bright one on
  * the same home note: first the ground stirs, then the question is asked, and answered.
  */
-export function bloom(regionIndex: number, seconds: number, rng: Rng): Bloom {
-  const region = REGIONS[wrap(regionIndex)] as Region
+export function bloom(where: DomainId, seconds: number, rng: Rng): Bloom {
+  const region = REGIONS[where]
   const whole = seconds >= 23
   // Short versions leave out the first question and the stride before the cadence.
   const kept = whole ? [0, 8, 16, 20, 24, 28] : [8, 16, 24, 28]

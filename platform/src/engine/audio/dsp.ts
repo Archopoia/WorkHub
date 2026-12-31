@@ -291,12 +291,13 @@ export function grains(out: Float32Array, rate: number, rng: Rng, density: (t: n
 
 /**
  * One air bubble under water, the atom of every liquid sound: a sine that starts at the
- * pitch given by its radius (metres) and bends upwards as it fades.
+ * pitch given by its radius (metres) and bends upwards as it fades. `hold` makes it ring longer
+ * than nature would.
  */
-export function bubble(out: Float32Array, rate: number, at: number, radius: number, gain: number, rise: number): void {
+export function bubble(out: Float32Array, rate: number, at: number, radius: number, gain: number, rise: number, hold = 1): void {
   const hz = 3.26 / radius
   if (hz > rate * 0.4) return
-  const fade = 0.13 / radius + 0.0072 * radius ** -1.5
+  const fade = (0.13 / radius + 0.0072 * radius ** -1.5) / hold
   const bend = rise * fade
   const start = Math.floor(at * rate)
   const n = Math.min(out.length - start, Math.ceil((6.5 / fade) * rate))

@@ -6,6 +6,8 @@ import type { Order } from './recipes'
 const CURVE = 33
 const RISE = Float32Array.from({ length: CURVE }, (_, i) => Math.sin((Math.PI / 2) * (i / (CURVE - 1))))
 const FALL = RISE.slice().reverse()
+/** Seconds in which the first slice opens: whoever starts it has a level of their own that comes in softly. */
+const OPENING = 0.04
 /** Seconds of silence after which a layer is unplugged and costs nothing. */
 const REST = 6
 /** Slices are arranged this many seconds before they are heard. */
@@ -46,7 +48,8 @@ export class Endless {
     if (now + AHEAD < this.next) return
     const { length, overlap, stray } = this.slice
     const c = this.desk.context
-    const start = Math.max(this.next, now + 0.01)
+    const alone = this.next < now + 0.01
+    const start = alone ? now + 0.01 : this.next
     const lasts = length * this.rng.range(0.8, 1.25)
     const source = c.createBufferSource()
     source.buffer = this.buffer
@@ -54,7 +57,7 @@ export class Endless {
     source.playbackRate.value = this.rng.range(1 - stray, 1 + stray)
     const level = c.createGain()
     level.gain.value = 0
-    level.gain.setValueCurveAtTime(RISE, start, overlap)
+    level.gain.setValueCurveAtTime(RISE, start, alone ? OPENING : overlap)
     level.gain.setValueCurveAtTime(FALL, start + lasts - overlap, overlap)
     source.connect(level).connect(this.out)
     source.onended = () => level.disconnect()
