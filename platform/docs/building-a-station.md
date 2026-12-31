@@ -128,6 +128,8 @@ What a station has to say of itself: `name`, `pitch` (what one does, one sentenc
 
 Look at it: `node tools/plain.mjs <id>` goes through a visit in the browser and takes pictures.
 
+Pieces that several landscapes use are in `src/stations/shared/scenery.ts` (props, groups, cords, ropes to pull) and `feet.ts` (walking people about). `tales`, `mast` and `cistern` are the finished examples.
+
 ## 9. Before you say it is done
 
 ```

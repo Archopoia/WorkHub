@@ -220,7 +220,7 @@ describe('the example desk', () => {
 
   it('has every question of its interviews answered, today and when other places are finished', async () => {
     const places = catalogue().map((p) => ({ ...p, claims: { ...p.claims, sharing: p.claims.cause ?? 1, reliability: p.claims.cause ?? 1 } }))
-    for (const [desk, questions] of [[only(household), 9], [only(await lay('en', NOW, places)), 9]] as const) {
+    for (const [desk, questions] of [[only(household), 8], [only(await lay('en', NOW, places)), 9]] as const) {
       expect(desk.guide.questions).toHaveLength(questions)
       const met = desk.applications.filter((a) => a.interviewRatings.length > 0)
       expect(met).toHaveLength(3)

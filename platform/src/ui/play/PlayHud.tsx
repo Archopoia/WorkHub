@@ -13,6 +13,8 @@ import { useHud, usePin, useSettings } from './hooks'
 import { Icon } from './icons'
 import { MapSheet } from './MapSheet'
 import './hud.css'
+import { useDrying } from './useDrying'
+import { Wash } from './Wash'
 
 /** What the buttons are called, and what the world is to somebody who cannot see it. */
 export const OVER = {
@@ -67,6 +69,9 @@ export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElem
   const captured = useSyncExternalStore(heardLock, () => document.pointerLockElement !== null, () => false)
   const playing = mode === 'play'
   const pad = device === 'touch' || buttons
+  const drySigns = useDrying(playing && !talk ? signs : NONE, (s) => s.id)
+  const dryHints = useDrying(playing && hint ? [hint] : NONE, (h) => `${h.key} ${h.says.en}`)
+  const dryWords = useDrying(playing && !talk ? words : NONE, (w) => String(w.id))
   const world = t(OVER.world)
   useEffect(() => {
     input.latch = latch
@@ -79,10 +84,11 @@ export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElem
   return (
     <div className="hud" data-mode={mode} onContextMenu={(e) => e.preventDefault()}>
       {lens && <div className="glass" />}
-      {playing && !talk && signs.map((s) => <Sign key={s.id} anchors={anchors} view={s} />)}
+      <Wash />
+      {drySigns.map((d) => <Sign key={d.key} anchors={anchors} view={d.item} leaving={d.leaving} />)}
       {playing && goal?.at && <Marker key={`${goal.says.en}`} game={game} goal={goal} />}
       {playing && goal && !map && <Goal game={game} goal={goal} />}
-      {playing && hint && <Hint anchors={anchors} hint={hint} device={pad ? 'touch' : device} />}
+      {dryHints.map((d) => <Hint key={d.key} anchors={anchors} hint={d.item} device={pad ? 'touch' : device} leaving={d.leaving} />)}
       {playing && !talk && !pad && device === 'keyboard' && !captured && <p className="grab">{t(OVER.grab)}</p>}
       {playing && !map && !talk && <KeyBar device={pad ? 'touch' : device} />}
       {playing && pad && !talk && <TouchPad input={input} wanted={hint?.key === 'use'} />}
@@ -97,7 +103,7 @@ export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElem
           <Icon name="map" size={24} />
         </button>
       )}
-      {playing && !talk && words.map((w) => <Words key={w.id} anchors={anchors} view={w} />)}
+      {dryWords.map((d) => <Words key={d.key} anchors={anchors} view={d.item} leaving={d.leaving} />)}
       {playing && talk && <TalkBox key={talk.text.en} talk={talk} input={input} />}
       <div className="visually-hidden" aria-live="polite">
         {last && t(OVER.said, { who: last.speaker, what: last.text })}
@@ -106,6 +112,8 @@ export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElem
     </div>
   )
 }
+
+const NONE: readonly never[] = []
 
 /** Keys go on belonging to the world after a button was pressed with a mouse or a finger. */
 const keepFocus = (e: React.MouseEvent): void => e.preventDefault()
@@ -181,12 +189,12 @@ function useWayBack(mode: HudState['mode'], onPause: () => void): void {
   }, [])
 }
 
-function Hint({ anchors, hint, device }: { anchors: AnchorLayer; hint: HintView; device: InputDevice }): React.ReactElement {
+function Hint({ anchors, hint, device, leaving }: { anchors: AnchorLayer; hint: HintView; device: InputDevice; leaving: boolean }): React.ReactElement {
   const t = useText()
   const ref = usePin<HTMLDivElement>(anchors, hint.at, { clamp: true, margin: 40 })
   const { key, hold, says } = hint
   return (
-    <div ref={ref} className="pin">
+    <div ref={ref} className="pin" data-leaving={leaving}>
       <p className="prompt">
         {key === 'steer' ? (
           device === 'keyboard' ? (
@@ -262,11 +270,11 @@ const LIFTED = new THREE.Vector3()
 const LIFT = new THREE.Vector3(0, 0.7, 0)
 
 /** Who hires, and for what, above whoever stands for a House. */
-function Sign({ anchors, view }: { anchors: AnchorLayer; view: SignView }): React.ReactElement {
+function Sign({ anchors, view, leaving }: { anchors: AnchorLayer; view: SignView; leaving: boolean }): React.ReactElement {
   const t = useText()
-  const ref = usePin<HTMLDivElement>(anchors, view.at, { within: 34 })
+  const ref = usePin<HTMLDivElement>(anchors, view.at, { within: 17 })
   return (
-    <div ref={ref} className="pin">
+    <div ref={ref} className="pin" data-leaving={leaving}>
       <p className="sign">
         <strong>{t(view.name)}</strong>
         <span>{t(view.says)}</span>
@@ -371,11 +379,11 @@ function TalkBox({ talk, input }: { talk: TalkView; input: Input }): React.React
   )
 }
 
-function Words({ anchors, view }: { anchors: AnchorLayer; view: WordsView }): React.ReactElement {
+function Words({ anchors, view, leaving }: { anchors: AnchorLayer; view: WordsView; leaving: boolean }): React.ReactElement {
   const t = useText()
   const ref = usePin<HTMLDivElement>(anchors, view.at, { clamp: true, margin: 18 })
   return (
-    <div ref={ref} className="pin">
+    <div ref={ref} className="pin" data-leaving={leaving}>
       <p className="words">
         <strong>{t(view.speaker)}</strong> {t(view.text)}
       </p>

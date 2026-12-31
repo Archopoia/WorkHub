@@ -1,0 +1,1 @@
+import{g as e}from"./sky-CvMNATOi.js";import{n}from"./ui-DaJmqYX5.js";var t=n();function r({facts:n}){let r=e();return t.jsx(`dl`,{className:`k-facts`,children:n.map((e,n)=>t.jsxs(`div`,{children:[t.jsx(`dt`,{children:r(e.name)}),t.jsx(`dd`,{children:e.is})]},n))})}export{r as t};

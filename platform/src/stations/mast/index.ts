@@ -1,4 +1,3 @@
-import { notBuilt } from '../common'
 import type { Station } from '../contract'
 import { echo } from './echo'
 import { observables } from './observables'
@@ -52,7 +51,7 @@ export const mast: Station<Form, State, Action> = {
   ],
   rules,
   policy,
-  stage: notBuilt,
+  stage: () => import('./stage').then((m) => m.build),
   plain: () => import('./Plain').then((m) => m.Plain),
-  pilot: notBuilt,
+  pilot: () => import('./pilot').then((m) => m.pilot),
 }

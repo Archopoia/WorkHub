@@ -2,6 +2,7 @@ import type { Text } from '@/i18n/text'
 import { STATION_IDS, type StationId } from '@/science/evidence'
 import type { FacetId } from '@/science/taxonomy'
 import { STATIONS } from '@/stations'
+import { isBuilt } from '@/stations/common'
 import type { Band, Station } from '@/stations/contract'
 
 /**
@@ -23,9 +24,21 @@ export interface PlaceCard {
   yields(band: Band): ReadonlyArray<{ observable: string; level: number; of: number }>
 }
 
-/** Every finished place that speaks of a skill. Free play and the first steps claim nothing, so no quest can be made of them. */
+/**
+ * Every finished place that speaks of a skill: the ones quests are made of. A place without a landscape is not
+ * finished, whatever its rules can do. Free play and the first steps claim nothing, so no quest can be made of them.
+ */
 export function catalogue(): PlaceCard[] {
-  return Object.values(STATIONS)
+  return cards(Object.values(STATIONS).filter(isBuilt))
+}
+
+/** The same with the places whose landscape is still to come, for whoever studies the rules. */
+export function everyPlace(): PlaceCard[] {
+  return cards(Object.values(STATIONS))
+}
+
+function cards(stations: readonly Station[]): PlaceCard[] {
+  return stations
     .filter((s) => Object.keys(s.claims).length > 0)
     .sort((a, b) => STATION_IDS.indexOf(a.id) - STATION_IDS.indexOf(b.id))
     .map(cardOf)
@@ -33,7 +46,7 @@ export function catalogue(): PlaceCard[] {
 
 /** The card of one place, for whoever already knows which one is meant. */
 export function placeCard(id: StationId): PlaceCard {
-  const card = catalogue().find((p) => p.station === id)
+  const card = everyPlace().find((p) => p.station === id)
   if (!card) throw new Error(`${id} is not a finished place that a quest can use`)
   return card
 }

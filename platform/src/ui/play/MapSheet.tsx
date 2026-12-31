@@ -33,7 +33,7 @@ export function MapSheet({ chart, game, onClose }: { chart: Chart; game: Game; o
   const r = LAND.radius * 1.02
   const size = r / 34
   const label = (x: number, z: number, text: string, strong: boolean, below = 1): React.ReactElement => (
-    <text x={x} y={z + below * size * 2.1} fontSize={size * (strong ? 1.15 : 0.95)} fontWeight={strong ? 700 : 500} textAnchor="middle">
+    <text x={x} y={z + below * size * 2.1} fontSize={size * (strong ? 1.5 : 1.2)} fontWeight={strong ? 700 : 500} textAnchor="middle">
       {text}
     </text>
   )
@@ -72,7 +72,7 @@ export function MapSheet({ chart, game, onClose }: { chart: Chart; game: Game; o
           <path d={`M0 ${-size * 1.8}L${size * 1.1} ${size * 1.2}L0 ${size * 0.6}L${-size * 1.1} ${size * 1.2}Z`} />
         </g>
       </svg>
-      <p>{travelled ? t(T.road, { job: said(travelled.job.title, lang) }) : t(T.none)}</p>
+      <p className="map-words">{travelled ? t(T.road, { job: said(travelled.job.title, lang) }) : t(T.none)}</p>
       <button type="button" className="visually-hidden" onClick={onClose}>
         {t(T.close)}
       </button>

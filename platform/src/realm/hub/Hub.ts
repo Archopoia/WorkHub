@@ -28,6 +28,12 @@ export function headOf(road: Road, out = HEAD, aside = 0): { x: number; z: numbe
   return { x: Math.sin(a) * out + Math.cos(a) * aside, z: -Math.cos(a) * out + Math.sin(a) * aside }
 }
 
+/** Half way between two channels, as far as can be from every bearing in the list; the table stands at 22.5 degrees. */
+function quietest(bearings: readonly number[]): number {
+  const gap = (at: number): number => Math.min(180, ...bearings.map((b) => Math.abs((((b - at) % 360) + 540) % 360 - 180)))
+  return [157.5, 112.5, 202.5, 247.5, 67.5, 292.5, 337.5].reduce((best, at) => (gap(at) > gap(best) ? at : best))
+}
+
 /**
  * The middle of the land, where the river divides into eight: a paved round with a pool that shows
  * how much water stands in each direction, a table with the land in small, tea, and the envoys of
@@ -51,14 +57,15 @@ export function openHub(game: Game, chart: Chart, onJob: OnJob, first: string | 
     }
     const [tx, tz] = lay(22.5, 17)
     ctx.put(tableOfWaters({ colors }), tx, tz, 0, floor.level - 0.13)
-    // Tea, under an awning beside the table.
-    const [ax, az] = lay(157.5, 19)
+    // Tea, under an awning, out of the way of everybody who walks to an envoy.
+    const tea = quietest(chart.roads.map((r) => (bearingOf(r) * 180) / Math.PI))
+    const [ax, az] = lay(tea, 19)
     ctx.set(awning({ width: 6, depth: 4, height: 2.9, color: PAINT.coral, trim: PAINT.bone }), ax, az, -Math.atan2(ax, -az) + Math.PI)
     ctx.set(rug({ width: 4.2, depth: 2.8 }), ax, az, -Math.atan2(ax, -az), floor.level - 0.13)
     ctx.put(campfire({ lit: true, seed: 8 }), ax * 0.82, az * 0.82, 0, floor.level - 0.13)
     ctx.set(cookingPot(), ax * 0.82 + 1.3, az * 0.82, 0, floor.level - 0.13)
     ctx.set(bowl({ color: PAINT.turquoise }), ax - 0.6, az + 0.3, 0, floor.level - 0.1)
-    for (const [bearing, out] of [[150, 14.4], [168, 14.8]] as const) {
+    for (const [bearing, out] of [[tea - 7.5, 14.4], [tea + 10.5, 14.8]] as const) {
       const [x, z] = lay(bearing, out)
       ctx.set(bench(), x, z, -(bearing * Math.PI) / 180, floor.level - 0.13)
     }
@@ -71,7 +78,7 @@ export function openHub(game: Game, chart: Chart, onJob: OnJob, first: string | 
       if (k % 2 === 0) ctx.put(lanternPost(), x, z, 0, 0.13)
       else ctx.set(plantPot(), x, z, 0, 0.13)
     }
-    const [jx, jz] = lay(200, 20)
+    const [jx, jz] = lay(tea + 14, 22)
     ctx.set(jar({ shape: 'tall', color: PAINT.turquoise }), jx, jz, 0, floor.level - 0.13)
     ctx.set(jar({ shape: 'round', color: PAINT.clay }), jx + 0.9, jz + 0.4, 0, floor.level - 0.13)
 

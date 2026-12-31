@@ -142,7 +142,7 @@ export function openCamp(game: Game, id: string, roads: readonly Road[], site: S
       // They go and sit down; whoever comes to the table finds a place left for them.
       void host.walkTo(world(ctx.at(x - 2.9, z - 0.4)), 2).then(() => host.gesture('beckon'))
       ctx.lead({ x: x - 2.4, z: z + 1, y: 1 }, { en: 'Go to the long table', fr: 'Allez à la grande table' })
-      await story.until(() => ctx.near(x, z, 4.2))
+      await story.until(() => ctx.near(x, z, 6.5))
       ctx.lead(null)
       await story.curtain(true, 0.9)
       // While the curtain is down it has become evening, and the garden has grown.

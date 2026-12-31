@@ -5,7 +5,7 @@ import { FRONT_IDS } from '@/hiring/model'
 import { same, type Text } from '@/i18n/text'
 import { assemble, bearing, type Assembly, type Wish } from '@/quests/assemble'
 import { drawAtlas, redrawAtlas, type Atlas, type PlacedJob } from '@/quests/atlas'
-import { catalogue, placeCard, type PlaceCard } from '@/quests/catalogue'
+import { catalogue, everyPlace, placeCard, type PlaceCard } from '@/quests/catalogue'
 import { Quest, STORY_IDS, type StoryId } from '@/quests/model'
 import { certaintyAfter } from '@/quests/outlook'
 import { STORIES, storyFor } from '@/quests/stories'
@@ -16,6 +16,7 @@ import { facetStanding, newProfile, takeIn } from '@/science/measure'
 import { drawPerson, present } from '@/science/people'
 import { FACETS, facet, isFacetId, type FacetId } from '@/science/taxonomy'
 import { STATIONS } from '@/stations'
+import { isBuilt } from '@/stations/common'
 import { armId, ARMS, course, ringOf, spot, SPOTS } from '@/world/land'
 import { PLACES, PLANNED } from './fixtures/places'
 
@@ -49,7 +50,7 @@ function spotLists(list: readonly StationId[]): string[][] {
 
 describe('the catalogue', () => {
   it('lists every finished place that speaks of a skill, always in the same order', () => {
-    const finished = Object.values(STATIONS).filter((s) => Object.keys(s.claims).length > 0)
+    const finished = Object.values(STATIONS).filter((s) => isBuilt(s) && Object.keys(s.claims).length > 0)
     const ids = catalogue().map((p) => p.station)
     expect([...ids].sort()).toEqual(finished.map((s) => s.id).sort())
     expect(ids).toEqual(STATION_IDS.filter((id) => ids.includes(id)))
@@ -66,17 +67,20 @@ describe('the catalogue', () => {
     }
   })
 
-  it('leaves out free play and the first steps, and keeps its order as the land grows', () => {
+  it('makes quests only of places with a landscape, and keeps their order as the land grows', () => {
     const before = catalogue().map((p) => p.station)
+    expect(before).toEqual(everyPlace().map((p) => p.station).filter((id) => isBuilt(STATIONS[id])))
     // Whatever is not built yet is put next to the finished places for a moment, the last one first.
-    const missing = STATION_IDS.filter((id) => !(id in STATIONS)).reverse()
-    for (const id of missing) STATIONS[id] = { ...STATIONS.cistern, id, claims: id === 'canyon' || id === 'baseline' ? {} : { sequencing: 1 } }
+    const were = { ...STATIONS }
+    for (const id of STATION_IDS.toReversed().filter((id) => !(id in were) || !isBuilt(were[id])))
+      STATIONS[id] = { ...STATIONS.cistern, id, claims: id === 'canyon' || id === 'baseline' ? {} : { sequencing: 1 } }
     try {
       expect(catalogue().map((p) => p.station)).toEqual(['cistern', 'caravan', 'watch', 'aqueduct', 'treaty', 'storm', 'heliograph', 'mast', 'oasis', 'herald', 'crossing', 'spans', 'tales'])
       expect(() => placeCard('canyon')).toThrow(/canyon/)
       expect(placeCard('tales').station).toBe('tales')
     } finally {
-      for (const id of missing) Reflect.deleteProperty(STATIONS, id)
+      for (const id of STATION_IDS) if (id in were) STATIONS[id] = were[id]
+      else Reflect.deleteProperty(STATIONS, id)
     }
     expect(catalogue().map((p) => p.station)).toEqual(before)
   })

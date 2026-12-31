@@ -59,7 +59,9 @@ export function askable(who: Actor, spec: AskSpec, feel: Feel): Reachable {
   return {
     id: who.id,
     touch: 'lead',
-    says: spec.says ?? TALK,
+    get says() {
+      return spec.says ?? TALK
+    },
     reach: spec.reach ?? 2.2,
     priority: -0.1,
     at: (out) => out.copy(who.position).setY(who.position.y + 1.25),

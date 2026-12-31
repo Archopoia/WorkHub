@@ -56,7 +56,6 @@ html:has(.play) {
 
 .hud .key[data-hold='true'] {
   translate: 0 4px;
-  box-shadow: 0 1px 0 var(--ink);
   animation: hold 2.4s ease-in-out infinite;
 }
 
@@ -73,11 +72,9 @@ html:has(.play) {
   62%,
   100% {
     translate: 0 0;
-    box-shadow: 0 5px 0 var(--ink);
   }
   74% {
     translate: 0 4px;
-    box-shadow: 0 1px 0 var(--ink);
   }
 }
 
@@ -86,12 +83,10 @@ html:has(.play) {
   22%,
   100% {
     translate: 0 0;
-    box-shadow: 0 5px 0 var(--ink);
   }
   32%,
   86% {
     translate: 0 4px;
-    box-shadow: 0 1px 0 var(--ink);
   }
 }
 
@@ -124,9 +119,6 @@ html:has(.play) {
   max-width: min(340px, 78vw);
   margin: 0;
   padding: 9px 14px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  background: var(--paper);
   font: 500 16px/1.4 var(--body);
 }
 
@@ -140,9 +132,9 @@ html:has(.play) {
   width: 58px;
   height: 58px;
   padding: 0;
-  border: 2.5px solid rgb(29 24 38 / 0.75);
+  border: 0;
   border-radius: 50%;
-  background: rgb(255 250 240 / 0.55);
+  background: radial-gradient(closest-side, rgb(255 252 246 / 0.9) 40%, rgb(255 252 246 / 0.5) 75%, transparent);
   color: var(--ink);
   pointer-events: auto;
   touch-action: none;
@@ -287,9 +279,6 @@ html:has(.play) {
   gap: 8px;
   margin: 0;
   padding: 6px 12px 6px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: var(--paper);
   font: 700 17px/1.2 var(--body);
   white-space: nowrap;
 }
@@ -300,7 +289,6 @@ html:has(.play) {
   min-width: 28px;
   height: 28px;
   margin-bottom: 4px;
-  box-shadow: 0 4px 0 var(--ink);
   font-size: 15px;
 }
 
@@ -316,12 +304,10 @@ html:has(.play) {
   display: flex;
   gap: 12px;
   align-items: baseline;
+  width: max-content;
   max-width: min(680px, calc(100vw - 150px));
   margin: 0;
   padding: 8px 18px;
-  border: 2px solid var(--ink);
-  border-radius: 4px;
-  background: var(--gold);
   font: 700 17px/1.3 var(--body);
   translate: -50% 0;
 }
@@ -362,8 +348,6 @@ html:has(.play) {
   margin: 0;
   max-width: 260px;
   padding: 5px 12px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
   font: 500 15px/1.3 var(--body);
   text-align: center;
 }
@@ -410,9 +394,6 @@ html:has(.play) {
   gap: 8px;
   width: min(720px, calc(100vw - 32px));
   padding: 14px 20px 16px;
-  border: 2.5px solid var(--ink);
-  border-radius: 6px;
-  background: var(--paper);
   font: 500 18px/1.45 var(--body);
   translate: -50% 0;
   pointer-events: auto;
@@ -431,7 +412,7 @@ html:has(.play) {
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-bottom: 2.5px solid var(--ink);
+  border-bottom: 2px solid rgb(29 24 38 / 0.35);
   background: transparent;
   color: var(--ink);
   font: 500 18px/1.4 var(--body);
@@ -480,18 +461,16 @@ html:has(.play) {
   height: 100%;
 }
 
-.map p {
+.map-words {
   margin: 0;
   padding: 6px 16px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
   font: 600 16px/1.3 var(--body);
 }
 
 .map-land {
-  fill: rgb(250 226 184 / 0.94);
-  stroke: var(--ink);
-  stroke-width: 6;
+  fill: rgb(255 250 238 / 0.93);
+  stroke: none;
+  filter: url(#wash-land);
 }
 
 .map path {
@@ -536,19 +515,89 @@ html:has(.play) {
   fill: var(--ink);
   font-family: var(--body);
   paint-order: stroke;
-  stroke: rgb(250 226 184 / 0.94);
+  stroke: rgb(255 250 238 / 0.94);
   stroke-width: 9;
 }
 
 .grab {
   left: 50%;
-  bottom: 34%;
+  bottom: 12%;
   margin: 0;
   padding: 10px 18px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
   font: 700 18px/1.3 var(--body);
   translate: -50% 0;
+}
+
+/*
+ * Whatever is written over the world lies on a wash of thinned white that has bled into the picture:
+ * no contour, two layers with ragged, feathered edges, dense only under the letters. The filter is
+ * drawn once, in Wash.tsx, and never touches the letters themselves.
+ */
+:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words) {
+  position: relative;
+  isolation: isolate;
+  animation: bleed 0.55s ease-out both;
+}
+
+:is(.goal, .talk, .grab) {
+  position: absolute;
+}
+
+:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::before,
+:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::before {
+  inset: -20px -34px;
+  border-radius: 46% 54% 58% 42% / 62% 48% 52% 38%;
+  background: rgb(255 253 248 / 0.62);
+  filter: url(#wash-wide);
+}
+
+:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::after {
+  inset: -7px -14px;
+  border-radius: 30px 44px 36px 48px / 26px 32px 24px 34px;
+  background: rgb(255 253 248 / 0.86);
+  filter: url(#wash-near);
+}
+
+[data-leaving='true'] :is(.words, .prompt, .sign),
+[data-leaving='true']:is(.goal, .talk) {
+  animation: dry 0.45s ease-in both;
+  pointer-events: none;
+}
+
+@keyframes bleed {
+  from {
+    opacity: 0;
+    filter: blur(9px);
+    scale: 0.94;
+  }
+}
+
+@keyframes dry {
+  to {
+    opacity: 0;
+    filter: blur(7px);
+    scale: 1.03;
+  }
+}
+
+/* Keys are little pools of the same white. */
+.hud .key {
+  border: 0;
+  background: #fffdf8;
+  box-shadow: 0 0 5px 3px rgb(255 253 248 / 0.8), 0 2px 7px 3px rgb(29 24 38 / 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words) {
+    animation: none;
+  }
 }
 
 @media (max-height: 620px), (max-width: 900px) {

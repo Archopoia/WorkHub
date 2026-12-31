@@ -49,9 +49,20 @@ These are promises to people, so they are tests, not intentions.
 
 ## The world has no interface
 
-While somebody plays, there is no panel, no text, no symbol, no marker. Whatever has to be understood is a thing, a plant, an animal or a person: turtles on a step want the water up to them, a nest on the next step must stay dry, people with empty jars wait where water is missing. The flock is the compass, and leaving some of its six animals somewhere says what somebody believes and how sure they are. People in the place do every gesture once before it is asked for. See `design.md` and `building-a-station.md`.
+While somebody plays, there is no panel, no form and no page. What has to be understood is a thing, a plant, an animal or a person: turtles on a step want the water up to them, a nest on the next step must stay dry, people with empty jars wait where water is missing. People in the place do every gesture once before it is asked for. See `building-a-station.md`.
 
-Everything that is read (jobs, notices, sheets, cards, desks, the Observatory) stands on plain pages before and after the journey. Every place also exists as a plain page with the same form, the same rules and the same weight, for everybody who prefers it.
+Four small things are written, and nothing else:
+
+- **what to do now**: one line with the distance, and a mark over the spot in the world (`Game.goal`, `ctx.lead`);
+- **the key** beside whatever is within reach (`Reach`). E does everything; Q is the second answer;
+- **what people say**, among it the offer, the consent, the questions of the House at supper and the sending (`game/Talk.ts`, `realm/company/hiring.ts`). Anything typed is typed as an answer to somebody;
+- **the map**, on M.
+
+All of it is drawn as washes of pale watercolour without an outline (`ui/play/Wash.tsx`, `hud.css`). They bleed in and dry out.
+
+A job is found, taken up and applied for inside the world. The same jobs can also be read on plain pages, and desks and the Observatory are pages only. Every place also exists as a plain page with the same form, the same rules and the same weight, for everybody who prefers it.
+
+Only places whose landscape is built can be put into a quest (`catalogue()` in `quests/catalogue.ts`); `everyPlace()` lists the others too.
 
 ## Layers
 

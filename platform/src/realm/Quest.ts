@@ -47,7 +47,8 @@ export interface Outside {
 const GOAL = {
   start: { en: 'Listen to {who}, then follow the river', fr: 'Écoutez {who}, puis suivez la rivière' },
   ride: { en: 'Follow the river to: {place}', fr: 'Suivez la rivière jusqu’à : {place}' },
-  home: { en: 'Follow the water to {house}', fr: 'Suivez l’eau jusque chez {house}' },
+  back: { en: '{house} still has questions: go back to the table', fr: '{house} a encore des questions : retournez à la table' },
+  home: { en: 'Follow the water to {house}', fr: 'Suivez l’eau : {house} vous attend' },
 } satisfies Record<string, Text>
 
 /** Rides are told by their light: morning, day, evening. */
@@ -390,7 +391,7 @@ export class Quest {
     ctx.story.picture(null)
     // The House asks at the table; whoever gets up in between finds it waiting there.
     const { host } = camp
-    const near = (): boolean => host.position.distanceTo(game.player.position) < 4
+    const near = (): boolean => host.position.distanceTo(game.player.position) < 5
     for (;;) {
       const sent = await this.unless(() =>
         askAtTable(game.talk, host, {
@@ -401,9 +402,13 @@ export class Quest {
         }),
       )
       if (sent) break
+      // Whoever has got up is shown the way back.
+      game.goal = { says: trBoth(GOAL.back, { house: this.road.house.name }), at: () => host.crown() }
       await ctx.story.until(() => !near())
       await ctx.story.until(near)
+      game.goal = null
     }
+    game.goal = null
     await ctx.story.curtain(true, 2.2)
     this.outside.onSent()
   }
