@@ -177,8 +177,8 @@ export function channel({
 
 /** Lets water through by degrees. */
 export interface Sluice extends Prop {
-  /** 0 shut and dry, 1 the gate is drawn up over the lintel and the water stands in the mouth. */
-  setOpen(value: number): void
+  /** 0 shut, 1 the gate is drawn up over the lintel. `water` 0..1 is how much of that opening it fills; everything unless told otherwise. */
+  setOpen(value: number, water?: number): void
 }
 
 /** A gate held in the mouth of a stone frog; its eyes are the pulleys and turn as the gate rises. */
@@ -271,7 +271,7 @@ export function sluice({
   const sheet = shaded(new THREE.Mesh(cutout(tongue, width - 0.04, 6).rotateY(-Math.PI / 2), running(2.6, 0.42)), false)
   race.add(sheet)
   race.position.y = 0.09
-  const setOpen = (value: number): void => {
+  const setOpen = (value: number, water = 1): void => {
     const o = clamp(value, 0, 1)
     gate.position.y = 0.09 + o * (height - 0.02)
     for (const [i, eye] of eyes.entries()) eye.rotation.z = (i === 0 ? -1 : 1) * o * Math.PI * 0.5
@@ -279,8 +279,8 @@ export function sluice({
     weights.position.y = hang
     lines.scale.y = reel - hang - 0.5
     follow()
-    race.visible = o > 0.01
-    race.scale.y = Math.max(0.02, o * height)
+    race.visible = o * water > 0.01
+    race.scale.y = Math.max(0.02, o * water * height)
   }
   setOpen(0)
   const pier = (s: number): LocalSolid => ({ x: (half + post / 2 + 0.06) * s, z: 0, half: [post / 2 + 0.1, deep / 2 + 0.16], top: brow })
@@ -294,8 +294,8 @@ export interface Waterfall extends Prop {
   setFlow(value: number): void
 }
 
-/** A curtain of water pouring from the lips of a stone catfish into its own foam. */
-export function waterfall({ width = 2.4, height = 4, body = PAINT.cream }: { width?: number; height?: number; body?: string } = {}): Waterfall {
+/** A curtain of water pouring from the lips of a stone catfish, or over a plain slab where `face` is false, into its own foam. */
+export function waterfall({ width = 2.4, height = 4, body = PAINT.cream, face = true }: { width?: number; height?: number; body?: string; face?: boolean } = {}): Waterfall {
   const object = new THREE.Group()
   const half = width / 2
   const lipZ = 0.5
@@ -314,40 +314,42 @@ export function waterfall({ width = 2.4, height = 4, body = PAINT.cream }: { wid
       ],
       { sides: 10, steps: 30, side: [0, 1, 0] },
     )
-  still
-    .add(lips(height - 0.12 * s1, 0.16 * s1, lipZ - 0.12, 0), body, [0, 0, 0], [0, 0, 0], PLASTER)
-    .add(lips(height + 0.4 * s1, 0.24 * s1, lipZ - 0.02, 0.12 * s1), body, [0, 0, 0], [0, 0, 0], PLASTER)
-    .add(new THREE.BoxGeometry(width + 0.2, 0.5 * s1, 0.34), PAINT.slate, [0, height + 0.14 * s1, 0.02])
-    .add(
-      loft(
-        [
-          { at: [0, height + 0.5 * s1, lipZ - 0.1], r: 0.24 * s1, wide: (half / (0.24 * s1)) * 0.72 },
-          { at: [0, height + 0.78 * s1, 0.1], r: 0.28 * s1, wide: (half / (0.28 * s1)) * 0.92 },
-          { at: [0, height + 0.7 * s1, -0.6], r: 0.42 * s1, wide: (half / (0.42 * s1)) * 1.0 },
-        ],
-        { sides: 20, steps: 10 },
-      ),
-      body, [0, 0, 0], [0, 0, 0], PLASTER,
-    )
-  for (const s of [-1, 1]) {
-    const eye: Vec3 = [half * 0.62 * s, height + 0.94 * s1, lipZ * 0.55]
+  if (face) {
     still
-      .add(new THREE.SphereGeometry(0.2 * s1, 18, 12), PAINT.gold, eye)
-      .add(new THREE.SphereGeometry(0.11 * s1, 14, 10), PAINT.night, [eye[0], eye[1] + 0.03, eye[2] + 0.12 * s1])
+      .add(lips(height - 0.12 * s1, 0.16 * s1, lipZ - 0.12, 0), body, [0, 0, 0], [0, 0, 0], PLASTER)
+      .add(lips(height + 0.4 * s1, 0.24 * s1, lipZ - 0.02, 0.12 * s1), body, [0, 0, 0], [0, 0, 0], PLASTER)
+      .add(new THREE.BoxGeometry(width + 0.2, 0.5 * s1, 0.34), PAINT.slate, [0, height + 0.14 * s1, 0.02])
       .add(
         loft(
           [
-            { at: [s * (half + 0.05), height + 0.12, lipZ * 0.7], r: 0.07 * s1 },
-            { at: [s * (half + 0.5 * s1), height + 0.1, lipZ + 0.2], r: 0.055 * s1 },
-            { at: [s * (half + 0.62 * s1), height - 0.7 * s1, lipZ + 0.14], r: 0.04 * s1 },
-            { at: [s * (half + 0.42 * s1), height - 1.3 * s1, lipZ + 0.2], r: 0.022 * s1 },
-            { at: [s * (half + 0.56 * s1), height - 1.55 * s1, lipZ + 0.3], r: 0.01 },
+            { at: [0, height + 0.5 * s1, lipZ - 0.1], r: 0.24 * s1, wide: (half / (0.24 * s1)) * 0.72 },
+            { at: [0, height + 0.78 * s1, 0.1], r: 0.28 * s1, wide: (half / (0.28 * s1)) * 0.92 },
+            { at: [0, height + 0.7 * s1, -0.6], r: 0.42 * s1, wide: (half / (0.42 * s1)) * 1.0 },
           ],
-          { sides: 8, steps: 22, side: [0, 0, 1] },
+          { sides: 20, steps: 10 },
         ),
-        PAINT.ochre,
+        body, [0, 0, 0], [0, 0, 0], PLASTER,
       )
-  }
+    for (const s of [-1, 1]) {
+      const eye: Vec3 = [half * 0.62 * s, height + 0.94 * s1, lipZ * 0.55]
+      still
+        .add(new THREE.SphereGeometry(0.2 * s1, 18, 12), PAINT.gold, eye)
+        .add(new THREE.SphereGeometry(0.11 * s1, 14, 10), PAINT.night, [eye[0], eye[1] + 0.03, eye[2] + 0.12 * s1])
+        .add(
+          loft(
+            [
+              { at: [s * (half + 0.05), height + 0.12, lipZ * 0.7], r: 0.07 * s1 },
+              { at: [s * (half + 0.5 * s1), height + 0.1, lipZ + 0.2], r: 0.055 * s1 },
+              { at: [s * (half + 0.62 * s1), height - 0.7 * s1, lipZ + 0.14], r: 0.04 * s1 },
+              { at: [s * (half + 0.42 * s1), height - 1.3 * s1, lipZ + 0.2], r: 0.022 * s1 },
+              { at: [s * (half + 0.56 * s1), height - 1.55 * s1, lipZ + 0.3], r: 0.01 },
+            ],
+            { sides: 8, steps: 22, side: [0, 0, 1] },
+          ),
+          PAINT.ochre,
+        )
+    }
+  } else still.add(new THREE.BoxGeometry(width + 0.36, 0.16, lipZ + 0.36), body, [0, height - 0.04, lipZ / 2 - 0.12], [0, 0, 0], PLASTER)
   still.bake(object)
 
   const rng = createRng(11)
