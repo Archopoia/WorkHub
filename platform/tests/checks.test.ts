@@ -34,7 +34,7 @@ import type { Person } from '@/science/people'
 import { evaluate, half, halfOf, judge, REGISTRY } from '@/science/registry'
 import { RUNGS } from '@/science/rungs'
 import type { Study, StudyVisit } from '@/science/study'
-import { PLACES } from './fixtures/places'
+import { PLACES } from './fixtures/steadyLand'
 
 // How far a place has come is decided by people and changes with the years. Here one place stands on the first rung and all others at the bottom.
 vi.mock('@/data/evidence.json', () => ({ default: { places: [{ station: 'cistern', edition: 2, rung: 'E1' }] } }))

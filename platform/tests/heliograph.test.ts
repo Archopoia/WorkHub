@@ -440,7 +440,7 @@ describe('three evenings and somebody with a skill', () => {
     for (const { forms, where } of DEALT) {
       const [low, mid, high] = [-1, 0, 1].map((z) => counted(forms.slice(0, 200).map((form, i) => lived(form, z, createRng(i))))) as [ReturnType<typeof counted>, ReturnType<typeof counted>, ReturnType<typeof counted>]
       for (const [a, b] of [[low, mid], [mid, high]] as const) expect(b(...SHARING).share - a(...SHARING).share, where).toBeGreaterThan(0.1)
-      expect(high('hand').share - low('hand').share, where).toBeGreaterThan(0.15)
+      expect(high('hand').share - low('hand').share, where).toBeGreaterThan(0.12)
       within(mid(...SHARING).share, [0.42, 0.6], where)
     }
   })

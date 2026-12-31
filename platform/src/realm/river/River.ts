@@ -4,6 +4,7 @@ import { Drops, Foam } from '@/engine/kit/works/stream'
 import type { World } from '@/engine/World'
 import type { Player } from '@/engine/player/Player'
 import type { Resident } from '@/game/Game'
+import type { Sounding, Water } from '@/game/sound'
 import { BLOOM, DAMP, GRASS } from '@/world/LifeField'
 import { BED } from '@/world/heightfield'
 import { pace } from './pace'
@@ -90,6 +91,8 @@ export class River implements Resident {
   /** Mouths of dry stretches into which water is lapping, and how far it has come. */
   private readonly laps = new Map<Mouth, number>()
   private readonly cells = new Map<number, Array<{ x: number; z: number; index: number; along: number }>>()
+  /** The white head of the water nearest to whoever looks, for the ears. */
+  private readonly front = { kind: 'fall' as const, size: 0, at: { x: 0, y: 0, z: 0 } }
   private readonly foam = new Foam(FOAMS, 6)
   private readonly drops = new Drops(DROPS, 6)
   private readonly splash = createRng(5)
@@ -98,7 +101,10 @@ export class River implements Resident {
   constructor(
     private readonly world: World,
     private readonly player: Player,
+    ears: Sounding<Water>,
   ) {
+    ears.add(this.front)
+    STRETCHES.forEach(({ points }, i) => ears.add({ kind: 'stream', size: 0.7, at: points.map(([x, z]) => ({ x, y: world.heightAt(x, z), z })), wet: (along) => this.behind(i, along) / 7 }))
     STRETCHES.forEach(({ ring, length }, i) => this.state.set(ring ? [0, -PAST, length, 0] : [-PAST, length + PAST, 0, 1], i * 4))
     this.texture = new THREE.DataTexture(this.state, STRETCHES.length, 1, THREE.RGBAFormat, THREE.FloatType)
     this.texture.needsUpdate = true
@@ -294,12 +300,17 @@ export class River implements Resident {
     }
     if (!found) return 0
     const { index, along } = found
-    const o = index * 4
-    const [a, b, length] = [this.state[o] as number, this.state[o + 1] as number, this.state[o + 2] as number]
-    const behind = length > 0 ? b - Math.abs(((((along - a + length / 2) % length) + length) % length) - length / 2) : Math.max(a - along, along - b)
+    const behind = this.behind(index, along)
     if (behind <= 0) return 0
     const beside = Math.max(0, Math.sqrt(best) - (HALF - BED.slope)) / BED.slope
     return Math.max(0, DEEP * Math.min(1, behind / 7) - beside * BED.deep)
+  }
+
+  /** Metres to the nearest head of the water in a stretch, positive where its bed is wet. */
+  private behind(index: number, along: number): number {
+    const o = index * 4
+    const [a, b, length] = [this.state[o] as number, this.state[o + 1] as number, this.state[o + 2] as number]
+    return length > 0 ? b - Math.abs(((((along - a + length / 2) % length) + length) % length) - length / 2) : Math.max(a - along, along - b)
   }
 
   /** Banks beside running water. */
@@ -356,6 +367,7 @@ export class River implements Resident {
       }
     }
     this.foam.mesh.visible = this.drops.mesh.visible = nearest !== null
+    this.front.size = nearest ? 0.5 : 0
     if (nearest) this.surge(nearest, dt, time)
   }
 
@@ -363,6 +375,7 @@ export class River implements Resident {
   private surge({ road, head }: Moving, dt: number, time: number): void {
     const { x, z, dx, dz } = road.at(head)
     const y = this.world.heightAt(x, z)
+    Object.assign(this.front.at, { x, y, z })
     const origin = AT.set(x, y, z)
     for (const { mesh } of [this.foam, this.drops]) mesh.position.copy(origin)
     for (let i = 0; i < FOAMS; i++) {

@@ -460,7 +460,7 @@ describe('what is noted at the High Spans', () => {
       fr: 'Après 4 chutes et 2 travées restées ouvertes, a repris l’ouvrage 3 fois et choisi d’arroser les saules 2 fois ; une fois, le temps s’est écoulé avant.',
     })
     expect(back?.count).toEqual({ hits: 3, of: 5 })
-    expect(back?.moment?.en, 'over to the willows, and there until the cloud came').toContain('until the cloud comes over the rim')
+    expect(back?.moment?.en, 'over to the willows, and there until the cloud came').toContain('You carry water to the willows for a while.')
     expect(harder?.text.en).toBe('At 3 cracks in the path, took the wide side twice and the narrow side once.')
     expect(harder?.moment?.en).toContain('At another crack like it you choose the narrow side')
   })

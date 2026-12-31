@@ -114,3 +114,13 @@
   text-decoration: underline;
   padding: var(--space-2) 0;
 }
+.n-link {
+  max-width: 46rem;
+  overflow-wrap: anywhere;
+  padding: var(--space-3);
+  border: var(--line) solid var(--ink);
+}
+.m-says {
+  max-width: 46rem;
+  font-size: var(--type-lead);
+}

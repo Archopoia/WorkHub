@@ -117,16 +117,19 @@ function mishear(rng: Rng, s: Sketch): boolean {
 }
 
 /** Hangs one misunderstanding on a bed that has none yet. */
-function plant(rng: Rng, { plan, needs, idle, slept, fails, finds, taken }: Sketch, lapse: Lapse): void {
+function plant(rng: Rng, { plan, needs, idle, slept, fails, finds, taken, wrong }: Sketch, lapse: Lapse): void {
   const here = lapse === plan.here
   const bed = here ? plan.right : rng.pick(BEDS.filter((b) => b !== plan.right && !taken.has(b)))
   taken.add(bed)
   const own = finds.filter((f) => f.bed === bed && needs.includes(f.matter))
-  const add = (matter: Matter, so: boolean): void => void finds.push({ by: rng.pick(slept[bed]), bed, matter, lapse, so })
   const decides = here === (plan.family === 1)
   if (decides) rng.pick(own).lapse = lapse
-  else if (lapse === 'quiet') add(rng.pick(idle), true)
-  else add(fails[bed] ?? rng.pick(needs), false)
+  else {
+    const by = rng.pick(slept[bed])
+    // Whoever hangs out something by mistake never brings the same thing out of a sack, or it would come out for nobody.
+    if (lapse === 'quiet') finds.push({ by, bed, matter: rng.pick(idle.filter((m) => wrong?.by !== by || wrong.hangs !== m)), lapse, so: true })
+    else finds.push({ by, bed, matter: fails[bed] ?? rng.pick(needs), lapse, so: false })
+  }
 }
 
 /** Fills every sack with things that concern nobody tonight, so that how much somebody brings says nothing. */

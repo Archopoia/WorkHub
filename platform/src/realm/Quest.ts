@@ -1,14 +1,16 @@
 import * as THREE from 'three'
 import type { Waypoint } from '@/engine/player/Guide'
-import type { Scene, StageRunner } from '@/game/StageRunner'
+import type { Scene, StageRunner, StationRecord } from '@/game/StageRunner'
 import { isSceneLeft } from '@/game/Clockwork'
-import type { SceneContext } from '@/game/stage'
+import type { SceneContext, Tale } from '@/game/stage'
 import { said } from '@/core/schema'
 import { choose, reusable, reuse, settlePlot, settleStop, takeUp, type NextStop, type Reusable } from '@/journey/candidacy'
 import { candidacyOf, keepVisit, termsFor, type Terms } from '@/journey/ledger'
 import type { Candidacy, Journey } from '@/journey/model'
 import type { Leg } from '@/quests/model'
+import type { Reading, StationId } from '@/science/evidence'
 import { station } from '@/stations'
+import { isBuilt } from '@/stations/common'
 import { atmosphereOf, facing, type Hour } from '@/world/atmosphere'
 import { ringOf, spot } from '@/world/land'
 import { siteOf, wet, type Road, type Standing } from './chart'
@@ -32,10 +34,22 @@ export interface Diary {
   now(): string
 }
 
+/** A place whose landscape does not stand yet, with everything it takes to cross it on paper. */
+export interface OnPaper {
+  station: StationId
+  leg: Leg
+  tale: Tale
+  terms: Terms
+  /** Has the visit confirmed by somebody else while it is being played. */
+  watch(actions: () => readonly unknown[]): () => void
+}
+
 /** What a road asks of whoever shows it. */
 export interface Outside {
   /** An earlier visit could answer for this place. The person decides; nothing is sent unless they say so. */
   onGate(offer: Reusable): Promise<boolean>
+  /** The traveller stands before a place without a landscape. It is played on paper, with the same tasks and the same rules. */
+  onPaper(place: OnPaper): Promise<{ record: StationRecord; reading: Reading }>
   /** Supper is over: what is left is a page. */
   onHome(application: string): void
 }
@@ -274,15 +288,19 @@ export class Quest {
   /** Builds the place that comes next, so that it can be seen from afar. */
   private async prepare({ stop, leg, index }: NextStop): Promise<void> {
     const { realm, road, diary } = this
-    const { house, job } = road
     this.terms = termsFor(diary.journey(), stop.station, leg.deal, diary.now())
-    const act = index === 0 ? 'first' : index === road.spots.length - 1 ? 'last' : 'middle'
-    const own = { en: house.name, fr: house.name }
-    const role = { en: said(job.title, 'en'), fr: said(job.title, 'fr') }
     const last = this.runner
-    this.runner = await realm.game.raise(station(stop.station), this.site(road.spots[index] as string), leg.deal, { house: own, role, act, seed: leg.deal.seed }, { known: this.terms.known })
+    const place = station(stop.station)
+    this.runner = isBuilt(place) ? await realm.game.raise(place, this.site(road.spots[index] as string), leg.deal, this.tale(index, leg), { known: this.terms.known }) : null
     if (this.before) realm.game.lower(this.before)
     this.before = last
+  }
+
+  /** What is told of the work at a place on this road. */
+  private tale(index: number, leg: Leg): Tale {
+    const { house, job } = this.road
+    const act = index === 0 ? 'first' : index === this.road.spots.length - 1 ? 'last' : 'middle'
+    return { house: { en: house.name, fr: house.name }, role: { en: said(job.title, 'en'), fr: said(job.title, 'fr') }, act, seed: leg.deal.seed }
   }
 
   /** From the cloth at the way in until the last gesture of a place. */
@@ -293,7 +311,6 @@ export class Quest {
     const id = road.spots[index] as string
     const site = this.site(id)
     const runner = this.runner
-    if (!runner) throw new Error('a place has to be built before it can be entered')
     await ctx.story.until(() => this.inside(id))
     // Everything that belongs to the road stays outside, and the light is the same for whoever comes here.
     const over = crossing(id, road.course.arms[road.course.spots.indexOf(id) - 1] as Road['course']['arms'][number])
@@ -306,15 +323,16 @@ export class Quest {
     const offer = reusable(diary.journey(), application, diary.now())
     if (offer && (await this.outside.onGate(offer))) {
       await diary.change((j) => reuse(j, application, offer.visit.id, diary.now()))
-      runner.awake()
+      runner?.awake()
       return
     }
     const terms = termsFor(diary.journey(), stop.station, leg.deal, diary.now())
     this.terms = terms
     this.playing = true
-    const stopWatching = diary.watch(this.candidacy, leg, () => runner.report().record.actions)
+    // On paper it is the page that knows what has been done so far.
+    const stopWatching = runner ? diary.watch(this.candidacy, leg, () => runner.report().record.actions) : () => {}
     try {
-      const { record, reading } = await runner.run(terms)
+      const { record, reading } = runner ? await runner.run(terms) : await this.outside.onPaper({ station: stop.station, leg, terms, tale: this.tale(index, leg), watch: (actions) => diary.watch(this.candidacy, leg, actions) })
       await diary.change((j) => {
         const kept = keepVisit(j, record, reading, 'apply', application)
         const made = kept.visits.find((v) => v.startedOn === record.at && v.station === record.station)

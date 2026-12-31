@@ -375,25 +375,25 @@
   "observable": "heliograph.draw",
   "source": "simulated",
   "n": 1200,
-  "slope": 0.9,
+  "slope": 0.902,
   "difficulty": [
    0.361,
-   0.503,
-   1.008,
-   0.897,
-   1.748,
-   1.936
+   0.465,
+   1.124,
+   0.921,
+   1.625,
+   1.836
   ],
   "probe": {
    "n": 60,
-   "slope": 1.189,
+   "slope": 1.13,
    "difficulty": [
-    0.572,
-    0.816,
-    0.627,
-    -0.214,
-    1.61,
-    1.305
+    0.898,
+    0.934,
+    0.431,
+    -0.48,
+    1.6,
+    1.321
    ]
   }
  },
@@ -401,23 +401,23 @@
   "observable": "heliograph.mend",
   "source": "simulated",
   "n": 1200,
-  "slope": 1.368,
+  "slope": 1.325,
   "difficulty": [
-   -0.573,
-   0.663,
-   0.449,
-   0.538,
-   0.657
+   -0.637,
+   0.475,
+   0.617,
+   0.311,
+   0.561
   ],
   "probe": {
    "n": 60,
-   "slope": 1.323,
+   "slope": 1.276,
    "difficulty": [
-    -0.437,
-    0.138,
-    0.573,
-    0.639,
-    0.577
+    -0.61,
+    -0.03,
+    0.311,
+    0.161,
+    0.175
    ]
   }
  },
@@ -425,15 +425,15 @@
   "observable": "heliograph.tell",
   "source": "simulated",
   "n": 1200,
-  "slope": 1.253,
+  "slope": 1.275,
   "difficulty": [
-   0.108
+   0.122
   ],
   "probe": {
    "n": 60,
-   "slope": 1.573,
+   "slope": 1.576,
    "difficulty": [
-    0.375
+    0.417
    ]
   }
  },
@@ -441,21 +441,21 @@
   "observable": "heliograph.hand",
   "source": "simulated",
   "n": 1200,
-  "slope": 0.997,
+  "slope": 0.971,
   "difficulty": [
-   -1.295,
-   -0.061,
-   -1.502,
-   -0.206
+   -1.343,
+   -0.062,
+   -1.509,
+   -0.303
   ],
   "probe": {
    "n": 60,
-   "slope": 1.004,
+   "slope": 1.132,
    "difficulty": [
-    -1.396,
-    -0.426,
-    -1.388,
-    0.139
+    -1.297,
+    -0.707,
+    -1.447,
+    0.289
    ]
   }
  },
@@ -463,15 +463,15 @@
   "observable": "heliograph.weigh",
   "source": "simulated",
   "n": 1200,
-  "slope": 1.323,
+  "slope": 1.355,
   "difficulty": [
-   -0.302
+   -0.301
   ],
   "probe": {
    "n": 60,
-   "slope": 1.734,
+   "slope": 1.772,
    "difficulty": [
-    -0.5
+    -0.31
    ]
   }
  },

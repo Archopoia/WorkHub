@@ -5,6 +5,7 @@ import { TRAVELLER } from '@/engine/figure/look'
 import { FIRST_MOUNT } from '@/engine/player/Mount'
 import { World } from '@/engine/World'
 import { Game } from '@/game/Game'
+import { SoundBoard } from '@/game/SoundBoard'
 import { hud, setHud } from '@/game/hud'
 import { PilotHands } from '@/game/pilot'
 import { settings } from '@/game/settings'
@@ -59,7 +60,9 @@ const baked = await bakeWorld({
   ],
 })
 const world = new World(baked, DOMAINS.map((d) => d.color))
-const game = new Game({ canvas, world, look: { figure: TRAVELLER, mount: FIRST_MOUNT }, keepPicture: true })
+const sound = q.has('live') ? new SoundBoard() : null
+void sound?.prepare()
+const game = new Game({ canvas, world, look: { figure: TRAVELLER, mount: FIRST_MOUNT }, keepPicture: true, ...(sound ? { sound } : {}) })
 game.setAir(facing(atmosphereOf((q.get('hour') as Hour | null) ?? 'noon', null), angle), 0)
 const fit = (): void => game.resize(window.innerWidth, window.innerHeight)
 window.addEventListener('resize', fit)

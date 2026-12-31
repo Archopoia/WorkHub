@@ -408,8 +408,8 @@ describe('the record', () => {
     const form: Form = { ...CAMP, family: 1 }
     const [hands, order] = read(form, visit(form, () => true, never)).facts
     expect([hands?.tone, order?.tone]).toEqual(['open', 'open'])
-    expect(hands?.moment?.en).toBe('Somebody under a lamp is carrying a mattress, and cannot see the way. They wave a foot and call. A sheet on a line hides the path. You haul the trunk away. Behind the sheet the trunk was not in the way.')
-    expect(hands?.moment?.fr).toBe('Sous une lampe, quelqu’un porte un matelas, sans rien voir du chemin. Cette personne agite un pied et appelle. Un drap tendu cache le chemin. Vous tirez la malle plus loin. Derrière le drap, la malle ne gênait pas.')
+    expect(hands?.moment?.en).toBe('Somebody under a lamp is carrying a mattress, and cannot see where they are going. They wave a foot and call. A sheet on a line hides the path and a trunk. You haul the trunk away. It had stood beside the path.')
+    expect(hands?.moment?.fr).toBe('Sous une lampe, quelqu’un porte un matelas, sans rien voir devant soi. Cette personne agite un pied et appelle. Un drap tendu cache le chemin et une malle. Vous tirez la malle à l’écart. Elle était à côté du chemin.')
     expect(order?.moment?.en).toBe('Near one of the lamps a jar lies on its side and runs out into the sand. Nobody says a word about it. You leave it as it is.')
     // Eight people and eight things. Those dealt with as they should be hold the washing line and are jars, the others the boat and rugs.
     const met = (right: number): Met[] => Array.from({ length: 8 }, (_, i) => ({ ...somebody(i < right ? 0 : 1, true, 'open'), hand: i < right, asked: false, looked: false }))

@@ -108,6 +108,7 @@ const quest = q.has('quest')
           notes.push(`${game.clock.time.toFixed(1)} second gate: ${says.en}`)
           return q.has('known')
         },
+        onPaper: ({ station }) => Promise.reject(new Error(`${station} has no landscape yet`)),
         onHome: (application) => {
           home = application
           status = 'home'

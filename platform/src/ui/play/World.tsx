@@ -8,8 +8,11 @@ import type { Reusable } from '@/journey/candidacy'
 import { newJourney } from '@/journey/journey'
 import { FIRST_OUTFIT, outfitLook } from '@/journey/wardrobe'
 import { atlasFor, chart } from '@/realm/chart'
-import { Quest } from '@/realm/Quest'
+import type { StationRecord } from '@/game/StageRunner'
+import { Quest, type OnPaper } from '@/realm/Quest'
 import { Realm } from '@/realm/Realm'
+import type { Reading } from '@/science/evidence'
+import { station } from '@/stations'
 import { boardStore } from '@/store/board'
 import { journeyStore } from '@/store/journey'
 import { mailbox } from '@/store/mailbox'
@@ -20,6 +23,7 @@ import { go, href } from '../kit/address'
 import { Button } from '../kit/Button'
 import { Dialog } from '../kit/Dialog'
 import { useWords } from '../kit/words'
+import { PlainVisit } from '../plain/PlainVisit'
 import { Beginning } from './Beginning'
 import { useStill } from './hooks'
 import { Lost, type Loss } from './Lost'
@@ -28,7 +32,7 @@ import { PlayHud } from './PlayHud'
 import { Waiting } from './Waiting'
 
 const GATE = {
-  title: { en: 'You have been here before', fr: 'Vous êtes déjà venu·e ici' },
+  title: { en: 'You have been here before', fr: 'Vous connaissez déjà ce lieu' },
   open: { en: 'Open the gate', fr: 'Ouvrir la vanne' },
   play: { en: 'Leave it closed and play', fr: 'La laisser fermée et jouer' },
 } satisfies Record<string, Text>
@@ -39,11 +43,14 @@ let land: { done: number; heard: Set<(done: number) => void>; baked: Promise<Bak
 function bakeOnce(heard: (done: number) => void): { baked: Promise<BakedWorld>; leave(): void } {
   if (!land) {
     const ears = new Set<(done: number) => void>()
-    const baking = { done: 0, heard: ears, baked: bakeWorld(LAND, (done) => {
-      baking.done = done
+    // The first report can come before bakeWorld has returned.
+    let far = 0
+    const baked = bakeWorld(LAND, (done) => {
+      far = done
+      if (land) land.done = done
       for (const ear of ears) ear(done)
-    }) }
-    land = baking
+    })
+    land = { done: far, heard: ears, baked }
   }
   const { heard: ears, baked, done } = land
   ears.add(heard)
@@ -60,7 +67,7 @@ interface Opened {
 }
 
 /** What lies over the world. */
-type Cover = { kind: 'pause' } | { kind: 'gate'; offer: Reusable; answer(open: boolean): void }
+type Cover = { kind: 'pause' } | { kind: 'gate'; offer: Reusable; answer(open: boolean): void } | { kind: 'paper'; place: OnPaper; answer(record: StationRecord, reading: Reading): void }
 
 /**
  * '/play': the world. This is the only page of the platform that brings three.js along. It reads
@@ -92,6 +99,7 @@ export default function World(): React.ReactElement {
       const candidacies = journeyStore.getState().journey?.candidacies ?? []
       const { open } = boardStore.getState()
       const sound = new SoundBoard()
+      void sound.prepare()
       const realm = new Realm({
         canvas: place, baked, sound, chart: chart(candidacies, open, atlasFor(candidacies, open)), look: { figure: outfitLook(journeyStore.getState().journey?.outfit ?? FIRST_OUTFIT), mount: FIRST_MOUNT },
         onJob: (id) => go(href('/job/:id', { id })),
@@ -121,6 +129,16 @@ export default function World(): React.ReactElement {
                   },
                 })
               }),
+            onPaper: (paper) =>
+              new Promise((resolve) => {
+                setCover({
+                  kind: 'paper', place: paper,
+                  answer: (record, reading) => {
+                    setCover(null)
+                    resolve({ record, reading })
+                  },
+                })
+              }),
             onHome: (application) => go(href('/apply/:application', { application })),
           },
         )
@@ -136,7 +154,6 @@ export default function World(): React.ReactElement {
       setHud({ mode: 'play' })
       setOpened(world)
       game.start()
-      void sound.prepare()
       void world.quest?.run()
     })()
     window.addEventListener('resize', fit)
@@ -150,6 +167,11 @@ export default function World(): React.ReactElement {
       setOpened(null)
     }
   }, [loss, round])
+
+  // Until the first questions are answered nobody is at the controls, and nothing may happen without them.
+  useEffect(() => {
+    if (opened && !asked) opened.realm.game.paused = true
+  }, [opened, asked])
 
   const application = opened?.realm.chart.travelled?.candidacy?.id
   const pages = (): void => go(application ? href('/apply/:application', { application }) : href('/jobs'))
@@ -182,7 +204,12 @@ function Over({ opened: { realm, quest }, cover, onCover, onPages, onLeave, hasP
   const runner = quest?.playing ? quest.runner : null
   return (
     <>
-      <PlayHud anchors={game.anchors} input={game.input} onPause={() => onCover({ kind: 'pause' })} />
+      {cover?.kind !== 'paper' && <PlayHud anchors={game.anchors} input={game.input} onPause={() => onCover({ kind: 'pause' })} />}
+      {cover?.kind === 'paper' && (
+        <div className="play-paper">
+          <PlainVisit station={station(cover.place.station)} deal={cover.place.leg.deal} tale={cover.place.tale} familiar={cover.place.terms.familiar} counts={cover.place.terms.counts} known={cover.place.terms.known} watch={cover.place.watch} onDone={cover.answer} />
+        </div>
+      )}
       {cover?.kind === 'pause' && (
         <PausePage station={runner?.station ?? null} family={runner?.deal.family ?? 0} counted={runner?.noting === true && quest?.terms?.counts === true} onResume={() => onCover(null)} onPlain={hasPages ? onPages : null} onLeave={onLeave} />
       )}

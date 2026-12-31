@@ -267,3 +267,15 @@ html:has(.play) {
     transform-origin: bottom right;
   }
 }
+
+/* A place without a landscape is a sheet of paper over the world. */
+.play-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper, #fbf6ea);
+  user-select: text;
+  -webkit-user-select: text;
+}

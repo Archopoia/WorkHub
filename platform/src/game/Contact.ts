@@ -32,13 +32,13 @@ export class Contact implements Feel {
       if (alive < 0.5) this.dust.puff(p, 0.06 + weight * 0.55)
       else if (this.world.life.at(p.x, p.z, BLOOM) > 0.5) this.dust.puff(p, weight * 0.4, PAINT.rose)
     }
-    this.sound().play(`contact-${stuff}`, { x: at.x, z: at.z, strength: weight })
+    this.sound().play(`contact-${stuff}`, { x: at.x, y: at.y, z: at.z, strength: weight })
     const far = at.distanceTo(this.ear)
     if (weight > 0.2 && far < FELT) this.rig.kick(weight * (1 - far / FELT))
   }
 
   hear(name: string, at: THREE.Vector3, strength = 1): void {
-    this.sound().play(name, { x: at.x, z: at.z, strength })
+    this.sound().play(name, { x: at.x, y: at.y, z: at.z, strength })
   }
 
   frame(dt: number): void {

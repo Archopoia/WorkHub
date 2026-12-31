@@ -335,15 +335,15 @@ describe('a visit worked out by hand', () => {
     expect(facts.map(({ id, facet, count, tone, text }) => ({ id, facet, count, tone, text }))).toEqual([
       {
         id: 'herald.matters', facet: 'briefing', count: { hits: 9, of: 10 }, tone: 'strong',
-        text: { en: 'Prepared 9 of 10 places on a road the way the people coming after needed them: 1 thing too many, nothing missing.', fr: 'A préparé 9 endroits d’une route sur 10 selon les besoins des gens qui passaient ensuite : 1 chose en trop, rien qui manque.' },
+        text: { en: 'At 9 of 10 places on a road, left what the people coming after needed there, and nothing else: 1 thing too many, nothing missing.', fr: 'Sur une route, à 9 endroits sur 10, a laissé ce dont les gens qui passaient ensuite avaient besoin, et rien d’autre : 1 chose en trop, rien ne manque.' },
       },
       {
         id: 'herald.source', facet: 'sharing', count: { hits: 3, of: 5 }, tone: 'plain',
-        text: { en: 'At 3 of 5 places known only from hearsay, first asked the person it had happened to.', fr: 'Pour 3 endroits sur 5, connus seulement par ouï-dire, a d’abord interrogé la personne à qui c’était arrivé.' },
+        text: { en: 'For 3 of 5 things left at places known only from hearsay, first asked the person it had happened to.', fr: 'Pour 3 choses sur les 5 laissées à des endroits connus seulement par ouï-dire, a d’abord interrogé la personne à qui c’était arrivé.' },
       },
       {
         id: 'herald.exact', facet: 'precision', count: { hits: 2, of: 3 }, tone: 'plain',
-        text: { en: 'Laid 2 of 3 things exactly at the spot that had been shown.', fr: 'A posé 2 choses sur 3 exactement à l’endroit qu’on avait montré.' },
+        text: { en: 'Of 3 things whose spot was shown, laid 2 exactly there.', fr: 'Sur 3 choses dont l’endroit a été montré, en a posé 2 exactement là.' },
       },
     ])
     expect(measures).toMatchObject({ 'ledge1.lookedFirst': 1, 'ledge2.lookedFirst': 0, 'ledge1.tooMany': 1, 'ledge2.tooMany': 0, 'ledge1.missing': 0, 'ledge2.missing': 0, 'ledge1.again': 0 })
@@ -354,8 +354,8 @@ describe('a visit worked out by hand', () => {
     const { facts } = read(ROAD, [...lowest, ...middle, { do: 'climb', ledge: 2 }, { do: 'greet' }, { do: 'call' }])
     expect(facts.map((f) => f.moment?.en)).toEqual([
       // The lantern hangs beside the wrong crack, so of the two things that changed when the family got up the dishes are told.
-      'Beside a family stands a tall stack of dishes. When they get up to leave along a cliff path, it goes back on the shelf. On the way, one awning hangs so low that it empties its sand on everything tall. A pole could lift it. You leave it at the wall.',
-      'Somebody tells you out of which hole in the wall a donkey bit into a hat. You take their word for it, and there you leave a bunch of carrots. The person it happened to sits further along, with a bitten straw hat.',
+      'A family sits beside a cliff path, and next to them stands a tall stack of dishes. When everybody gets up to leave, the stack goes back on its shelf. On that path, one of several awnings hangs so low that it empties its sand on everything tall. A pole could lift it. You leave the pole at the wall.',
+      'Somebody tells you out of which hole in the wall a donkey bit into a hat, and is quite certain of it. You leave a bunch of carrots where the story was told, and ask nobody else. The person it happened to sits further along, with a bitten straw hat.',
       'In front of you, one of several slabs tips, and swings back. You lay an old door over that slab.',
     ])
   })

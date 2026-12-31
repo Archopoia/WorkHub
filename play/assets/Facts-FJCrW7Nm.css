@@ -1,0 +1,1 @@
+.k-facts>div{gap:0 var(--space-4);border-top:var(--line-hair) solid var(--ink-far);grid-template-columns:minmax(7rem,11rem) minmax(0,1fr);padding:.45rem 0;display:grid}.k-facts>div:first-child{border-top:0}.k-facts dt{color:var(--ink-soft)}.k-facts dd{margin:0;font-weight:600}@media (max-width:30rem){.k-facts>div{grid-template-columns:minmax(0,1fr)}}

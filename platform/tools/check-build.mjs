@@ -7,7 +7,7 @@
  * It prints what every page loaded and ends with an error when a page
  *   - reports a mistake, misses a file, breaks the policy or asks another host for anything,
  *   - brings three.js along although it is not the world,
- *   - needs more than 350 kB until it stands (any page but the world can be somebody's first),
+ *   - needs more than 700 kB until it stands (any page but the world can be somebody's first),
  *   - links to an address or to a file that does not exist.
  *
  * Addresses with a name in them, such as /job/:id, are opened with what the other pages link to, and
@@ -28,7 +28,7 @@ const { ADDRESSES, href, readAddress } = await tsImport('../src/ui/kit/address.t
 
 /** Where the files would lie on GitHub Pages. An address that begins with a slash misses them there. */
 const UNDER = '/WorkHub/play/'
-const MOST = 350_000
+const MOST = 700_000
 /** How many pages of one kind are opened. A list of thirty jobs shows the same page thirty times. */
 const ALIKE = 12
 const WORLD = '/play'

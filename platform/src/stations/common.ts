@@ -2,6 +2,7 @@ import type { Rng } from '@/core/rng'
 import type { Count, Fact, Grasp, Observable, Reading, RecordFlag } from '@/science/evidence'
 import { logistic } from '@/science/gaussian'
 import type { Presence } from '@/science/people'
+import type { Station } from './contract'
 
 /** How a share of successes is told: something to be proud of, something to talk about, or neither. */
 export function toneOf(share: number, strong = 0.75, open = 0.45): Fact['tone'] {
@@ -50,6 +51,9 @@ export function does(who: Presence, o: Observable, rng: Rng, level = 1): boolean
 export function notBuilt(): Promise<never> {
   return Promise.reject(new Error('The landscape of this place is not built yet.'))
 }
+
+/** Whether one can walk into a place, or only cross it on paper. */
+export const isBuilt = (place: Pick<Station, 'stage'>): boolean => place.stage !== notBuilt
 
 /** The remark for a visit that ended early, in the words of the place. */
 export function leftEarly(en: string, fr: string): RecordFlag {

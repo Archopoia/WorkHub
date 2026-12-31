@@ -76,7 +76,7 @@ export class Realm {
     this.world = new World(baked, DOMAINS.map((d) => d.color))
     this.game = new Game({ canvas, world: this.world, look, keepPicture, ...(sound ? { sound } : {}) })
     const { game, world } = this
-    this.river = new River(world, game.player)
+    this.river = new River(world, game.player, game.sound.waters)
     this.nature = new Nature(world, game.rig.camera, (x, z) => this.taken(x, z))
     game.settle(this.river)
     game.settle(this.nature)

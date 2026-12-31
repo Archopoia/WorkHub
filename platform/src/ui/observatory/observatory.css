@@ -1,0 +1,20 @@
+.o-shelf {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.o-shelf p {
+  max-width: 68ch;
+}
+
+.o-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.o-seal {
+  overflow-wrap: anywhere;
+}

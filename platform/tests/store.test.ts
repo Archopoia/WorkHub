@@ -885,7 +885,7 @@ describe('an application and its answer', () => {
     const asked = vi.fn(() => Promise.reject(new Error('an example asks nobody')))
     vi.stubGlobal('fetch', asked)
     const device = new Browser().window(new Mailbox('http://mailbox.example/api/'))
-    const [offer] = exampleOffers(catalogue(), new Date().toISOString())
+    const [offer] = exampleOffers(catalogue().filter((p) => p.station === 'cistern'), new Date().toISOString())
     if (!offer) throw new Error('there is no example')
     const id = await apply(offer, device)
     const { way, say, file } = await sendApplication(id, device)

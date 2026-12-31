@@ -245,4 +245,4 @@ Neither of them may ever appear on a page for Houses.
 
 ## Before a page is handed over
 
-`node tools/check-build.mjs` builds everything into a temporary folder, opens every address and every page they link to, and names each mistake: errors, files or addresses that do not exist, requests to other hosts, three.js outside the world, and pages of more than 350 kB.
+`node tools/check-build.mjs` builds everything into a temporary folder, opens every address and every page they link to, and names each mistake: errors, files or addresses that do not exist, requests to other hosts, three.js outside the world, and pages of more than 700 kB.

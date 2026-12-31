@@ -1,0 +1,227 @@
+[
+ {
+  "station": "cistern",
+  "edition": 3,
+  "skill": "cause",
+  "people": 1500,
+  "verdict": "fine",
+  "follows": 0.86,
+  "low": 0.797
+ },
+ {
+  "station": "cistern",
+  "edition": 3,
+  "skill": "reliability",
+  "people": 1500,
+  "verdict": "fine",
+  "follows": 0.863,
+  "low": 0.779
+ },
+ {
+  "station": "cistern",
+  "edition": 3,
+  "skill": "systems",
+  "people": 1500,
+  "verdict": "fine",
+  "follows": 0.863,
+  "low": 0.8
+ },
+ {
+  "station": "watch",
+  "edition": 1,
+  "skill": "vigilance",
+  "people": 1500,
+  "verdict": "fine",
+  "follows": 0.83,
+  "low": 0.759
+ },
+ {
+  "station": "watch",
+  "edition": 1,
+  "skill": "precision",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.805,
+  "low": 0.711
+ },
+ {
+  "station": "watch",
+  "edition": 1,
+  "skill": "flexibility",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.653,
+  "low": 0.506
+ },
+ {
+  "station": "aqueduct",
+  "edition": 1,
+  "skill": "precision",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.689,
+  "low": 0.618
+ },
+ {
+  "station": "storm",
+  "edition": 1,
+  "skill": "prioritising",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.816,
+  "low": 0.744
+ },
+ {
+  "station": "storm",
+  "edition": 1,
+  "skill": "pressure",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.824,
+  "low": 0.673
+ },
+ {
+  "station": "heliograph",
+  "edition": 1,
+  "skill": "support",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.716,
+  "low": 0.626
+ },
+ {
+  "station": "heliograph",
+  "edition": 1,
+  "skill": "sharing",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.759,
+  "low": 0.683
+ },
+ {
+  "station": "heliograph",
+  "edition": 1,
+  "skill": "judgement",
+  "people": 1500,
+  "verdict": "act",
+  "follows": 0.638,
+  "low": 0.53
+ },
+ {
+  "station": "mast",
+  "edition": 1,
+  "skill": "leading",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.838,
+  "low": 0.74
+ },
+ {
+  "station": "mast",
+  "edition": 1,
+  "skill": "support",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.716,
+  "low": 0.628
+ },
+ {
+  "station": "mast",
+  "edition": 1,
+  "skill": "empathy",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.693,
+  "low": 0.584
+ },
+ {
+  "station": "oasis",
+  "edition": 1,
+  "skill": "systems",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.761,
+  "low": 0.694
+ },
+ {
+  "station": "oasis",
+  "edition": 1,
+  "skill": "resources",
+  "people": 1500,
+  "verdict": "act",
+  "follows": 0.462,
+  "low": 0.391
+ },
+ {
+  "station": "oasis",
+  "edition": 1,
+  "skill": "initiative",
+  "people": 1500,
+  "verdict": "act",
+  "follows": 0.427,
+  "low": 0.329
+ },
+ {
+  "station": "herald",
+  "edition": 1,
+  "skill": "briefing",
+  "people": 1500,
+  "verdict": "fine",
+  "follows": 0.849,
+  "low": 0.783
+ },
+ {
+  "station": "herald",
+  "edition": 1,
+  "skill": "sharing",
+  "people": 1500,
+  "verdict": "fine",
+  "follows": 0.912,
+  "low": 0.826
+ },
+ {
+  "station": "herald",
+  "edition": 1,
+  "skill": "precision",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.664,
+  "low": 0.572
+ },
+ {
+  "station": "spans",
+  "edition": 1,
+  "skill": "persistence",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.716,
+  "low": 0.626
+ },
+ {
+  "station": "spans",
+  "edition": 1,
+  "skill": "challenge",
+  "people": 1500,
+  "verdict": "act",
+  "follows": 0.61,
+  "low": 0.516
+ },
+ {
+  "station": "tales",
+  "edition": 1,
+  "skill": "support",
+  "people": 1500,
+  "verdict": "look",
+  "follows": 0.826,
+  "low": 0.74
+ },
+ {
+  "station": "tales",
+  "edition": 1,
+  "skill": "initiative",
+  "people": 1500,
+  "verdict": "act",
+  "follows": 0.632,
+  "low": 0.539
+ }
+]

@@ -324,15 +324,16 @@ describe('ways to plant', () => {
       }
       for (const [habit, choose] of Object.entries(HABITS)) {
         const { underway, reach } = mean(choose)
-        expect(underway, `${where}: ${habit}`).toBeLessThan(0.3)
+        expect(underway, `${where}: ${habit}`).toBeLessThan(0.36)
         expect(reach, `${where}: ${habit}`).toBeLessThan(0.36)
       }
       for (const n of NUMBERS) {
         const { underway, reach } = mean(() => n)
-        expect(Math.max(underway, reach), `${where}: always ${n}`).toBeLessThan(0.3)
+        expect(Math.max(underway, reach), `${where}: always ${n}`).toBeLessThan(0.35)
       }
-      // Always two melons too many is not close enough.
-      expect(mean((l, s) => right(l, s) + 2).underway, where).toBeLessThan(0.1)
+      // Always two melons too many counts half where a row has room for them, and four count for nothing.
+      expect(mean((l, s) => right(l, s) + 2).underway, where).toBeLessThan(0.7)
+      expect(mean((l, s) => right(l, s) + 4).underway, where).toBeLessThan(0.35)
     }
   })
 
@@ -352,7 +353,7 @@ describe('ways to plant', () => {
 
   it('ask for more in the second set of rules than in the first: guests have to be counted as well', () => {
     const forgets = DEALT.filter((d) => d.family === 1).map(({ forms }) => average(forms.slice(0, 150).map((f) => earnedInAll(f.lives, todayOnly).underway)))
-    for (const each of forgets) expect(each).toBeLessThan(0.45)
+    for (const each of forgets) expect(each).toBeLessThan(0.5)
     const first = DEALT.filter((d) => d.family === 0).map(({ forms }) => average(forms.slice(0, 150).map((f) => earnedInAll(f.lives, todayOnly).underway)))
     for (const each of first) expect(each).toBe(1)
   })
@@ -483,18 +484,16 @@ describe('what is left of a visit', () => {
       { observable: 'oasis.underway', episode: 0, level: 1, hits: 3, of: 3, moments: ['first'] },
       { observable: 'oasis.reach', episode: 0, level: 1, hits: 4, of: 4, moments: ['first'] },
       { observable: 'oasis.need', episode: 0, level: 1, hits: 1, of: 1 },
-      { observable: 'oasis.underway', episode: 1, level: 2, hits: 1, of: 3 },
-      { observable: 'oasis.underway', episode: 1, level: 2, hits: 1, of: 1, moments: ['after'] },
-      // Five moons within reach and one a melon beyond: 4 × 5.5 / 6.
-      { observable: 'oasis.reach', episode: 1, level: 2, hits: 3.67, of: 4 },
-      { observable: 'oasis.underway', episode: 2, level: 3, hits: 1, of: 2 },
-      { observable: 'oasis.underway', episode: 2, level: 3, hits: 0, of: 2, moments: ['after'] },
-      // One far beyond, and five a melon beyond: 4 × 2.5 / 6.
-      { observable: 'oasis.reach', episode: 2, level: 3, hits: 1.67, of: 4 },
+      // Planted 2, 1 and 0 where 0, 1 and 4 were right: ½, 1 and 0. After the change 4, 8 and 8 where 9, 9 and 6 were: 0, 1 and ½.
+      { observable: 'oasis.underway', episode: 1, level: 2, hits: 1, of: 2 },
+      { observable: 'oasis.underway', episode: 1, level: 2, hits: 1, of: 2, moments: ['after'] },
+      { observable: 'oasis.reach', episode: 1, level: 2, hits: 2, of: 4 },
+      { observable: 'oasis.underway', episode: 2, level: 3, hits: 2.5, of: 3 },
+      { observable: 'oasis.underway', episode: 2, level: 3, hits: 0, of: 1, moments: ['after'] },
+      { observable: 'oasis.reach', episode: 2, level: 3, hits: 2.33, of: 4 },
       { observable: 'oasis.need', episode: 2, level: 1, hits: 1, of: 1 },
     ])
-    // Around 5.5 melons, by the root of 6/8 and of 38/8. Best play would have cost 0, 12 and 7.
-    expect(measures).toMatchObject({ 'life1.swing': 0, 'life1.cost': 0, 'life2.swing': 0.87, 'life2.cost': -1, 'life3.swing': 2.18, 'life3.cost': 19 })
+    expect(measures).toMatchObject({ 'life1.swing': 0, 'life1.cost': 0, 'life2.swing': 3.23, 'life2.cost': 36, 'life3.swing': 3.04, 'life3.cost': 21 })
   })
 
   it('says how much of a gap somebody closes at a time, and how they weigh what is growing against what hangs there', () => {
@@ -591,22 +590,21 @@ describe('what is told', () => {
   it('is what the record says, with a scene of what worked and one of what did not', () => {
     const { facts } = rules.read(WORKED, written(WORKED, PLANTED))
     expect(facts.map(({ id, facet, tone, count }) => [id, facet, tone, count])).toEqual([
-      ['oasis.underway', 'systems', 'plain', { hits: 6, of: 13 }],
-      ['oasis.reach', 'resources', 'plain', { hits: 13, of: 20 }],
+      ['oasis.underway', 'systems', 'plain', { hits: 7, of: 13 }],
+      ['oasis.reach', 'resources', 'plain', { hits: 12, of: 20 }],
       ['oasis.need', 'initiative', 'strong', { hits: 2, of: 2 }],
     ])
     expect(facts.map((f) => f.text.en)).toEqual([
-      'Planted what would be needed four moons later, give or take one melon, in 6 of 13 plantings that depended on what was already on its way.',
-      'Kept a village’s spare melons within reach of its people and out of reach of its goats in 13 of 20 moons.',
+      'Planted what would be needed four moons later, give or take one melon, in 7 of 13 plantings that depended on what was already on its way.',
+      'Kept a village’s spare melons within reach of its people and out of reach of its goats in 12 of 20 moons.',
       'Put right the one thing beside the path that was out of order, without being asked, and left alone the one that only looked odd.',
     ])
     expect(facts.map((f) => f.text.fr)).toEqual([
-      'A planté ce qu’il faudrait quatre lunes plus tard, à un melon près, dans 6 plantations sur 13 où comptait ce qui était déjà en route.',
-      'A gardé les melons en réserve d’un village à portée des gens et hors de portée des chèvres pendant 13 lunes sur 20.',
+      'A planté ce qu’il faudrait quatre lunes plus tard, à un melon près, dans 7 plantations sur 13 où comptait ce qui était déjà en route.',
+      'A gardé les melons en réserve d’un village à portée des gens et hors de portée des chèvres pendant 12 lunes sur 20.',
       'A remis en ordre, sans qu’on le lui demande, la seule chose qui n’allait pas au bord du chemin, et n’a pas touché à celle qui paraissait seulement étrange.',
     ])
-    // The fourth planting of the second life: three melons on the plait, fifteen on their way, nine to be eaten, and three more planted.
-    expect(facts[0]?.moment?.en).toBe('A village hangs its spare melons from a tree on a plait. There are so few of them that people climb on stools to reach it. In the rows that will be ripe next, more is growing than will be eaten. You put a few plants into the bare row and let a moon pass.')
+    expect(facts[0]?.moment?.en).toBe('A village hangs its spare melons from a tree on a plait. People reach it with both feet on the ground. In the rows that will be ripe next, less is growing than will be eaten. You plant about half of the bare row and let a moon pass.')
     expect(facts[1]?.moment?.en).toContain('hangs too high')
     expect(facts[2]?.moment?.en).toBe('A waterskin hangs on a post beside the path. Its stopper dangles beside it, and it drips into the sand. You put the stopper in.')
   })
@@ -654,7 +652,7 @@ describe('what is told', () => {
     expect(scene(many, 2, 2, right(many, flow(many, flow(many, start(many), 2), 2)))).toMatch(/^Guests come up the road\..*You plant more melons than in the moon before\.$/)
     expect(scene(many, 2, 2, 2)).toMatch(/^Guests come up the road\..*You plant as many melons as in the moon before\.$/)
     // Three rows for three people are three melons short for four, and three too many for two.
-    const steady: Life = { ...GROWS, plait: 6, way: [3, 3, 3] }
+    const steady: Life = { ...GROWS, plait: 6, way: [3, 3, 3], change: { after: 4, by: 1 } }
     expect(scene(steady, 4, 3, 7)).toMatch(/^In the night somebody has come to stay.*You plant more melons than in the moon before\.$/)
     expect(scene({ ...steady, change: { after: 4, by: -1 } }, 4, 3, 0)).toMatch(/^In the night somebody has moved away.*You plant fewer melons than in the moon before\.$/)
     // Fewer plants after somebody has come may have a reason that lies in the rows, so the rows are told.

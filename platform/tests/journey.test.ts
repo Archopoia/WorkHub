@@ -863,7 +863,7 @@ describe('the drawn letter', () => {
     const { panels } = drawLetter(travelled(3, 0, 'bell'), [])
     expect(panels.filter((p) => p.scene === 'place').map((p) => p.where.en)).toEqual(['A place that has moved on', 'A place that has moved on', 'A place that has moved on'])
     // Of a place that Plume has no line for, not even the picture is left.
-    const unknown = drawLetter(applying({ ...milkRound, quest: { story: 'bell', stops: [{ station: 'baseline', band: 2, about: ['cause'] }], nightAfter: 0, minutes: 30 } }, [], { visits: ['v-letter000000'], keepsakes: [], choice: null }), [])
+    const unknown = drawLetter(applying({ ...milkRound, quest: { story: 'bell', stops: [{ station: 'crossing', band: 2, about: ['cause'] }], nightAfter: 0, minutes: 30 } }, [], { visits: ['v-letter000000'], keepsakes: [], choice: null }), [])
     expect(unknown.panels.find((p) => p.scene === 'place')).toMatchObject({ seen: { en: 'Sand, a few stones in a row, and a gate that stands open.' }, caption: { en: 'You were here. The place has moved on since then, as places do. The gate is still open.' } })
   })
 })
