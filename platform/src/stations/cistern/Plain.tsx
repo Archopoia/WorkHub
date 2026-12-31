@@ -18,8 +18,9 @@ const T = {
     fr: 'Une bonne habitude : bouger un seul levier à la fois, et sonner une fois avec tous les leviers au milieu.',
   },
   engine: { en: 'Engine {n} of {all}', fr: 'Machine {n} sur {all}' },
-  lever: { en: 'Lever', fr: 'Levier' },
+  lever: { en: '{lever} lever', fr: 'Levier {lever}' },
   basin: { en: 'Basin', fr: 'Bassin' },
+  inBasin: { en: '{basin} basin', fr: 'Bassin {basin}' },
   now: { en: 'Water now, out of {full}', fr: 'Eau maintenant, sur {full}' },
   goal: { en: 'Goal', fr: 'Objectif' },
   between: { en: '{a} to {b}', fr: '{a} à {b}' },
@@ -44,6 +45,10 @@ const T = {
 } satisfies Record<string, Text>
 
 type Alone = Own | `into${number}`
+
+function leverName(j: number): Text {
+  return trBoth(T.lever, { lever: LEVERS[j]!.name })
+}
 
 function signed(n: number): string {
   return n === 0 ? '0' : n > 0 ? `+${n}` : `−${-n}`
@@ -113,7 +118,7 @@ export function Plain({ form, state, act, tale }: PlainProps<Form, State, Action
       {log.ended === null && (
         <>
           {set.map((u, j) => (
-            <Pills key={j} legend={trBoth({ en: '{lever} lever', fr: 'Levier {lever}' }, { lever: LEVERS[j]!.name })} options={notches} value={u} onChange={(v) => setLevers(set.map((x, k) => (k === j ? v : x)))} />
+            <Pills key={j} legend={leverName(j)} options={notches} value={u} onChange={(v) => setLevers(set.map((x, k) => (k === j ? v : x)))} />
           ))}
           <Act primary label={SAY.ring} disabled={!steering && log.tries.length >= TRY_ROUNDS} onClick={ring} />
           {!steering && <Act label={SAY.settle} onClick={() => act({ do: 'settle' })} />}
@@ -125,7 +130,7 @@ export function Plain({ form, state, act, tale }: PlainProps<Form, State, Action
       <Grid
         caption={T.tries}
         empty={T.none}
-        head={[t(T.bell), ...Array.from({ length: engine.levers }, (_, j) => `${t(T.lever)} ${t(LEVERS[j]!.name)}`), ...Array.from({ length: engine.basins }, (_, o) => `${t(T.basin)} ${t(BASINS[o]!.name)}`)]}
+        head={[t(T.bell), ...Array.from({ length: engine.levers }, (_, j) => t(leverName(j))), ...Array.from({ length: engine.basins }, (_, o) => t(trBoth(T.inBasin, { basin: BASINS[o]!.name })))]}
         rows={rounds.map((r, i) => [i + 1, ...r.levers.map(signed), ...r.after.map((v, o) => signed(Math.round((v - (r.before[o] as number)) * 2) / 2))])}
       />
 
@@ -134,7 +139,7 @@ export function Plain({ form, state, act, tale }: PlainProps<Form, State, Action
       ) : (
         <Grid
           caption={T.plan}
-          head={[t(T.basin), ...Array.from({ length: engine.levers }, (_, j) => `${t(T.lever)} ${t(LEVERS[j]!.name)}`), t(T.alone)]}
+          head={[t(T.basin), ...Array.from({ length: engine.levers }, (_, j) => t(leverName(j))), t(T.alone)]}
           rows={Array.from({ length: engine.basins }, (_, o) => [
             basinName(o),
             ...Array.from({ length: engine.levers }, (_, j) => (
@@ -206,7 +211,7 @@ function PlanTable({ plan, caption, basinName }: { plan: Plan; caption: Text; ba
   return (
     <Grid
       caption={caption}
-      head={[t(T.basin), ...(plan.pipe[0] ?? []).map((_, j) => `${t(T.lever)} ${t(LEVERS[j]!.name)}`), t(T.alone)]}
+      head={[t(T.basin), ...(plan.pipe[0] ?? []).map((_, j) => t(leverName(j))), t(T.alone)]}
       rows={plan.pipe.map((row, o) => {
         const join = plan.joins.find((j) => j.from === o)
         return [basinName(o), ...row.map((v) => t(v > 0 ? T.fills : v < 0 ? T.draws : T.nothing)), t(join ? trBoth(T.into, { basin: BASINS[join.to]!.name }) : T[plan.own[o] as Own])]

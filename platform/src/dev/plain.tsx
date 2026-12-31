@@ -35,4 +35,8 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     }}
   />,
 )
-document.title = 'ready'
+const watch = setInterval(() => {
+  if (!document.querySelector('[data-plain="open"]')) return
+  clearInterval(watch)
+  document.title = 'ready'
+}, 50)

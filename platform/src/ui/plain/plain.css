@@ -122,6 +122,8 @@
   opacity: 0.45;
 }
 .plain .grid {
+  /* Holds the hidden labels inside, so that they cannot widen the page. */
+  position: relative;
   overflow-x: auto;
   margin: 0.8rem 0;
 }
@@ -131,6 +133,7 @@
 }
 .plain caption {
   text-align: left;
+  white-space: nowrap;
   font-weight: 700;
   padding: 0.3rem 0;
 }

@@ -104,7 +104,13 @@ export function PlainVisit({ station, deal, tale, familiar, counts, onDone }: { 
       <h1>{t(station.name)}</h1>
       <p>{t(station.pitch)}</p>
       <p className="notice">{t(station.notice)}</p>
-      {paused ? <p>{t(T.paused)}</p> : Page ? <Page form={form} state={state} act={act} clock={clock} tale={tale} /> : <p>{t(T.loading)}</p>}
+      {paused && <p>{t(T.paused)}</p>}
+      {!Page && <p>{t(T.loading)}</p>}
+      {Page && (
+        <div data-plain="open" hidden={paused}>
+          <Page form={form} state={state} act={act} clock={clock} tale={tale} />
+        </div>
+      )}
       {over && (
         <button type="button" className="act primary" onClick={end}>
           {t({ en: 'Finish', fr: 'Terminer' })}
