@@ -37,7 +37,14 @@ export const Quest = z.object({
 })
 export type Quest = z.infer<typeof Quest>
 
-export const DealSchema = z.object({ seed: z.int().min(0), band: BandSchema, family: z.int().min(0), free: z.boolean() })
+export const DealSchema = z.object({
+  seed: z.int().min(0),
+  band: BandSchema,
+  family: z.int().min(0),
+  free: z.boolean(),
+  /** Skills this place is asked about, as at its stop. */
+  about: z.array(z.enum(FACET_IDS)).max(4).optional(),
+})
 
 export const Leg = z.object({ station: z.enum(STATION_IDS), deal: DealSchema })
 export type Leg = z.infer<typeof Leg>
