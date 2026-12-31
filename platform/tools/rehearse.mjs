@@ -33,7 +33,6 @@ await page.waitForTimeout(1500)
 const crashed = new Promise((_, reject) => page.once('pageerror', (e) => reject(new Error(`the page crashed while loading: ${e.message}`))))
 await Promise.race([page.waitForFunction(() => document.title === 'ready', null, { timeout: 25000 }), crashed])
 // The pictures are for the place: what tells a visitor about the keys only hides it.
-await page.addStyleTag({ content: '.keybar, .grab { display: none }' })
 const started = Date.now()
 let t = 0
 let n = 0

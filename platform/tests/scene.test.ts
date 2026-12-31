@@ -73,6 +73,8 @@ describe('Being carried', () => {
     const raft = thing(0, 0, 0)
     game.world.scene.add(raft)
     const who = ctx.cast({ id: 'cork', name: name('Cork'), look: TRAVELLER, x: 2, z: 1 })
+    game.herd.present = true
+    game.herd.gather()
     const beast = game.herd.beasts[0]!
     game.player.board(raft, {})
     who.board(raft)
@@ -161,6 +163,8 @@ describe('The herd', () => {
   it('walks one behind the other where a place is narrow', async () => {
     const game = unseenGame()
     game.arrive(0, 0, 0)
+    game.herd.present = true
+    game.herd.gather()
     game.herd.inFile = true
     await lean(game, 0, -1, 9)
     const { position } = game.player

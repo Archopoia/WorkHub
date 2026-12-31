@@ -272,49 +272,20 @@ html:has(.play) {
   -webkit-user-select: text;
 }
 
-/* The key beside whatever is in reach, and what it does. */
+/* The key beside whatever is in reach. */
 .prompt {
   display: flex;
   align-items: center;
-  gap: 8px;
   margin: 0;
-  padding: 6px 12px 6px 8px;
-  font: 700 17px/1.2 var(--body);
-  white-space: nowrap;
+  padding: 4px;
 }
 
 .prompt .key,
-.keybar .key,
 .talk .key {
   min-width: 28px;
   height: 28px;
   margin-bottom: 4px;
   font-size: 15px;
-}
-
-.prompt em {
-  font-style: normal;
-  font-weight: 500;
-}
-
-/* What the player is after. */
-.goal {
-  top: max(16px, env(safe-area-inset-top));
-  left: 50%;
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  width: max-content;
-  max-width: min(680px, calc(100vw - 150px));
-  margin: 0;
-  padding: 8px 18px;
-  font: 700 17px/1.3 var(--body);
-  translate: -50% 0;
-}
-
-.goal b {
-  flex: none;
-  font-weight: 500;
 }
 
 .marker {
@@ -341,49 +312,6 @@ html:has(.play) {
   .marker {
     animation: none;
   }
-}
-
-.sign {
-  display: grid;
-  margin: 0;
-  max-width: 260px;
-  padding: 5px 12px;
-  font: 500 15px/1.3 var(--body);
-  text-align: center;
-}
-
-.keybar {
-  left: 16px;
-  bottom: 14px;
-  display: grid;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: #fffaf0;
-  font: 600 15px/1.2 var(--body);
-  text-shadow: 0 0 4px var(--ink), 0 1px 2px var(--ink), 0 0 2px var(--ink);
-}
-
-.keybar li {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.keybar .key {
-  color: var(--ink);
-  text-shadow: none;
-}
-
-.hud .keybar .key,
-.hud .talk .key {
-  animation: none;
-}
-
-.keybar .control {
-  width: 22px;
-  height: 30px;
 }
 
 /* Somebody has spoken and waits for an answer. */
@@ -461,12 +389,6 @@ html:has(.play) {
   height: 100%;
 }
 
-.map-words {
-  margin: 0;
-  padding: 6px 16px;
-  font: 600 16px/1.3 var(--body);
-}
-
 .map-land {
   fill: rgb(255 250 238 / 0.93);
   stroke: none;
@@ -511,62 +433,44 @@ html:has(.play) {
   stroke-width: 5;
 }
 
-.map text {
-  fill: var(--ink);
-  font-family: var(--body);
-  paint-order: stroke;
-  stroke: rgb(255 250 238 / 0.94);
-  stroke-width: 9;
-}
-
-.grab {
-  left: 50%;
-  bottom: 12%;
-  margin: 0;
-  padding: 10px 18px;
-  font: 700 18px/1.3 var(--body);
-  translate: -50% 0;
-}
-
 /*
  * Whatever is written over the world lies on a wash of thinned white that has bled into the picture:
  * no contour, two layers with ragged, feathered edges, dense only under the letters. The filter is
  * drawn once, in Wash.tsx, and never touches the letters themselves.
  */
-:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words) {
+:is(.words, .prompt, .talk) {
   position: relative;
   isolation: isolate;
   animation: bleed 0.55s ease-out both;
 }
 
-:is(.goal, .talk, .grab) {
+.talk {
   position: absolute;
 }
 
-:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::before,
-:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::after {
+:is(.words, .prompt, .talk)::before,
+:is(.words, .prompt, .talk)::after {
   content: '';
   position: absolute;
   z-index: -1;
   pointer-events: none;
 }
 
-:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::before {
+:is(.words, .prompt, .talk)::before {
   inset: -20px -34px;
   border-radius: 46% 54% 58% 42% / 62% 48% 52% 38%;
   background: rgb(255 253 248 / 0.62);
   filter: url(#wash-wide);
 }
 
-:is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words)::after {
+:is(.words, .prompt, .talk)::after {
   inset: -7px -14px;
   border-radius: 30px 44px 36px 48px / 26px 32px 24px 34px;
   background: rgb(255 253 248 / 0.86);
   filter: url(#wash-near);
 }
 
-[data-leaving='true'] :is(.words, .prompt, .sign),
-[data-leaving='true']:is(.goal, .talk) {
+[data-leaving='true'] :is(.words, .prompt) {
   animation: dry 0.45s ease-in both;
   pointer-events: none;
 }
@@ -595,21 +499,21 @@ html:has(.play) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.words, .prompt, .goal, .sign, .talk, .grab, .map-words) {
+  :is(.words, .prompt, .talk) {
     animation: none;
   }
 }
 
 @media (max-height: 620px), (max-width: 900px) {
-  .goal,
-  .prompt,
-  .talk,
-  .grab {
+  .talk {
     font-size: 15px;
   }
 
-  .keybar {
-    font-size: 13px;
-    gap: 2px;
-  }
+}
+
+/* What one types in is a line on the same wash. It has the keyboard as soon as it is there, and the line says so. */
+.hud .talk :is(input, textarea):focus-visible {
+  border-bottom-color: var(--ink);
+  outline: none;
+  box-shadow: none;
 }

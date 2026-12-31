@@ -28,16 +28,6 @@ export interface GoalView {
   says: Text
   /** Where to go next. */
   at: PointInWorld | null
-  /** Metres left when the way there is not straight. */
-  far?: () => number
-}
-
-/** Who somebody is, written above them for whoever comes near: a House and the job it offers. */
-export interface SignView {
-  id: string
-  at: PointInWorld
-  name: Text
-  says: Text
 }
 
 /** What somebody says, in writing. */
@@ -53,7 +43,6 @@ export interface HudState {
   device: InputDevice
   hint: HintView | null
   goal: GoalView | null
-  signs: readonly SignView[]
   /** A conversation that waits for an answer. */
   talk: TalkView | null
   words: readonly WordsView[]
@@ -66,7 +55,7 @@ export interface HudState {
   curtain: number
 }
 
-export const EMPTY_HUD: HudState = { mode: 'title', device: 'keyboard', hint: null, goal: null, signs: [], talk: null, words: [], said: [], lens: false, ready: false, curtain: 0 }
+export const EMPTY_HUD: HudState = { mode: 'title', device: 'keyboard', hint: null, goal: null, talk: null, words: [], said: [], lens: false, ready: false, curtain: 0 }
 
 export const hud = createStore<HudState>(() => EMPTY_HUD)
 

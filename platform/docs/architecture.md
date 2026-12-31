@@ -51,12 +51,14 @@ These are promises to people, so they are tests, not intentions.
 
 While somebody plays, there is no panel, no form and no page. What has to be understood is a thing, a plant, an animal or a person: turtles on a step want the water up to them, a nest on the next step must stay dry, people with empty jars wait where water is missing. People in the place do every gesture once before it is asked for. See `building-a-station.md`.
 
-Four small things are written, and nothing else:
+Nothing is written on the picture: no list of keys, no task, no distance, no names. What is drawn over the world is this, and nothing else:
 
-- **what to do now**: one line with the distance, and a mark over the spot in the world (`Game.goal`, `ctx.lead`);
-- **the key** beside whatever is within reach (`Reach`). E does everything; Q is the second answer;
-- **what people say**, among it the offer, the consent, the questions of the House at supper and the sending (`game/Talk.ts`, `realm/company/hiring.ts`). Anything typed is typed as an answer to somebody;
-- **the map**, on M.
+- **the key E**, beside whatever is within reach, while it is within reach (`Hint` in `ui/play/PlayHud.tsx`);
+- **a mark** over the next thing to do, without words (`Game.goal`, `ctx.lead`);
+- **what people say**, among it the offer, the consent, the questions of the House at supper and the sending (`game/Talk.ts`, `realm/company/hiring.ts`). Where there is a choice, the two answers the player could give stand beside E and Q. Anything typed is typed as an answer to somebody;
+- **the map**, on M, without names.
+
+What the key does and what comes next exist in words for screen readers only. Walking, looking, Shift, Space, M and Esc are listed on the pause page. A telephone has round buttons, since it has no keys.
 
 All of it is drawn as washes of pale watercolour without an outline (`ui/play/Wash.tsx`, `hud.css`). They bleed in and dry out.
 

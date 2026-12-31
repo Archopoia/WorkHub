@@ -23,7 +23,7 @@ import type { Destination, Reachable } from './hands/reach'
 import { Coil, coiled, Post, STAKE_TOP, stake } from './hands/Rope'
 import { Strap } from './hands/Strap'
 import type { Herd } from './herd/Herd'
-import { hud, type GoalView, type SignView } from './hud'
+import type { GoalView } from './hud'
 import type { Text } from '@/i18n/text'
 import type { Recorder } from './Journal'
 import type { Looks } from './Looks'
@@ -455,11 +455,6 @@ export class Scene {
         this.next = where ? this.point(where) : null
         const now = says ?? this.task ?? (where ? this.goal?.says : null)
         this.goal = now ? { says: now, at: this.next } : null
-      },
-      sign: (who, name, says) => {
-        const sign: SignView = { id: who.id, at: who.crown, name, says }
-        hud.setState((s) => ({ signs: [...s.signs, sign] }))
-        return keep(() => hud.setState((s) => ({ signs: s.signs.filter((one) => one !== sign) })))
       },
       vista: (spec) => {
         const { to, back = 9, rise = 2.4, pitch = -0.38 } = spec

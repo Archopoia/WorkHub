@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Input, InputDevice } from '@/engine/input/Input'
 import type { AnchorLayer } from '@/game/AnchorLayer'
 import type { Game } from '@/game/Game'
-import type { GoalView, HintView, HudState, SignView, WordsView } from '@/game/hud'
+import type { GoalView, HintView, HudState, WordsView } from '@/game/hud'
 import type { TalkView } from '@/game/Talk'
 import type { Text } from '@/i18n/text'
 import type { Chart } from '@/realm/chart'
 import { useText } from '../hooks'
-import { Key, Mouse } from './Controls'
+import { Key } from './Controls'
 import { useHud, usePin, useSettings } from './hooks'
 import { Icon } from './icons'
 import { MapSheet } from './MapSheet'
@@ -21,14 +21,7 @@ export const OVER = {
   world: { en: 'The world. The Escape key opens a page that says in writing what is going on here.', fr: 'Le monde. La touche Échap ouvre une page qui dit par écrit ce qui se passe ici.' },
   pause: { en: 'Pause', fr: 'Pause' },
   use: { en: 'Hands', fr: 'Mains' },
-  grab: { en: 'Click once, then look around with the mouse', fr: 'Cliquez une fois, puis regardez avec la souris' },
-  hold: { en: 'Hold:', fr: 'Maintenir :' },
-  walk: { en: 'Walk', fr: 'Marcher' },
-  look: { en: 'Look around', fr: 'Regarder' },
-  act: { en: 'Do what it says', fr: 'Faire ce qui est écrit' },
-  run: { en: 'Run, then ride', fr: 'Courir, puis glisser' },
   map: { en: 'Map', fr: 'Carte' },
-  metres: { en: '{n} m', fr: '{n} m' },
   jump: { en: 'Jump, hold to glide', fr: 'Sauter, tenir pour planer' },
   lens: { en: 'Spyglass', fr: 'Longue-vue' },
   said: { en: '{who}: {what}', fr: '{who} : {what}' },
@@ -46,12 +39,11 @@ export interface PlayHudProps {
   onPause(): void
 }
 
-const heardLock = (heard: () => void): (() => void) => {
-  document.addEventListener('pointerlockchange', heard)
-  return () => document.removeEventListener('pointerlockchange', heard)
-}
-
-/** What is drawn over the world: the goal, the key beside whatever is in reach, what people say, names above those who hire, and the map for whoever opens it. */
+/**
+ * What is drawn over the world: the key beside whatever is in reach, a mark over the next thing to
+ * do, and what people say. Nothing else is written there; what the key does and what comes next is
+ * told in words only to a screen reader.
+ */
 export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElement {
   const { anchors, input } = game
   const t = useText()
@@ -59,18 +51,15 @@ export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElem
   const device = useHud((s) => s.device)
   const hint = useHud((s) => s.hint)
   const goal = useHud((s) => s.goal)
-  const signs = useHud((s) => s.signs)
   const talk = useHud((s) => s.talk)
   const words = useHud((s) => s.words)
   const lens = useHud((s) => s.lens)
   const last = useHud((s) => s.said[s.said.length - 1])
   const { latch, buttons } = useSettings()
   const [map, setMap] = useState(false)
-  const captured = useSyncExternalStore(heardLock, () => document.pointerLockElement !== null, () => false)
   const playing = mode === 'play'
   const pad = device === 'touch' || buttons
-  const drySigns = useDrying(playing && !talk ? signs : NONE, (s) => s.id)
-  const dryHints = useDrying(playing && hint ? [hint] : NONE, (h) => `${h.key} ${h.says.en}`)
+  const dryHints = useDrying(playing && hint && hint.key === 'use' ? [hint] : NONE, (h) => `${h.key} ${h.says.en}`)
   const dryWords = useDrying(playing && !talk ? words : NONE, (w) => String(w.id))
   const world = t(OVER.world)
   useEffect(() => {
@@ -85,16 +74,12 @@ export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElem
     <div className="hud" data-mode={mode} onContextMenu={(e) => e.preventDefault()}>
       {lens && <div className="glass" />}
       <Wash />
-      {drySigns.map((d) => <Sign key={d.key} anchors={anchors} view={d.item} leaving={d.leaving} />)}
-      {playing && goal?.at && <Marker key={`${goal.says.en}`} game={game} goal={goal} />}
-      {playing && goal && !map && <Goal game={game} goal={goal} />}
+      {playing && !talk && goal?.at && <Marker key={`${goal.says.en}`} game={game} goal={goal} />}
       {dryHints.map((d) => <Hint key={d.key} anchors={anchors} hint={d.item} device={pad ? 'touch' : device} leaving={d.leaving} />)}
-      {playing && !talk && !pad && device === 'keyboard' && !captured && <p className="grab">{t(OVER.grab)}</p>}
-      {playing && !map && !talk && <KeyBar device={pad ? 'touch' : device} />}
       {playing && pad && !talk && <TouchPad input={input} wanted={hint?.key === 'use'} />}
       {playing && map && chart && <MapSheet chart={chart} game={game} onClose={() => setMap(false)} />}
-      {mode !== 'title' && (
-        <button type="button" className="round corner" data-always={pad} aria-label={t(OVER.pause)} onMouseDown={keepFocus} onTouchEnd={(e) => lifted(e) && onPause()} onClick={onPause}>
+      {mode !== 'title' && pad && (
+        <button type="button" className="round corner" data-always aria-label={t(OVER.pause)} onMouseDown={keepFocus} onTouchEnd={(e) => lifted(e) && onPause()} onClick={onPause}>
           <Icon name="pause" size={24} />
         </button>
       )}
@@ -107,6 +92,10 @@ export function PlayHud({ game, chart, onPause }: PlayHudProps): React.ReactElem
       {playing && talk && <TalkBox key={talk.text.en} talk={talk} input={input} />}
       <div className="visually-hidden" aria-live="polite">
         {last && t(OVER.said, { who: last.speaker, what: last.text })}
+      </div>
+      <div className="visually-hidden" aria-live="polite">
+        {playing && goal && <p>{t(goal.says)}</p>}
+        {playing && hint && <p>{t(hint.says)}</p>}
       </div>
       <Curtain />
     </div>
@@ -189,22 +178,16 @@ function useWayBack(mode: HudState['mode'], onPause: () => void): void {
   }, [])
 }
 
-function Hint({ anchors, hint, device, leaving }: { anchors: AnchorLayer; hint: HintView; device: InputDevice; leaving: boolean }): React.ReactElement {
-  const t = useText()
+/** The key, beside whatever it would act on. A ring round it says that it has to stay down. */
+function Hint({ anchors, hint, device, leaving }: { anchors: AnchorLayer; hint: HintView; device: InputDevice; leaving: boolean }): React.ReactElement | null {
   const ref = usePin<HTMLDivElement>(anchors, hint.at, { clamp: true, margin: 40 })
-  const { key, hold, says } = hint
+  const { hold } = hint
+  if (device === 'touch') return null
   return (
-    <div ref={ref} className="pin" data-leaving={leaving}>
+    <div ref={ref} className="pin" data-leaving={leaving} aria-hidden="true">
       <p className="prompt">
-        {key === 'steer' ? (
-          device === 'keyboard' ? (
-            <>
-              <Key code="KeyW" />
-              <Key code="KeyS" />
-            </>
-          ) : null
-        ) : device === 'gamepad' ? (
-          <svg className="control" data-hold={hold} width="30" height="30" viewBox="0 0 44 44" aria-hidden="true">
+        {device === 'gamepad' ? (
+          <svg className="control" data-hold={hold} width="30" height="30" viewBox="0 0 44 44">
             {[
               [36, 22],
               [22, 36],
@@ -214,44 +197,12 @@ function Hint({ anchors, hint, device, leaving }: { anchors: AnchorLayer; hint: 
               <circle key={i} cx={x} cy={y} r={i === PAD_USE ? 7 : 5} data-on={i === PAD_USE} />
             ))}
           </svg>
-        ) : device === 'keyboard' ? (
+        ) : (
           <Key code="KeyE" hold={hold} />
-        ) : null}
-        <span>
-          {hold && <em>{t(OVER.hold)} </em>}
-          {t(says)}
-        </span>
+        )}
       </p>
     </div>
   )
-}
-
-/** The line at the top: what the player is after, and how far it is. */
-function Goal({ game, goal }: { game: Game; goal: GoalView }): React.ReactElement {
-  const t = useText()
-  const metres = useMetres(game, goal)
-  return (
-    <p className="goal">
-      <span>{t(goal.says)}</span>
-      {metres !== null && <b>{t(OVER.metres, { n: metres })}</b>}
-    </p>
-  )
-}
-
-/** Metres to the goal, told a few times a second. */
-function useMetres(game: Game, goal: GoalView): number | null {
-  const far = (): number | null => {
-    if (goal.far) return goal.far()
-    return goal.at ? goal.at().distanceTo(game.player.position) : null
-  }
-  const [now, setNow] = useState<number | null>(far)
-  const read = useRef(far)
-  read.current = far
-  useEffect(() => {
-    const timer = setInterval(() => setNow(read.current()), 250)
-    return () => clearInterval(timer)
-  }, [])
-  return now === null || now < 4 ? null : now > 60 ? Math.round(now / 10) * 10 : Math.round(now)
 }
 
 /** A mark that hangs over the next thing to do, and waits at the edge of the picture while that is out of sight. */
@@ -269,71 +220,7 @@ function Marker({ game, goal }: { game: Game; goal: GoalView }): React.ReactElem
 const LIFTED = new THREE.Vector3()
 const LIFT = new THREE.Vector3(0, 0.7, 0)
 
-/** Who hires, and for what, above whoever stands for a House. */
-function Sign({ anchors, view, leaving }: { anchors: AnchorLayer; view: SignView; leaving: boolean }): React.ReactElement {
-  const t = useText()
-  const ref = usePin<HTMLDivElement>(anchors, view.at, { within: 17 })
-  return (
-    <div ref={ref} className="pin" data-leaving={leaving}>
-      <p className="sign">
-        <strong>{t(view.name)}</strong>
-        <span>{t(view.says)}</span>
-      </p>
-    </div>
-  )
-}
-
-/** The few keys there are. All of them stand there at first; later only the two nobody could guess. */
-function KeyBar({ device }: { device: InputDevice }): React.ReactElement | null {
-  const t = useText()
-  const [all, setAll] = useState(true)
-  useEffect(() => {
-    const timer = setTimeout(() => setAll(false), 45_000)
-    return () => clearTimeout(timer)
-  }, [])
-  if (device !== 'keyboard') return null
-  return (
-    <ul className="keybar">
-      {all && (
-        <>
-          <li>
-            <Key code="KeyW" />
-            <Key code="KeyA" />
-            <Key code="KeyS" />
-            <Key code="KeyD" />
-            {t(OVER.walk)}
-          </li>
-          <li>
-            <Mouse part="none" />
-            {t(OVER.look)}
-          </li>
-          <li>
-            <Key code="KeyE" />
-            {t(OVER.act)}
-          </li>
-          <li>
-            <Key code="ShiftLeft" />
-            {t(OVER.run)}
-          </li>
-          <li>
-            <Key code="Space" />
-            {t(OVER.jump)}
-          </li>
-        </>
-      )}
-      <li>
-        <Key code="KeyM" />
-        {t(OVER.map)}
-      </li>
-      <li>
-        <Key code="Escape" />
-        {t(OVER.pause)}
-      </li>
-    </ul>
-  )
-}
-
-/** Somebody has spoken and waits. One key goes on; where there is a choice, a second key takes the other way; where words are asked for, they are typed right here. */
+/** Somebody has spoken and waits. One key goes on. Where there is a choice, what the player would say stands beside two keys; where words are asked for, they are typed right here. */
 function TalkBox({ talk, input }: { talk: TalkView; input: Input }): React.ReactElement {
   const t = useText()
   const { field } = talk
@@ -359,14 +246,13 @@ function TalkBox({ talk, input }: { talk: TalkView; input: Input }): React.React
     },
   }
   return (
-    <div className="talk" role="group" aria-live="polite">
-      <strong>{t(talk.speaker)}</strong>
+    <div className="talk" role="group" aria-live="polite" aria-label={t(talk.speaker)}>
       <p>{t(talk.text)}</p>
       {field && (field.long ? <textarea rows={3} {...typed} /> : <input type={field.kind === 'email' ? 'text' : 'text'} autoComplete={field.kind ?? 'off'} {...typed} />)}
       <div className="talk-ways">
-        <button type="button" disabled={!ready} onMouseDown={keepFocus} onClick={() => answer(true)}>
+        <button type="button" disabled={!ready} aria-label={t(talk.yes)} onMouseDown={keepFocus} onClick={() => answer(true)}>
           <Key code={field ? 'Enter' : 'KeyE'} />
-          {t(talk.yes)}
+          {talk.no && t(talk.yes)}
         </button>
         {talk.no && (
           <button type="button" onMouseDown={keepFocus} onClick={() => answer(false)}>
@@ -384,9 +270,7 @@ function Words({ anchors, view, leaving }: { anchors: AnchorLayer; view: WordsVi
   const ref = usePin<HTMLDivElement>(anchors, view.at, { clamp: true, margin: 18 })
   return (
     <div ref={ref} className="pin" data-leaving={leaving}>
-      <p className="words">
-        <strong>{t(view.speaker)}</strong> {t(view.text)}
-      </p>
+      <p className="words">{t(view.text)}</p>
     </div>
   )
 }

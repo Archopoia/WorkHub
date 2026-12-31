@@ -180,7 +180,7 @@ export class Quest {
       return new THREE.Vector3(to.x, this.realm.world.heightAt(to.x, to.z) + 1, to.z)
     }
     const at = index < this.road.spots.length ? trBoth(GOAL.ride, { place: station(goal.station as StationId).name }) : trBoth(GOAL.home, { house: this.road.house.name })
-    game.goal = { says: at, at: game.next, far: () => Math.hypot(goal.x - this.me()[0], goal.z - this.me()[1]) }
+    game.goal = { says: at, at: game.next }
     game.herd.scent = new THREE.Vector3(goal.x, this.realm.world.heightAt(goal.x, goal.z) + 1, goal.z)
   }
 

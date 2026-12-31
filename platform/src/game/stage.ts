@@ -254,8 +254,6 @@ export interface SceneContext extends Feel {
    * Everybody sees the same, and it never points at a solution. What was said last stays until something else is said.
    */
   lead(where: Where | null, says?: Text): void
-  /** Writes above somebody who they are and what they want, for whoever comes near. */
-  sign(who: Actor, name: Text, says: Text): () => void
   /** Has the camera step back while the player stands on a certain piece of ground. */
   vista(spec: Vista): () => void
   /** Local position of the player. */

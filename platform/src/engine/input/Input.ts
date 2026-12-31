@@ -471,6 +471,8 @@ export class Input {
     // A key that has stayed down while the window was away is only heard as a repeat. That moves the feet again, but does nothing anew.
     if (this.held.has(code) || (e.repeat && !moves)) return
     this.held.add(code)
+    // The first step takes the mouse along, so that nobody has to be told to click.
+    if (moves) this.take()
     if (verb) this.fire(verb)
   }
 

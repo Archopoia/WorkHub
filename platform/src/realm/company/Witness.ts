@@ -1,5 +1,4 @@
 import type * as THREE from 'three'
-import { said } from '@/core/schema'
 import { PAINT } from '@/engine/kit/paint'
 import type { Actor } from '@/game/Actor'
 import type { SayOptions, SceneContext } from '@/game/stage'
@@ -111,6 +110,5 @@ export function envoy(ctx: SceneContext, { house, job }: Pick<Road, 'house' | 'j
       return 'nod'
     },
   })
-  ctx.sign(who, { en: house.name, fr: house.name }, { en: said(job.title, 'en'), fr: said(job.title, 'fr') })
   return who
 }
