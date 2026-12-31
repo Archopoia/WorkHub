@@ -3,7 +3,11 @@
  * Physical key codes are used, so WASD is ZQSD on a French keyboard without any setting.
  */
 
-export type Verb = 'use' | 'jump' | 'run' | 'skiff' | 'lens' | 'mark' | 'follow' | 'map' | 'journal' | 'back'
+/**
+ * use: hands (kept down for as long as they hold on); call: the herd (a tap leaves one animal
+ * where one stands, holding whistles for all); follow: walks along the road by itself.
+ */
+export type Verb = 'use' | 'call' | 'jump' | 'run' | 'skiff' | 'lens' | 'follow' | 'back'
 
 const KEYBOARD: Record<string, Verb> = {
   KeyE: 'use',
@@ -13,26 +17,23 @@ const KEYBOARD: Record<string, Verb> = {
   ShiftRight: 'run',
   KeyF: 'skiff',
   KeyC: 'lens',
-  KeyG: 'mark',
+  KeyQ: 'call',
   KeyR: 'follow',
-  KeyM: 'map',
-  Tab: 'journal',
-  KeyJ: 'journal',
   Escape: 'back',
 }
 
 const PAD: Array<[number, Verb]> = [
-  [0, 'use'],
-  [1, 'back'],
-  [2, 'jump'],
+  [0, 'jump'],
+  [1, 'call'],
+  [2, 'use'],
   [3, 'skiff'],
   [4, 'lens'],
   [5, 'run'],
-  [6, 'mark'],
-  [7, 'run'],
-  [8, 'map'],
-  [9, 'journal'],
-  [11, 'follow'],
+  [6, 'lens'],
+  [7, 'use'],
+  [8, 'follow'],
+  [9, 'back'],
+  [10, 'run'],
 ]
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch'
@@ -49,30 +50,9 @@ export interface InputFrame {
 
 type Listener = (verb: Verb) => void
 
-/** Discrete directions for consoles, choices and menus. */
-export type Nav = 'left' | 'right' | 'up' | 'down'
-
-const NAV: Record<string, Nav> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  KeyA: 'left',
-  KeyD: 'right',
-  KeyW: 'up',
-  KeyS: 'down',
-}
-
-const PAD_NAV: Array<[number, Nav]> = [
-  [14, 'left'],
-  [15, 'right'],
-  [12, 'up'],
-  [13, 'down'],
-]
-
 export class Input {
   device: InputDevice = 'keyboard'
-  /** When false the world ignores movement (menus, dialogue). */
+  /** When false the world ignores movement: a page covers it. */
   enabled = true
   sensitivity = 1
   invertY = false
@@ -82,10 +62,8 @@ export class Input {
   private readonly virtual = new Set<Verb>()
   private readonly padHeld = new Set<Verb>()
   private readonly listeners = new Set<Listener>()
-  private readonly navListeners = new Set<(nav: Nav) => void>()
   private readonly clickListeners = new Set<(x: number, y: number) => void>()
-  private navHeld: Nav | null = null
-  private navWait = 0
+  private grabbing = false
   private downAt: { x: number; y: number; time: number } | null = null
   private readonly disposers: Array<() => void> = []
   private lookX = 0
@@ -124,12 +102,6 @@ export class Input {
     return () => this.listeners.delete(listener)
   }
 
-  /** Steps left, right, up or down; repeats while held. */
-  onNav(listener: (nav: Nav) => void): () => void {
-    this.navListeners.add(listener)
-    return () => this.navListeners.delete(listener)
-  }
-
   /** A click or tap on the world that was not a drag, in client pixels. */
   onClick(listener: (x: number, y: number) => void): () => void {
     this.clickListeners.add(listener)
@@ -157,9 +129,9 @@ export class Input {
     }
   }
 
-  setTouchMove(x: number, y: number): void {
+  /** Pushes the stick without a finger on it, for automated players. */
+  lean(x: number, y: number): void {
     this.touchMove = { x, y }
-    if (x !== 0 || y !== 0) this.device = 'touch'
   }
 
   addLook(dx: number, dy: number): void {
@@ -207,7 +179,6 @@ export class Input {
   dispose(): void {
     for (const d of this.disposers) d()
     this.listeners.clear()
-    this.navListeners.clear()
     this.clickListeners.clear()
   }
 
@@ -231,10 +202,8 @@ export class Input {
     }
     // Leave activation keys to a focused button so menus stay usable from the keyboard.
     if (target && target.tagName === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space')) return
-    if (verb === 'jump' || verb === 'journal' || e.code.startsWith('Arrow')) e.preventDefault()
+    if (verb === 'jump' || e.code.startsWith('Arrow')) e.preventDefault()
     this.device = 'keyboard'
-    const nav = NAV[e.code]
-    if (nav) for (const l of this.navListeners) l(nav)
     if (!this.held.has(e.code)) {
       this.held.add(e.code)
       if (verb) this.fire(verb)
@@ -250,6 +219,8 @@ export class Input {
         return
       }
     }
+    this.grab(e)
+    if (e.pointerType === 'mouse' && e.button !== 0) return
     this.dragging = e.pointerId
     this.lastX = e.clientX
     this.lastY = e.clientY
@@ -266,6 +237,7 @@ export class Input {
       this.touchMove = l > 0 ? { x: (dx / l) * m, y: (-dy / l) * m } : { x: 0, y: 0 }
       return
     }
+    this.grab(e)
     if (this.dragging !== e.pointerId) return
     const gain = e.pointerType === 'touch' ? 0.0062 : 0.0042
     this.lookX += (e.clientX - this.lastX) * gain
@@ -274,7 +246,17 @@ export class Input {
     this.lastY = e.clientY
   }
 
+  /** The right mouse button closes the hands while the left one looks around. */
+  private grab(e: PointerEvent): void {
+    if (e.pointerType !== 'mouse') return
+    const down = (e.buttons & 2) !== 0
+    if (down === this.grabbing) return
+    this.grabbing = down
+    this.press('use', down)
+  }
+
   private onPointerUp(e: PointerEvent): void {
+    this.grab(e)
     if (this.stick && e.pointerId === this.stick.id) {
       this.stick = null
       this.touchMove = { x: 0, y: 0 }
@@ -309,16 +291,6 @@ export class Input {
     }
     const x = axis(0)
     const y = -axis(1)
-    let nav: Nav | null = null
-    for (const [button, direction] of PAD_NAV) if (pad.buttons[button]?.pressed) nav = direction
-    if (!nav && Math.max(Math.abs(x), Math.abs(y)) > 0.6) nav = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'up' : 'down'
-    this.navWait -= dt
-    if (nav !== this.navHeld) this.navWait = 0
-    if (nav && this.navWait <= 0) {
-      this.navWait = nav === this.navHeld ? 0.16 : 0.38
-      for (const l of this.navListeners) l(nav)
-    }
-    this.navHeld = nav
     this.lookX += axis(2) * dt * 2.7
     this.lookY += axis(3) * dt * 1.9
     if (x !== 0 || y !== 0) this.device = 'gamepad'

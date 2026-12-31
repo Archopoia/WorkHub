@@ -8,7 +8,11 @@ import { Strand } from './Strand'
 
 export type FigureMode = 'ground' | 'air' | 'glide' | 'skiff' | 'sit'
 
-export type Gesture = 'wave' | 'point' | 'give' | 'think' | 'crossed' | 'cheer' | 'shrug' | 'carry' | 'work' | 'spyglass' | 'kneel' | 'bow' | 'beckon' | 'write' | 'mourn'
+/** Everything a body can say without words. */
+export type Gesture =
+  | 'wave' | 'point' | 'here' | 'sweep' | 'beckon' | 'halt' | 'whistle' | 'nod' | 'refuse' | 'shrug' | 'think' | 'listen'
+  | 'give' | 'take' | 'pat' | 'drink' | 'carry' | 'work' | 'write' | 'spyglass' | 'kneel'
+  | 'cheer' | 'clap' | 'bow' | 'crossed' | 'mourn' | 'sigh' | 'flinch'
 
 /** What the body is told about the world; the figure decides how that looks. */
 export interface FigureMotion {
@@ -17,8 +21,14 @@ export interface FigureMotion {
   speed: number
   /** World velocity, for cloth. */
   velocity: THREE.Vector3
+  /** The body faces one way and goes the other. */
+  back: boolean
   /** Radians per second, positive to the right. */
   turning: number
+  /** Work against something heavy: 1 pushes with the whole body, -1 pulls. */
+  strain: number
+  /** Bends down for something near the ground, 0..1. */
+  stoop: number
   /** Impact of the last landing, decays inside the figure. */
   landed: number
   /** Seat height above the feet, for sitting. */
@@ -55,21 +65,27 @@ interface ActiveGesture {
   leaving: boolean
 }
 
-const ONCE_LENGTH: Partial<Record<Gesture, number>> = { wave: 1.9, point: 1.8, give: 1.5, cheer: 1.8, shrug: 1.4, bow: 1.7, beckon: 1.6 }
+const ONCE_LENGTH: Partial<Record<Gesture, number>> = {
+  wave: 1.9, point: 1.8, here: 1.7, sweep: 2.1, halt: 1.6, whistle: 1.1, nod: 1.1, refuse: 1.3, give: 1.5, take: 1.2, pat: 1.6, drink: 1.8,
+  cheer: 1.8, clap: 1.7, shrug: 1.4, bow: 1.7, beckon: 1.6, sigh: 2, flinch: 0.9, listen: 2.2,
+}
+
+/** Said with the head alone, so the arms can go on with what they do. */
+const HEAD_ONLY: ReadonlySet<Gesture> = new Set<Gesture>(['nod', 'refuse'])
 
 /** A person: one skinned mesh, animated from formulas instead of clips. */
 export class Figure {
   readonly object = new THREE.Group()
   readonly bones: Bones
   mesh: THREE.SkinnedMesh
-  readonly motion: FigureMotion = { mode: 'ground', speed: 0, velocity: new THREE.Vector3(), turning: 0, landed: 0, seat: 0.45 }
+  readonly motion: FigureMotion = { mode: 'ground', speed: 0, velocity: new THREE.Vector3(), back: false, turning: 0, strain: 0, stoop: 0, landed: 0, seat: 0.45 }
   /** World point the person looks at, or null to look ahead. */
   gaze: THREE.Vector3 | null = null
   talking = false
   /** Raised (1) or worried (-1) brows. */
   mood = 0
-  /** World targets for the hands; null leaves them to the animation. */
-  readonly reach: { right: THREE.Vector3 | null; left: THREE.Vector3 | null } = { right: null, left: null }
+  /** World targets for the hands; null leaves them to the animation. `firm` 1 closes the hands on it, less only stretches towards it. */
+  readonly reach: { right: THREE.Vector3 | null; left: THREE.Vector3 | null; firm: number } = { right: null, left: null, firm: 1 }
   /** Ground height under a world point; lets feet follow slopes. */
   ground: ((x: number, z: number) => number) | null = null
 
@@ -88,7 +104,11 @@ export class Figure {
   private headPitch = 0
   private reachR = 0
   private reachL = 0
+  private readonly heldR = new THREE.Vector3()
+  private readonly heldL = new THREE.Vector3()
   private lean = 0
+  private strain = 0
+  private stoop = 0
   private readonly air = new THREE.Vector3()
   private look: FigureLook
 
@@ -131,7 +151,7 @@ export class Figure {
   }
 
   gesture(name: Gesture, hold = false): void {
-    for (const g of this.gestures) if (g.name !== name) g.leaving = true
+    if (!HEAD_ONLY.has(name)) for (const g of this.gestures) if (g.name !== name && !HEAD_ONLY.has(g.name)) g.leaving = true
     const known = this.gestures.find((g) => g.name === name)
     if (known) {
       known.leaving = false
@@ -208,16 +228,26 @@ export class Figure {
     const go = smoothstep(0.05, 0.7, v)
     const run = smoothstep(4, 5.8, v)
     const cadence = lerp(0.62 + 0.29 * v, 0.95 + 0.17 * v, run)
-    this.phase = (this.phase + dt * cadence * go) % 1
+    this.phase = (this.phase + dt * cadence * go * (this.motion.back ? -1 : 1) + 1) % 1
     const duty = lerp(lerp(0.62, 0.5, smoothstep(1.2, 3.4, v)), 0.32, run)
     const half = Math.min(0.62, (v * duty) / Math.max(0.3, cadence) / 2)
     const lift = lerp(0.05 + 0.03 * v, 0.24, run)
     const breath = Math.sin(this.time * 1.55)
     const sway = Math.sin(this.time * 0.43 + this.seed)
 
-    const stand = REST_HIP - 0.012 - run * 0.03 - this.squash * 0.26
+    this.strain = approach(this.strain, this.motion.strain, 7, dt)
+    this.stoop = approach(this.stoop, this.motion.stoop, 11, dt)
+    const push = Math.max(0, this.strain)
+    const pull = Math.max(0, -this.strain)
+    const { stoop } = this
+    // Feet go in front of the body to pull and stay behind it to push.
+    const brace = pull * 0.17 - push * 0.24
+    const stand = REST_HIP - 0.012 - run * 0.03 - this.squash * 0.26 - pull * 0.09 - push * 0.06 - stoop * 0.4
     const right = this.footTarget(this.phase, duty, half, lift, run, go)
     const left = this.footTarget((this.phase + 0.5) % 1, duty, half, lift, run, go)
+    const spread = Math.max(pull, push) * 0.1 * (1 - go) + stoop * 0.07
+    right.x += brace + spread
+    left.x += brace - spread
     const slopeR = this.groundOffset(right.x, 0.095)
     const slopeL = this.groundOffset(left.x, -0.095)
     let hip = stand
@@ -239,14 +269,14 @@ export class Figure {
     const amp = lerp(0.18 + 0.12 * v, 0.95, run)
     this.lean = lerp(this.lean, clamp(this.motion.turning, -3, 3), 1 - Math.exp(-6 * dt))
     const tilt = this.lean * 0.05 * smoothstep(1, 6, v)
-    p[C.hipRX] = -0.05 * go - 0.12 * run
+    p[C.hipRX] = -0.05 * go - 0.12 * run + pull * 0.3 - push * 0.44 - stoop * 0.5
     p[C.hipRY] = swing * lerp(0.13, 0.2, run)
     p[C.hipRZ] = Math.sin(cycle) * 0.035 * go - tilt + sway * 0.012 * (1 - go)
-    p[C.spineRX] = -0.03 * go - 0.08 * run - this.squash * 0.5
+    p[C.spineRX] = -0.03 * go - 0.08 * run - this.squash * 0.5 - pull * 0.12 - stoop * 0.5
     p[C.spineRY] = -swing * 0.12
-    p[C.chestRX] = breath * 0.012 * (1 - go) - 0.03 * run
+    p[C.chestRX] = breath * 0.012 * (1 - go) - 0.03 * run - pull * 0.06 - stoop * 0.22
     p[C.chestRY] = -swing * lerp(0.16, 0.26, run)
-    p[C.headRX] = 0.06 * go + 0.17 * run
+    p[C.headRX] = 0.06 * go + 0.17 * run - pull * 0.12 + push * 0.34 + stoop * 0.3
     p[C.headRY] = swing * 0.12
     const hang = 0.1 + 0.05 * go
     p[C.armRX] = -swing * amp - run * 0.12
@@ -451,6 +481,47 @@ export class Figure {
       case 'beckon':
         set({ armRX: 1.35, armRZ: 0.2, foreRX: 0.65 + osc(8, 0.5), handRX: osc(8, 0.4) })
         break
+      case 'here':
+        set({ armRX: 0.78 + osc(7, 0.07), armRZ: 0.08, foreRX: 0.12, handRX: -0.1, headRX: -0.22, spineRX: -0.1 })
+        break
+      case 'sweep': {
+        const across = Math.sin(clamp(t / 1.7, 0, 1) * Math.PI - Math.PI / 2)
+        set({ armRX: 1.42, armRZ: 0.1 + across * 0.75, foreRX: 0.12, handRX: -0.15, chestRY: -across * 0.32, headRY: -across * 0.4 })
+        break
+      }
+      case 'halt':
+        set({ armRX: 1.38, armRZ: 0.05, foreRX: 0.22, handRX: 1.25, spineRX: 0.05 })
+        break
+      case 'whistle':
+        set({ armRX: 0.86, armRZ: -0.22, foreRX: 2.2, handRX: 0.15, chestRX: 0.1, headRX: 0.14 })
+        break
+      case 'nod':
+        set({ headRX: -0.12 + osc(11, 0.24) })
+        break
+      case 'refuse':
+        set({ headRY: osc(10, 0.45), headRX: -0.08 })
+        break
+      case 'listen':
+        set({ armRX: 0.95, armRZ: 0.35, foreRX: 2.15, headRZ: -0.22, headRY: 0.3 })
+        break
+      case 'take':
+        set({ armRX: 1.12, armRZ: 0.04, foreRX: 0.3, handRX: -0.4, spineRX: -0.1 })
+        break
+      case 'pat':
+        set({ armRX: 0.92 + osc(9, 0.12), armRZ: 0.05, foreRX: 0.35 - osc(9, 0.12), handRX: -0.3, spineRX: -0.16, headRX: -0.24 })
+        break
+      case 'drink':
+        set({ armRX: 0.88, armRZ: -0.2, foreRX: 2.05, armLX: 0.88, armLZ: 0.2, foreLX: 2.05, headRX: 0.3 * smoothstep(0.3, 0.9, t) })
+        break
+      case 'clap':
+        set({ armRX: 0.85, armRZ: -0.12 + osc(17, 0.12), foreRX: 1.15, armLX: 0.85, armLZ: 0.12 - osc(17, 0.12), foreLX: 1.15, headRX: 0.08 })
+        break
+      case 'sigh':
+        set({ headRX: -0.34, chestRX: 0.12 * Math.sin(clamp(t / 0.9, 0, 1) * Math.PI) - 0.1, spineRX: -0.12 })
+        break
+      case 'flinch':
+        set({ armRX: 0.9, armRZ: 0.35, foreRX: 1.7, armLX: 0.9, armLZ: -0.35, foreLX: 1.7, spineRX: 0.24, headRX: 0.1, hipY: -0.07 })
+        break
       case 'write':
         set({ armLX: 0.62, armLZ: 0.05, foreLX: 1.32, armRX: 0.68, armRZ: -0.12, foreRX: 1.38 + osc(9, 0.06), handRZ: osc(13, 0.12), headRX: -0.36, spineRX: -0.05 })
         break
@@ -536,10 +607,13 @@ export class Figure {
   }
 
   private applyReach(dt: number): void {
-    this.reachR = approach(this.reachR, this.reach.right ? 1 : 0, 9, dt)
-    this.reachL = approach(this.reachL, this.reach.left ? 1 : 0, 9, dt)
-    if (this.reachR > 0.01 && this.reach.right) this.solveArm('R', this.reach.right, this.reachR)
-    if (this.reachL > 0.01 && this.reach.left) this.solveArm('L', this.reach.left, this.reachL)
+    const { right, left, firm } = this.reach
+    if (right) this.heldR.copy(right)
+    if (left) this.heldL.copy(left)
+    this.reachR = approach(this.reachR, right ? firm : 0, 10, dt)
+    this.reachL = approach(this.reachL, left ? firm : 0, 10, dt)
+    if (this.reachR > 0.01) this.solveArm('R', this.heldR, this.reachR)
+    if (this.reachL > 0.01) this.solveArm('L', this.heldL, this.reachL)
   }
 
   private solveArm(side: 'R' | 'L', target: THREE.Vector3, w: number): void {

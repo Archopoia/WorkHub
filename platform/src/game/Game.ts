@@ -1,28 +1,32 @@
 import * as THREE from 'three'
 import { CameraRig } from '@/engine/CameraRig'
-import { Input, type InputFrame, type Nav, type Verb } from '@/engine/input/Input'
+import { Input, type InputFrame, type Verb } from '@/engine/input/Input'
 import { Loop } from '@/engine/Loop'
 import { Guide, type Waypoint } from '@/engine/player/Guide'
 import { Player, type PlayerLook } from '@/engine/player/Player'
 import { inkGlobals, sunDirection } from '@/engine/render/InkMaterial'
 import { InkPipeline } from '@/engine/render/InkPipeline'
 import type { World } from '@/engine/World'
-import type { VisitConditions } from '@/science/evidence'
 import { lang } from '@/i18n/text'
+import type { VisitConditions } from '@/science/evidence'
+import type { Deal, Station } from '@/stations/contract'
 import { atmosphereOf, mixAtmospheres, type Atmosphere, type Hour } from '@/world/atmosphere'
 import { GRASS } from '@/world/LifeField'
 import { AnchorLayer } from './AnchorLayer'
 import { Clockwork, pending } from './Clockwork'
-import { ConsoleDesk } from './ConsoleDesk'
-import { hud, resetHud, setHud, tickHud, type HudMode } from './hud'
-import { Interactions } from './Interactions'
+import { Company } from './Company'
+import { Contact } from './Contact'
+import { Hands } from './hands/Hands'
+import { Herd } from './herd/Herd'
+import { hud, resetHud, setHud, type HintView } from './hud'
 import { Recorder } from './Journal'
-import type { Site, StageServices } from './StageRunner'
-import { StageRunner } from './StageRunner'
-import type { Tale } from './stage'
-import type { Scribe, StoryHost } from './Storyteller'
+import { Looks } from './Looks'
+import { Plume } from './Plume'
+import { isCalm, settings } from './settings'
 import { silence, type GameSound, type Surface } from './sound'
-import type { Deal, Station } from '@/stations/contract'
+import type { Tale } from './stage'
+import { StageRunner, type Site, type StageServices } from './StageRunner'
+import type { StoryHost } from './Storyteller'
 
 export interface GameOptions {
   canvas: HTMLCanvasElement
@@ -41,12 +45,17 @@ export interface Resident {
   dispose?(): void
 }
 
+type AnyStage = StageRunner<never, never, never>
+
 const RAY = new THREE.Vector3()
-const LOOK = new THREE.Vector3()
 const SCALES = [1, 0.85, 0.7, 0.55]
+/** A key held longer than this is a whistle for the whole herd, shorter sends one animal, seconds. */
+const WHISTLE = 0.45
+/** Without a sign of progress for this long, the scribe shows what comes next, seconds. */
+const LOST = 24
 
 /**
- * The running game: one body, one camera, one conversation at a time.
+ * The running game: one body, one herd, one camera.
  * It knows nothing of quests or skills; it carries out what scenes ask and reports what happened.
  */
 export class Game {
@@ -56,25 +65,33 @@ export class Game {
   readonly input: Input
   readonly loop = new Loop()
   readonly clock = new Clockwork()
-  readonly desk = new ConsoleDesk()
-  readonly interactions = new Interactions()
   readonly recorder = new Recorder()
   readonly anchors = new AnchorLayer()
   readonly pipeline: InkPipeline
+  readonly contact: Contact
+  readonly hands: Hands
+  readonly herd: Herd
+  readonly company: Company
+  readonly plume: Plume
+  readonly looks: Looks
   sound: GameSound
-  scribe: Scribe
-  /** Handled by the shell: map, journal and pause pages. */
-  onPage: (page: 'map' | 'journal' | 'pause') => void = () => {}
-  /** Road to the current goal, for "follow the road". */
+  /** The pause page is asked for; the shell shows it. */
+  onPause: () => void = () => {}
+  /** Road to the current goal, for walking it without steering. */
   road: () => readonly Waypoint[] | null = () => null
-  /** Stops the world: a page covers the game. */
+  /** What comes next on the journey, for somebody who seems lost between places. */
+  next: (() => THREE.Vector3) | null = null
+  /** Stops the world: a page covers it. */
   paused = false
+  /** Extra darkness or dust asked for by a scene. */
+  storm = 0
   private readonly residents = new Set<Resident>()
-  /** Places that stand in the world, each with what must be undone when it goes. */
-  private readonly stages = new Map<StageRunner<never, never, never>, () => void>()
-  private readonly holders = new Set<() => boolean>()
+  private readonly stages = new Set<AnyStage>()
   private frameInput: InputFrame = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0 }
   private jumpQueued = false
+  private handsDown = false
+  private calling: number | null = null
+  private knowsHerd = false
   private guide: { path: Guide; ride: boolean; done: () => void } | null = null
   private air: Atmosphere
   private airFrom: Atmosphere
@@ -90,9 +107,11 @@ export class Game {
   private stepLeft = 0
   private lensOn = false
   private drawing = true
-  private mode: HudMode = 'roam'
-  /** Extra darkness or dust asked for by a scene. */
-  storm = 0
+  /** World time of the last sign that the player knows what to do. */
+  private busyAt = 0
+  private atFold = 0
+  private readonly heading = new THREE.Vector3()
+  private readonly herdHint = new THREE.Vector3()
 
   constructor(options: GameOptions) {
     const { canvas, world } = options
@@ -105,14 +124,13 @@ export class Game {
     this.air = this.airFrom = this.airTo = atmosphereOf(options.hour ?? 'noon', null)
     this.applyAir()
     this.subject = { position: this.player.shown, yaw: 0, speed: 0, skiffing: false }
-    this.scribe = { name: { en: 'Plume', fr: 'Plume' }, at: () => LOOK.copy(this.player.shown).setY(this.player.shown.y + 2.2), talk: () => {} }
-    this.interactions.approach = (stand, reach, then) => {
-      void this.walkTo(stand.x, stand.z, undefined, reach).then(then, () => {})
-    }
-    this.interactions.onLook = (id, seconds, distance) => this.recorder.event('look', { id, seconds: Math.round(seconds * 100) / 100, distance: Math.round(distance * 10) / 10 })
-    this.desk.onTouch = (id, value) => this.recorder.event('touch', { id, value })
+    this.contact = new Contact(world, this.rig, () => this.sound, this.player.shown)
+    this.hands = new Hands(this.player, (kind, data) => this.did(kind, data))
+    this.herd = new Herd(world, this.player, this.contact)
+    this.company = new Company(this.player, this.contact)
+    this.plume = new Plume(world, this.contact)
+    this.looks = new Looks((id, seconds, distance) => this.did('look', { id, seconds: Math.round(seconds * 100) / 100, distance: Math.round(distance * 10) / 10 }))
     this.input.onVerb((v) => this.verb(v))
-    this.input.onNav((n) => this.nav(n))
     this.input.onClick((x, y) => this.click(x, y))
     this.loop.onTick((dt) => this.tick(dt))
     this.loop.onFrame((dt, alpha) => this.frame(dt, alpha))
@@ -131,28 +149,22 @@ export class Game {
   /** Builds a station's place. It appears at once; its challenge starts with `run`. */
   async raise<F, S, A>(station: Station<F, S, A>, site: Site, deal: Deal, tale: Tale, pigment: (x: number, y: number, z: number) => void = () => {}): Promise<StageRunner<F, S, A>> {
     const build = await station.stage()
+    const { world, player, clock, hands, herd, company, plume, looks, contact, recorder } = this
     const services: StageServices = {
-      world: this.world,
-      player: this.player,
-      clock: this.clock,
-      desk: this.desk,
-      interactions: this.interactions,
-      recorder: this.recorder,
+      world, player, clock, hands, herd, company, plume, looks, contact, recorder,
       sound: { play: (n, o) => this.sound.play(n, o), mood: (m) => this.sound.mood(m) },
       storyHost: this.storyHost(),
       conditions: () => this.conditions(),
       pigment,
     }
     const runner = new StageRunner(services, station, site, deal, tale, build)
-    this.stages.set(runner as unknown as StageRunner<never, never, never>, this.hold(() => runner.holding))
+    this.stages.add(runner as unknown as AnyStage)
     return runner
   }
 
   /** Takes a place down; its scene, if one is running, is left. */
   lower(runner: { dispose(): void }): void {
-    const stage = runner as StageRunner<never, never, never>
-    this.stages.get(stage)?.()
-    this.stages.delete(stage)
+    this.stages.delete(runner as AnyStage)
     runner.dispose()
   }
 
@@ -160,24 +172,9 @@ export class Game {
     return {
       clock: this.clock,
       rig: this.rig,
-      player: this.player,
-      recorder: this.recorder,
-      scribe: { name: this.scribe.name, at: () => this.scribe.at(), talk: (s) => this.scribe.talk(s) },
-      murmur: (id, n, tone) => this.sound.murmur(id, n, tone),
-      walk: (x, z, signal) => this.walkTo(x, z, signal),
+      face: () => this.heading.copy(this.player.shown).setY(this.player.shown.y + 1.6),
+      murmur: (id, n, tone, at) => this.sound.murmur(id, n, tone, at),
     }
-  }
-
-  /** Registers a reason for the player to stand still. */
-  hold(reason: () => boolean): () => void {
-    this.holders.add(reason)
-    return () => this.holders.delete(reason)
-  }
-
-  get held(): boolean {
-    if (this.desk.open || hud.getState().sheet !== null) return true
-    for (const h of this.holders) if (h()) return true
-    return false
   }
 
   conditions(): VisitConditions {
@@ -220,10 +217,8 @@ export class Game {
     return pending<void>(signal, (resolve) => {
       const guide = { path: new Guide(points, arrive), ride, done: () => resolve() }
       this.guide = guide
-      setHud({ autoWalk: true })
       return () => {
         if (this.guide === guide) this.guide = null
-        setHud({ autoWalk: false })
       }
     })
   }
@@ -240,86 +235,71 @@ export class Game {
   // Input ---------------------------------------------------------------------------------
 
   private verb(v: Verb): void {
-    const s = hud.getState()
     this.sound.unlock()
-    if (s.sheet?.dock === 'center') {
-      if (v === 'back' || (v === 'use' && s.sheet.close)) s.sheet.close?.()
+    if (v === 'back') {
+      this.onPause()
       return
     }
-    const talk = s.balloons.find((b) => b.next)
-    if (talk) {
-      if (v === 'use' || v === 'jump') talk.next?.()
-      return
-    }
-    if (s.seal) {
-      if (v === 'use') s.seal.answer(s.seal.index)
-      return
-    }
-    if (s.choice) {
-      const option = s.choice.options[s.choice.index]
-      if (v === 'use' && option && !option.disabled) s.choice.pick(option.id)
-      return
-    }
-    if (this.desk.open) {
-      if (v === 'use') this.desk.use()
-      else if (v === 'mark' || v === 'back') this.desk.key(v)
-      return
-    }
+    if (this.paused) return
     switch (v) {
       case 'use':
-        this.interactions.use()
+        this.handsDown = true
+        this.hands.latch = settings.getState().latch
+        this.hands.press()
         break
-      case 'mark':
-        this.interactions.mark()
+      case 'call':
+        this.calling = this.clock.time
         break
       case 'skiff':
-        if (!this.held) this.player.mover.toggleSkiff()
+        if (!this.hands.hauling) this.player.mover.toggleSkiff()
         break
       case 'jump':
-        if (!this.held) this.jumpQueued = true
+        this.jumpQueued = true
         break
       case 'follow':
-        if (!this.held) this.followRoad()
-        break
-      case 'map':
-        this.onPage('map')
-        break
-      case 'journal':
-        this.onPage('journal')
-        break
-      case 'back':
-        this.onPage('pause')
+        this.followRoad()
         break
       default:
         break
     }
   }
 
-  private nav(n: Nav): void {
-    const s = hud.getState()
-    if (s.sheet?.dock === 'center' || s.balloons.some((b) => b.next)) return
-    if (s.seal) {
-      const step = n === 'right' || n === 'up' ? 1 : -1
-      setHud({ seal: { ...s.seal, index: Math.min(5, Math.max(0, s.seal.index + step)) } })
-    } else if (s.choice) {
-      const step = n === 'down' || n === 'right' ? 1 : -1
-      const { options } = s.choice
-      setHud({ choice: { ...s.choice, index: (s.choice.index + step + options.length) % options.length } })
-    } else if (this.desk.open) {
-      this.desk.nav(n)
-    }
-  }
-
-  /** A click on the page itself: turns the balloon, or walks there. */
-  private click(clientX: number, clientY: number): void {
-    this.sound.unlock()
-    const s = hud.getState()
-    const talk = s.balloons.find((b) => b.next)
-    if (talk) {
-      talk.next?.()
+  /** A short press leaves the nearest animal where one stands; a long one whistles for all of them. */
+  private callHerd(): void {
+    if (this.calling === null) return
+    const long = this.clock.time - this.calling >= WHISTLE
+    const down = this.input.isHeld('call')
+    if (down && !long) return
+    this.calling = null
+    const { figure } = this.player
+    this.knowsHerd = true
+    if (long) {
+      figure.gesture('whistle')
+      this.sound.play('whistle', { x: this.player.shown.x, z: this.player.shown.z })
+      this.did('herd', { do: 'call', back: this.herd.call() })
       return
     }
-    if (this.held || this.rig.inShot) return
+    const sent = this.herd.leave()
+    if (!sent) return
+    figure.gesture('here')
+    this.did('herd', { do: 'leave', at: sent.fold?.spec.id ?? null, count: sent.fold?.count ?? 0 })
+  }
+
+  private did(kind: string, data: Record<string, unknown>): void {
+    this.busyAt = this.clock.time
+    this.recorder.event(kind, data)
+  }
+
+  /** A tap uses what the hands are at; anywhere else the body walks there, for people who play with a mouse alone. */
+  private click(clientX: number, clientY: number): void {
+    this.sound.unlock()
+    if (this.paused || this.rig.inShot) return
+    const { hands } = this
+    if (hands.focus || hands.load || hands.hauling) {
+      this.input.press('use')
+      if (!settings.getState().latch) this.input.press('use', false)
+      return
+    }
     const goal = this.groundUnder(clientX, clientY)
     if (goal) void this.walkTo(goal.x, goal.z).catch(() => {})
   }
@@ -342,38 +322,41 @@ export class Game {
   private tick(dt: number): void {
     if (this.paused) return
     this.clock.tick(dt)
-    tickHud(dt)
     this.recorder.time = this.clock.time
-    const { held } = this
-    this.input.enabled = !held
+    const { hands, player, input } = this
     const { moveX, moveY } = this.frameInput
     const s = Math.sin(this.rig.yaw)
     const c = Math.cos(this.rig.yaw)
-    const intent = {
-      x: held ? 0 : s * moveY + c * moveX,
-      z: held ? 0 : -c * moveY + s * moveX,
-      run: this.input.isHeld('run'),
-      jump: this.jumpQueued && !held,
-      jumpHeld: this.input.isHeld('jump') && !held,
+    const x = s * moveY + c * moveX
+    const z = -c * moveY + s * moveX
+    if (this.handsDown && !input.isHeld('use')) {
+      this.handsDown = false
+      hands.lift()
     }
+    this.callHerd()
+    const { hauling } = hands
+    const m = player.mover
+    hands.tick(dt, x, z, this.rig.yaw, m.mode === 'foot' || (m.mode === 'skiff' && m.speed < 6))
+    const intent = { x: hauling ? 0 : x, z: hauling ? 0 : z, run: input.isHeld('run'), jump: this.jumpQueued && !hauling, jumpHeld: input.isHeld('jump') && !hauling }
     this.jumpQueued = false
     if (this.guide) this.steer(intent, dt)
-    const m = this.player.mover
     const wasUp = m.mode === 'air' || m.mode === 'glide'
     if (intent.jump && m.grounded) this.sound.jump()
-    this.player.tick(intent, dt)
+    player.tick(intent, dt)
     if (wasUp && m.grounded) this.sound.land(m.landed, this.surface())
     this.footsteps(dt)
     for (const r of this.residents) r.tick?.(dt)
-    for (const g of this.stages.keys()) g.tick(dt)
+    for (const g of this.stages) g.tick(dt)
+    this.herd.tick(dt)
     this.world.tick(dt)
+    this.comfort(dt)
     this.recorder.sample(m.position.x, m.position.z, m.yaw, m.mode === 'foot' ? 0 : m.mode === 'skiff' ? 1 : 2)
   }
 
   private steer(intent: { x: number; z: number; run: boolean }, dt: number): void {
-    const guide = this.guide
+    const { guide } = this
     if (!guide) return
-    if (Math.hypot(intent.x, intent.z) > 0.2) {
+    if (Math.hypot(intent.x, intent.z) > 0.2 || this.hands.hauling) {
       guide.done()
       return
     }
@@ -390,6 +373,26 @@ export class Game {
     intent.run = step.left > 7
   }
 
+  /** Somebody who has done nothing useful for a while is shown what comes next. */
+  private comfort(dt: number): void {
+    const { player, clock, plume } = this
+    if (this.hands.hauling || this.hands.load || player.mover.mode === 'skiff') this.busyAt = clock.time
+    let next = this.next
+    for (const g of this.stages) next = g.next ?? next
+    if (next && clock.time - this.busyAt > LOST) {
+      this.busyAt = clock.time - LOST * 0.35
+      const at = next()
+      if (Math.hypot(at.x - player.shown.x, at.z - player.shown.z) > 2.5) {
+        plume.show(next, 7)
+        this.recorder.event('shown', { x: Math.round(at.x), z: Math.round(at.z) })
+      }
+    }
+    // Beside a trough or a pen for the first time, the key of the herd is shown.
+    const fold = this.knowsHerd || this.herd.following === 0 ? null : this.herd.foldNear(player.mover.position)
+    this.atFold = fold && player.mover.speed < 0.6 && !this.hands.focus ? this.atFold + dt : 0
+    if (fold) this.herdHint.copy(fold.middle()).setY(fold.middle().y + 0.9)
+  }
+
   private surface(): Surface {
     const { x, y, z } = this.player.mover.position
     if (y > this.world.heightAt(x, z) + 0.06) return 'stone'
@@ -398,56 +401,65 @@ export class Game {
 
   private footsteps(dt: number): void {
     const m = this.player.mover
-    if (m.mode !== 'foot' || m.speed < 0.8) {
+    const speed = this.player.hold ? Math.hypot(m.velocity.x, m.velocity.z) : m.speed
+    if (m.mode !== 'foot' || speed < 0.8) {
       this.stepLeft = 0.18
       return
     }
-    this.stepLeft -= (m.speed * dt) / (m.speed > 4.6 ? 1.35 : 0.78)
+    this.stepLeft -= (speed * dt) / (speed > 4.6 ? 1.35 : 0.78)
     if (this.stepLeft <= 0) {
       this.stepLeft += 1
-      this.sound.step(this.surface(), m.speed > 4.6)
+      this.sound.step(this.surface(), speed > 4.6)
     }
   }
 
   private frame(dt: number, alpha: number): void {
-    this.frameInput = this.input.poll(dt)
+    const { player, rig, subject, input } = this
+    const wish = settings.getState()
+    input.sensitivity = wish.sensitivity
+    input.invertY = wish.invertY
+    this.frameInput = input.poll(dt)
     if (this.paused) {
-      if (this.drawing) this.pipeline.render(this.world.scene, this.rig.camera)
-      this.input.endFrame()
+      if (this.drawing) this.pipeline.render(this.world.scene, rig.camera)
+      input.endFrame()
       return
     }
-    const { player, rig, subject } = this
     if (this.airTime < 1) {
       this.airTime = Math.min(1, this.airTime + dt / this.airLength)
       this.air = mixAtmospheres(this.airFrom, this.airTo, this.airTime)
       this.applyAir()
     }
-    const lens = this.input.isHeld('lens') && !this.held
+    const lens = input.isHeld('lens') && !this.hands.hauling
     if (lens !== this.lensOn) {
       this.lensOn = lens
       setHud({ lens })
-      this.sound.play('lens', { strength: lens ? 1 : 0 })
+      this.sound.lens(lens)
+      if (lens) player.figure.gesture('spyglass', true)
+      else player.figure.gesture('spyglass')
     }
     rig.lens = lens
+    rig.calm = isCalm()
+    rig.brace = this.hands.hauling ? player.yaw : null
     player.frame(dt, alpha)
     subject.yaw = player.shownYaw
     subject.speed = player.mover.speed
     subject.skiffing = player.mover.mode === 'skiff'
-    rig.setCover(hud.getState().cover)
     rig.update(dt, subject, this.frameInput)
-    const close = Math.hypot(rig.camera.position.x - player.shown.x, rig.camera.position.y - player.shown.y - 1.6, rig.camera.position.z - player.shown.z) < 1.15
+    const eye = rig.camera.position
+    const close = Math.hypot(eye.x - player.shown.x, eye.y - player.shown.y - 1.6, eye.z - player.shown.z) < 1.15
     player.figure.object.visible = !(close || (!rig.inShot && (lens || rig.firstPerson)))
     const time = this.clock.time
-    for (const r of this.residents) r.frame?.(dt, time, player.shown, rig.camera.position)
-    for (const g of this.stages.keys()) g.frame(dt, time, player.shown, rig.camera.position)
-    this.interactions.update(player.shown, rig.camera, !this.held && !lens)
-    this.interactions.updateLens(rig.camera, lens, time)
+    for (const r of this.residents) r.frame?.(dt, time, player.shown, eye)
+    for (const g of this.stages) g.frame(dt, time, player.shown, eye)
+    this.herd.frame(dt, eye)
+    this.plume.frame(dt, player.shown, player.shownYaw, player.mover.speed)
+    this.contact.frame(dt)
+    this.looks.update(rig.camera, lens, time)
     this.updateHud()
     this.sound.ride(subject.skiffing ? subject.speed : null)
     this.sound.glide(player.mover.mode === 'glide')
-    const { x, y, z } = rig.camera.position
-    this.sound.frame(dt, { x, y, z, yaw: rig.yaw }, { life: this.world.life.at(player.shown.x, player.shown.z, GRASS), height: y - this.world.heightAt(x, z), speed: player.mover.speed, night: this.air.night, storm: this.storm })
-    this.world.terrain.follow(x, z)
+    this.sound.frame(dt, { x: eye.x, y: eye.y, z: eye.z, yaw: rig.yaw }, { life: this.world.life.at(player.shown.x, player.shown.z, GRASS), height: eye.y - this.world.heightAt(eye.x, eye.z), speed: player.mover.speed, night: this.air.night, storm: this.storm })
+    this.world.terrain.follow(eye.x, eye.z)
     inkGlobals.uTime.value = time
     this.pipeline.setUniform('uTime', time)
     this.pipeline.setUniform('uStorm', this.storm)
@@ -455,23 +467,19 @@ export class Game {
       this.pipeline.render(this.world.scene, rig.camera)
       this.anchors.update(rig.camera)
     }
-    this.input.endFrame()
+    input.endFrame()
     if (this.loop.isRunning) this.adapt(dt)
   }
 
   private updateHud(): void {
-    const mode: HudMode = this.desk.open ? 'console' : this.held ? 'talk' : this.rig.inShot ? 'scene' : 'roam'
-    const s = hud.getState()
-    const { yaw } = this.rig
-    if (mode !== this.mode || s.mode !== mode || s.device !== this.input.device || Math.abs(s.heading - yaw) > 0.012) {
-      this.mode = mode
-      setHud({ mode, device: this.input.device, heading: yaw })
+    const now = hud.getState()
+    const { hands, input } = this
+    const kind = !settings.getState().keys || this.rig.inShot ? null : hands.hinting ? 'use' : this.atFold > 2.4 ? 'call' : null
+    if (kind !== (now.hint?.key ?? null)) {
+      const hint: HintView | null = kind === null ? null : { key: kind, hold: kind === 'use' && hands.focus?.touch === 'haul', at: () => (kind === 'use' ? hands.hint : this.herdHint) }
+      setHud({ hint })
     }
-    const target = s.objective?.target
-    if (target) {
-      const d = Math.round(Math.hypot(target.x - this.player.shown.x, target.z - this.player.shown.z) / 5) * 5
-      if (d !== s.objective?.distance) setHud({ objective: { ...(s.objective as NonNullable<typeof s.objective>), distance: d } })
-    }
+    if (now.device !== input.device || now.ready !== hands.ready) setHud({ device: input.device, ready: hands.ready })
   }
 
   /** Lowers the drawing resolution on slow machines; never touches the speed of the world. */
@@ -501,9 +509,11 @@ export class Game {
     this.anchors.resize(cssWidth, cssHeight)
   }
 
-  /** Puts the player somewhere at once and the camera behind them. */
+  /** Puts the player and their herd somewhere at once, with the camera behind them. */
   arrive(x: number, z: number, yaw: number): void {
     this.player.place(x, z, yaw)
+    this.herd.gather()
+    this.plume.arrive(this.player.shown)
     this.subject.yaw = yaw
     this.rig.snap(this.subject)
   }
@@ -531,10 +541,12 @@ export class Game {
 
   dispose(): void {
     this.loop.stop()
-    for (const g of [...this.stages.keys()]) this.lower(g)
+    for (const g of [...this.stages]) this.lower(g)
     for (const r of this.residents) r.dispose?.()
     this.residents.clear()
-    this.interactions.clear()
+    this.herd.dispose()
+    this.plume.dispose()
+    this.contact.dispose()
     this.input.dispose()
     this.player.dispose()
     this.sound.dispose()

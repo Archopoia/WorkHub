@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { clamp, lerp } from '@/world/noise'
 import type { InputFrame } from './input/Input'
-import { MOVEMENT, wrap, type Ground, type Solid, type SolidIndex } from './player/Mover'
+import { covers, MOVEMENT, wrap, type Ground, type SolidIndex } from './player/Mover'
 
 export interface CameraSubject {
   position: THREE.Vector3
@@ -18,13 +18,6 @@ export interface CameraShot {
   ease?: number
 }
 
-/** Pixels hidden along the edges of the picture. */
-export interface Cover {
-  top: number
-  right: number
-  bottom: number
-}
-
 const EYE = 1.62
 /** Width-to-height ratio of the area that must stay in view while roaming, and in a composed shot. */
 const ROAM_SPAN = 0.8
@@ -32,19 +25,9 @@ const SHOT_SPAN = 1.25
 /** Things up to this far above eye level are looked over instead of stopping the camera. */
 const LOW = 0.9
 
-function inside(s: Solid, x: number, z: number, margin: number): boolean {
-  const dx = x - s.x
-  const dz = z - s.z
-  if (s.radius !== undefined) return Math.hypot(dx, dz) < s.radius + margin
-  if (!s.half) return false
-  const c = Math.cos(s.yaw ?? 0)
-  const n = Math.sin(s.yaw ?? 0)
-  return Math.abs(dx * c - dz * n) < s.half[0] + margin && Math.abs(dx * n + dz * c) < s.half[1] + margin
-}
-
 /**
  * Third-person boom by default, first person when zoomed all the way in,
- * a narrow lens for close inspection, and composed shots for dialogue.
+ * a narrow lens for close inspection, and composed pictures for the few moments that deserve one.
  */
 export class CameraRig {
   readonly camera = new THREE.PerspectiveCamera(55, 1, 0.25, 5200)
@@ -68,12 +51,13 @@ export class CameraRig {
   private readonly up = new THREE.Vector3(0, 1, 0)
   private width = 1
   private height = 1
-  /** Part of the picture hidden behind pages and buttons, in pixels, and where it is easing to. */
-  private readonly cover: Cover = { top: 0, right: 0, bottom: 0 }
-  private readonly coverTo: Cover = { top: 0, right: 0, bottom: 0 }
   private idleLook = 0
   /** Extra downward angle that carries the camera over low things behind the subject. */
   private over = 0
+  /** Heading of a body that is hard at work; the view swings round far enough to see it. */
+  brace: number | null = null
+  private knock = { strength: 0, time: 0 }
+  private glanceAt: { point: THREE.Vector3; left: number } | null = null
   /** Where a composed shot ended; the view glides back from there. */
   private back: { position: THREE.Vector3; quaternion: THREE.Quaternion; fov: number; time: number } | null = null
 
@@ -105,36 +89,12 @@ export class CameraRig {
     this.applyLens(this.fov, ROAM_SPAN)
   }
 
-  /** Tells the camera how much of each edge of the picture is hidden. */
-  setCover({ top, right, bottom }: Cover): void {
-    this.coverTo.top = Math.min(top, this.height * 0.2)
-    this.coverTo.right = Math.min(right, this.width * 0.7)
-    this.coverTo.bottom = Math.min(bottom, this.height * 0.65)
-  }
-
-  /**
-   * Sets the lens so that a view composed for a clear picture fits the part that is still clear:
-   * its centre moves to the middle of that part, and tall or narrow parts widen the angle.
-   * `span` is the width-to-height ratio that must stay visible.
-   */
+  /** Sets the lens; on tall or narrow screens the angle widens until `span`, a width-to-height ratio, stays in view. */
   private applyLens(fov: number, span: number): void {
-    const { width, height, camera, cover } = this
-    const w = width - cover.right
-    const h = height - cover.bottom - cover.top
+    const { width, height, camera } = this
     const half = Math.tan(THREE.MathUtils.degToRad(fov) / 2)
-    const perPixel = Math.max(half / (h / 2), (half * span) / (w / 2))
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.min(1.9, perPixel * (height / 2))))
-    if (cover.right || cover.bottom || cover.top) camera.setViewOffset(width, height, cover.right / 2, (cover.bottom - cover.top) / 2, width, height)
-    else if (camera.view) camera.clearViewOffset()
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.min(1.9, Math.max(half, (half * span * height) / width))))
     camera.updateProjectionMatrix()
-  }
-
-  private easeCover(dt: number): void {
-    const { cover, coverTo } = this
-    const k = 1 - Math.exp(-7 * dt)
-    for (const edge of ['top', 'right', 'bottom'] as const) {
-      cover[edge] = Math.abs(coverTo[edge] - cover[edge]) < 0.5 ? coverTo[edge] : lerp(cover[edge], coverTo[edge], k)
-    }
   }
 
   /** Frames a composed shot; the player keeps control of nothing but the story. */
@@ -151,6 +111,17 @@ export class CameraRig {
     this.shotFrom = null
   }
 
+  /** A small knock that settles at once: two heavy things have met. `strength` 0..1. */
+  kick(strength: number): void {
+    if (this.calm || strength <= 0) return
+    this.knock = { strength: Math.min(0.11, 0.11 * strength), time: 0 }
+  }
+
+  /** Turns the eyes towards something for a moment. Looking around oneself ends it at once. */
+  glance(point: THREE.Vector3, seconds = 2.2): void {
+    this.glanceAt = { point: point.clone(), left: seconds }
+  }
+
   /** Puts the camera behind the subject at once (after a teleport). */
   snap(subject: CameraSubject): void {
     this.yaw = subject.yaw
@@ -161,7 +132,6 @@ export class CameraRig {
   }
 
   update(dt: number, subject: CameraSubject, input: InputFrame): void {
-    this.easeCover(dt)
     if (this.shotNow) {
       this.updateShot(dt)
       return
@@ -177,9 +147,17 @@ export class CameraRig {
     this.pitch = clamp(this.pitch - input.lookY * gain, -1.25, 1.1)
     this.distance = clamp(this.distance * Math.exp(input.zoom * 0.14), 1, 13)
     this.idleLook = input.lookX !== 0 || input.lookY !== 0 ? 0 : this.idleLook + dt
+    const first = this.firstPerson || this.lens
+
+    if (this.glanceAt) this.turnTo(this.glanceAt, input, dt)
+    else if (this.brace !== null && !this.calm && !first && this.idleLook > 0.25) {
+      const off = wrap(this.yaw - this.brace)
+      const most = 0.62
+      if (Math.abs(off) > most) this.yaw = wrap(this.yaw - (off - Math.sign(off) * most) * (1 - Math.exp(-2.6 * dt)))
+    }
 
     // After a moment without touching the camera it drifts behind the direction of travel.
-    if (!this.calm && this.idleLook > 1.1 && subject.speed > 2 && !this.lens && !this.firstPerson) {
+    if (!this.calm && !this.glanceAt && this.brace === null && this.idleLook > 1.1 && subject.speed > 2 && !first) {
       const k = (subject.skiffing ? 1.7 : 0.55) * Math.min(1, (this.idleLook - 1.1) * 1.4)
       this.yaw = wrap(this.yaw + wrap(subject.yaw - this.yaw) * (1 - Math.exp(-k * dt)))
       if (subject.skiffing) this.pitch = lerp(this.pitch, -0.16, 1 - Math.exp(-0.8 * dt))
@@ -191,7 +169,6 @@ export class CameraRig {
     this.focus.y = lerp(this.focus.y, subject.position.y, 1 - Math.exp(-12 * dt))
     if (this.focus.distanceToSquared(subject.position) > 90) this.focus.copy(subject.position)
 
-    const first = this.firstPerson || this.lens
     const wide = this.calm ? 0 : clamp((subject.speed - MOVEMENT.run) / 20, 0, 1) * 13
     this.fov = lerp(this.fov, this.lens ? 22 : 55 + wide, 1 - Math.exp(-9 * dt))
     this.applyLens(this.fov, ROAM_SPAN)
@@ -210,9 +187,25 @@ export class CameraRig {
     const pz = this.focus.z - dir.z * this.boom + Math.sin(this.yaw) * side
     let py = eyeY - dir.y * this.boom + (first ? 0 : 0.25)
     py = Math.max(py, this.ground.heightAt(px, pz) + 0.35)
+    this.knock.time += dt
+    py -= this.knock.strength * Math.exp(-9 * this.knock.time) * Math.sin(36 * this.knock.time)
     this.camera.position.set(px, py, pz)
     this.camera.rotation.set(pitch, -this.yaw, 0)
     if (this.back) this.glideBack(this.back, dt)
+  }
+
+  private turnTo(glance: { point: THREE.Vector3; left: number }, input: InputFrame, dt: number): void {
+    glance.left -= dt
+    if (glance.left <= 0 || input.lookX !== 0 || input.lookY !== 0 || this.lens) {
+      this.glanceAt = null
+      return
+    }
+    const dx = glance.point.x - this.focus.x
+    const dz = glance.point.z - this.focus.z
+    const k = 1 - Math.exp(-(this.calm ? 1.6 : 3.2) * dt)
+    this.yaw = wrap(this.yaw + wrap(Math.atan2(dx, -dz) - this.yaw) * k)
+    const pitch = Math.atan2(glance.point.y - this.focus.y - EYE, Math.hypot(dx, dz) + this.boom)
+    this.pitch = lerp(this.pitch, clamp(pitch - 0.05, -0.7, 0.5), k)
   }
 
   private glideBack(back: NonNullable<CameraRig['back']>, dt: number): void {
@@ -237,7 +230,7 @@ export class CameraRig {
       const pz = z - uz * cp * d
       const py = y - sp * d
       this.solids.near(px, pz, (s) => {
-        if (s.top > y + LOW || py > s.top + 0.25 || py < s.bottom || !inside(s, px, pz, 0.25)) return
+        if (s.top > y + LOW || py > s.top + 0.25 || py < s.bottom || !covers(s, px, pz, 0.25)) return
         tip = Math.min(tip, Math.asin(clamp((y - s.top - 0.4) / d, -0.95, 1)))
       })
     }
@@ -254,7 +247,7 @@ export class CameraRig {
       if (!hit) {
         this.solids.near(px, pz, (s) => {
           if (hit || s.top <= y + LOW || py > s.top + 0.2 || py < s.bottom - 0.2) return
-          hit = inside(s, px, pz, 0.2)
+          hit = covers(s, px, pz, 0.2)
         })
       }
       if (hit) {

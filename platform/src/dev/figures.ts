@@ -25,12 +25,34 @@ scene.add(floor)
 
 const figures: Figure[] = []
 const set = q.get('set') ?? 'crowd'
-const poses: Array<{ mode?: FigureMode; speed?: number; gesture?: Gesture; vy?: number; turning?: number }> =
+interface Pose {
+  mode?: FigureMode
+  speed?: number
+  back?: boolean
+  gesture?: Gesture
+  vy?: number
+  turning?: number
+  strain?: number
+  stoop?: number
+  /** Where both hands hold on: metres ahead of the feet, height, half the distance between them. */
+  hands?: readonly [number, number, number]
+}
+const GESTURES: Gesture[][] = [
+  ['wave', 'point', 'here', 'sweep', 'beckon', 'halt', 'whistle', 'nod', 'refuse', 'shrug', 'think', 'listen', 'give', 'take'],
+  ['pat', 'drink', 'carry', 'work', 'write', 'spyglass', 'kneel', 'cheer', 'clap', 'bow', 'crossed', 'mourn', 'sigh', 'flinch'],
+]
+const poses: Pose[] =
   set === 'moves'
     ? [{}, { speed: 1.4 }, { speed: 3.4 }, { speed: 6.6 }, { mode: 'air', vy: 3 }, { mode: 'glide', speed: 9.5 }, { mode: 'skiff', speed: 16, turning: 0.8 }, { mode: 'sit' }]
     : set === 'gestures'
-      ? (['wave', 'point', 'give', 'think', 'crossed', 'cheer', 'shrug', 'carry', 'work', 'spyglass', 'kneel', 'bow', 'beckon', 'write', 'mourn'] as Gesture[]).map((gesture) => ({ gesture }))
-      : Array.from({ length: num('n', 9) }, () => ({}))
+      ? (GESTURES[num('row', 0)] as Gesture[]).map((gesture) => ({ gesture }))
+      : set === 'labour'
+        ? [
+            { strain: -1, hands: [0.32, 1.05, 0.16] }, { strain: -1, speed: 1.4, back: true, hands: [0.32, 1.05, 0.16] },
+            { strain: 1, hands: [0.6, 1.08, 0.24] }, { strain: 1, speed: 1.4, hands: [0.6, 1.08, 0.24] },
+            { stoop: 0.5, hands: [0.45, 0.5, 0.18] }, { stoop: 1, hands: [0.42, 0.16, 0.18] }, { hands: [0.4, 1.0, 0.17] }, { speed: 3.1, hands: [0.4, 1.0, 0.17] },
+          ]
+        : Array.from({ length: num('n', 9) }, () => ({}))
 const rng = createRng(num('seed', 5))
 poses.forEach((pose, i) => {
   const look = set === 'crowd' && i > 0 ? strangerLook(rng) : TRAVELLER
@@ -40,6 +62,21 @@ poses.forEach((pose, i) => {
   f.motion.mode = pose.mode ?? 'ground'
   f.motion.speed = pose.speed ?? 0
   f.motion.turning = pose.turning ?? 0
+  f.motion.back = pose.back ?? false
+  f.motion.strain = pose.strain ?? 0
+  f.motion.stoop = pose.stoop ?? 0
+  if (pose.hands) {
+    const [ahead, height, half] = pose.hands
+    const heading = THREE.MathUtils.degToRad(num('face', 180))
+    const hand = (side: number): THREE.Vector3 =>
+      new THREE.Vector3(f.object.position.x + Math.sin(heading) * ahead + Math.cos(heading) * side, height, -Math.cos(heading) * ahead + Math.sin(heading) * side)
+    f.reach.right = hand(half)
+    f.reach.left = hand(-half)
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, half * 2 + 0.2, 10).rotateZ(Math.PI / 2), ink({ color: '#c4343f' }))
+    bar.position.lerpVectors(f.reach.right, f.reach.left, 0.5)
+    bar.rotation.y = -heading
+    scene.add(bar)
+  }
   const yaw = THREE.MathUtils.degToRad(num('face', 180))
   f.motion.velocity.set(Math.sin(yaw) * (pose.speed ?? 0), pose.vy ?? 0, -Math.cos(yaw) * (pose.speed ?? 0))
   if (pose.gesture) f.gesture(pose.gesture, true)

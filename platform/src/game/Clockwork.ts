@@ -1,4 +1,14 @@
-import { SceneLeft } from './stage'
+/** Raised inside a scene when the player walks away for good; never shown. */
+export class SceneLeft extends Error {
+  constructor() {
+    super('scene left')
+    this.name = 'SceneLeft'
+  }
+}
+
+export function isSceneLeft(e: unknown): boolean {
+  return e instanceof SceneLeft
+}
 
 interface Alarm {
   left: number

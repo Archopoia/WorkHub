@@ -1,11 +1,16 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useStore } from 'zustand'
 import type { AnchorLayer, PinOptions } from '@/game/AnchorLayer'
-import { hud, setHud, type HudState, type PointInWorld } from '@/game/hud'
+import { hud, type HudState, type PointInWorld } from '@/game/hud'
+import { settings, type Settings } from '@/game/settings'
 import { langStore, type Lang, type Text } from '@/i18n/text'
 
 export function useHud<T>(select: (s: HudState) => T): T {
   return useStore(hud, select)
+}
+
+export function useSettings(): Settings {
+  return useStore(settings)
 }
 
 export function useLang(): Lang {
@@ -32,43 +37,25 @@ export function usePin<E extends HTMLElement>(anchors: AnchorLayer, at: PointInW
   return ref
 }
 
-const covering = new Set<HTMLElement>()
-
-function measureCover(): void {
-  const { innerWidth: w, innerHeight: h } = window
-  let top = 0
-  let right = 0
-  let bottom = 0
-  for (const el of covering) {
-    const box = el.getBoundingClientRect()
-    if (!box.width || !box.height) continue
-    if (box.left > w * 0.4 && box.height > h * 0.3) right = Math.max(right, w - box.left)
-    else if (box.bottom < h * 0.3) top = Math.max(top, box.bottom)
-    else if (box.top > h * 0.3) bottom = Math.max(bottom, h - box.top)
-  }
-  const now = hud.getState().cover
-  if (Math.abs(now.top - top) > 1 || Math.abs(now.right - right) > 1 || Math.abs(now.bottom - bottom) > 1) setHud({ cover: { top, right, bottom } })
+interface KeyboardLayout {
+  getLayoutMap(): Promise<ReadonlyMap<string, string>>
 }
 
-/** Marks an element that hides part of the picture: the camera looks at the middle of what stays clear. */
-export function useCover<E extends HTMLElement>(): React.RefObject<E | null> {
-  const ref = useRef<E>(null)
+/** What is printed on a physical key of this keyboard: Q on an English one is A on a French one. */
+export function useKeyName(code: string): string {
+  const [name, setName] = useState(() => code.replace(/^Key/, ''))
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    covering.add(el)
-    const watch = new ResizeObserver(measureCover)
-    watch.observe(el)
-    window.addEventListener('resize', measureCover)
-    measureCover()
+    const { keyboard } = navigator as Navigator & { keyboard?: KeyboardLayout }
+    let here = true
+    void keyboard?.getLayoutMap().then(
+      (map) => here && setName((map.get(code) ?? code.replace(/^Key/, '')).toUpperCase()),
+      () => {},
+    )
     return () => {
-      covering.delete(el)
-      watch.disconnect()
-      window.removeEventListener('resize', measureCover)
-      measureCover()
+      here = false
     }
-  }, [])
-  return ref
+  }, [code])
+  return name
 }
 
 function useMedia(query: string): boolean {
@@ -87,7 +74,7 @@ export function useCalm(): boolean {
   return useMedia('(prefers-reduced-motion: reduce)')
 }
 
-/** True on phones and other small windows; hud.css uses the same limits. */
+/** True on phones and other small windows. */
 export function useSmall(): boolean {
   return useMedia('(max-width: 900px), (max-height: 540px)')
 }

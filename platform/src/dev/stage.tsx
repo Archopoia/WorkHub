@@ -4,29 +4,33 @@ import { TRAVELLER } from '@/engine/figure/look'
 import { FIRST_MOUNT } from '@/engine/player/Mount'
 import { World } from '@/engine/World'
 import { Game } from '@/game/Game'
-import { hud } from '@/game/hud'
+import { hud, setHud } from '@/game/hud'
 import { PilotHands } from '@/game/pilot'
+import { settings } from '@/game/settings'
 import type { StageRunner } from '@/game/StageRunner'
 import { setLang } from '@/i18n/text'
 import type { StationId } from '@/science/evidence'
 import { averagePerson, drawPerson, present } from '@/science/people'
+import { DOMAINS } from '@/science/taxonomy'
 import { station as stationById } from '@/stations'
-import type { Band, Deal } from '@/stations/contract'
+import type { Band, Deal, Station } from '@/stations/contract'
 import { PlayHud } from '@/ui/play/PlayHud'
-import { SHEETS } from '@/ui/play/sheets'
 import '@/ui/base.css'
 import type { Hour } from '@/world/atmosphere'
 import { bakeWorld } from '@/world/bake'
-import { DOMAINS } from '@/science/taxonomy'
+import { yard } from './yard'
 
 /**
  * One station on its own, for building and rehearsing it.
- * stage.html?station=cistern&seed=4&band=2&hour=noon&lang=en&auto=1 (add &skill=1.2 to rehearse as somebody skilled, &family=1 for the second set of rules)
+ * stage.html?station=cistern&seed=4&band=2&hour=noon&lang=en&auto=1 (add &skill=1.2 to rehearse as
+ * somebody skilled, &family=1 for the second set of rules, &words=1 to read what people mean, &live=1
+ * to play it yourself). station=yard is a test ground for everything hands can do.
  */
 const q = new URLSearchParams(location.search)
 const num = (k: string, d: number): number => Number(q.get(k) ?? d)
 setLang(q.get('lang') === 'fr' ? 'fr' : 'en')
-const id = (q.get('station') ?? 'cistern') as StationId
+settings.setState({ words: q.has('words'), keys: !q.has('nokeys') })
+const id = q.get('station') ?? 'cistern'
 const seed = num('seed', 4)
 const deal: Deal = { seed, band: num('band', 2) as Band, family: num('family', 0), free: q.has('free') }
 
@@ -37,7 +41,7 @@ const road = (d: number): [number, number] => [Math.sin(angle) * d, Math.cos(ang
 const baked = await bakeWorld({
   seed: num('land', 7),
   radius: 900,
-  clearings: [{ x: 0, z: 0, radius: num('clear', 30), falloff: 34 }],
+  clearings: [{ x: 0, z: 0, radius: num('clear', 45), falloff: 34 }],
   tracks: [{ width: 3.4, points: [road(0), road(60), road(200), road(420)] }],
 })
 const world = new World(baked, DOMAINS.map((d) => d.color))
@@ -45,10 +49,11 @@ const game = new Game({ canvas, world, look: { figure: TRAVELLER, mount: FIRST_M
 const fit = (): void => game.resize(window.innerWidth, window.innerHeight)
 window.addEventListener('resize', fit)
 fit()
-createRoot(root).render(<PlayHud anchors={game.anchors} input={game.input} onPage={() => {}} onFollow={() => game.followRoad()} sheets={SHEETS} />)
+setHud({ mode: 'play' })
+createRoot(root).render(<PlayHud anchors={game.anchors} input={game.input} onPause={() => {}} />)
 
-const place = stationById(id)
-const [sx, sz] = road(num('start', 26))
+const place = (id === 'yard' ? yard : stationById(id as StationId)) as Station
+const [sx, sz] = road(num('start', 36))
 game.arrive(sx, sz, Math.atan2(-sx, sz))
 game.road = () => [{ x: 0, z: 0 }]
 const runner = (await game.raise(
@@ -56,9 +61,8 @@ const runner = (await game.raise(
   { x: 0, z: 0, yaw: angle },
   deal,
   { house: { en: 'House Aster', fr: 'la Maison Aster' }, role: { en: 'water engineer', fr: 'ingénierie de l’eau' }, act: 'middle', seed },
-)) as unknown as StageRunner<unknown, unknown, unknown>
+)) as StageRunner<unknown, unknown, unknown>
 
-const pilotName = q.get('auto')
 let status = 'running'
 let result: unknown = null
 if (q.has('awake')) runner.awake()
@@ -74,32 +78,41 @@ else
     },
   )
 
-const wait = (): Promise<void> => game.clock.wait(0.05)
-let rehearsal: Promise<void> | null = null
+const notes: string[] = []
 let expected: unknown[] = []
-if (pilotName) {
+if (q.get('auto')) {
   const rng = createRng(seed + 99)
   const skill = q.has('skill') ? num('skill', 0) : null
   const person = skill === null ? drawPerson(rng) : averagePerson(Object.fromEntries(place.observables.flatMap((o) => Object.keys(o.loads).map((f) => [f, skill]))))
   const form = place.rules.deal(deal)
-  const actions = place.policy(form, present(person, id, 0, rng.fork('day')), rng.fork('hands'))
+  const actions = place.policy(form, present(person, place.id, 0, rng.fork('day')), rng.fork('hands'))
   expected = actions.map((x) => x.a)
-  const hands = new PilotHands(game, wait)
-  rehearsal = place.pilot().then(async (p) => {
-    await p.before?.(hands, form)
-    for (const { a } of actions) await p.act(a, hands, form)
-    await p.after?.(hands, form)
-    await hands.until('the scene to end', () => status !== 'running', 60)
-  })
-  rehearsal.catch((e: unknown) => {
-    status = `pilot ${String(e)}`
-  })
+  const hands = new PilotHands(game, () => game.clock.wait(0.05))
+  hands.onNote = (text) => notes.push(`${game.clock.time.toFixed(1)} ${text}`)
+  const local = {
+    at: (x: number, z: number) => {
+      const [wx, wz] = runner.world2(x, z)
+      return { x: wx, z: wz }
+    },
+  }
+  place
+    .pilot()
+    .then(async (p) => {
+      await p.before?.(hands, form, local)
+      for (const { a } of actions) await p.act(a, hands, form, local)
+      await p.after?.(hands, form, local)
+      await hands.until('the scene to end', () => status !== 'running', 60)
+    })
+    .catch((e: unknown) => {
+      status = `pilot ${String(e)}`
+    })
 }
 
 const api = {
   game,
   runner,
   hud,
+  notes,
   get status() {
     return status
   },

@@ -25,7 +25,7 @@ const home = server.resolvedUrls.local[0]
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } })
 const problems = []
-page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(`[${m.type()}] ${m.text().slice(0, 600)}`))
+page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels') && problems.push(`[${m.type()}] ${m.text().slice(0, 600)}`))
 page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`))
 await page.goto(`${home}stage.html?station=${station}&auto=1&${query}`)
 // The very first visit may reload once while dependencies are being prepared.
@@ -47,6 +47,7 @@ const end = await page.evaluate(() => ({
   status: window.wh.status,
   faithful: window.wh.faithful,
   seconds: window.wh.result?.record?.seconds,
+  notes: window.wh.status === 'done' ? undefined : [...window.wh.notes.slice(-12), JSON.stringify(window.wh.runner.report().record.actions.map((x) => x.a).slice(-12))],
   facts: window.wh.result?.reading?.facts.map((f) => `${f.tone}: ${f.text.en}`),
   flags: window.wh.result?.reading?.flags,
   build: Math.round(window.wh.runner.buildTime),

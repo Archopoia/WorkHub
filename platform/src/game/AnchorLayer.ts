@@ -13,10 +13,6 @@ interface Pin {
 
 export type PinOptions = Partial<Pick<Pin, 'clamp' | 'below' | 'margin'>>
 
-/** Height kept free at the bottom of the screen for the row of buttons, and at the top for the caption. */
-const FOOT = 74
-const HEAD = 34
-
 const V = new THREE.Vector3()
 
 /**
@@ -66,7 +62,7 @@ export class AnchorLayer {
           py = this.height
         }
         px = Math.min(this.width - hw - margin, Math.max(hw + margin, px))
-        py = pin.below ? Math.min(this.height - margin - FOOT - h, Math.max(margin + HEAD, py)) : Math.min(this.height - margin - FOOT, Math.max(h + margin + HEAD, py))
+        py = pin.below ? Math.min(this.height - margin - h, Math.max(margin, py)) : Math.min(this.height - margin, Math.max(h + margin, py))
         visible = true
       }
       el.style.visibility = visible ? 'visible' : 'hidden'

@@ -6,6 +6,7 @@ import type { World } from '@/engine/World'
 import { lerp } from '@/world/noise'
 import { Glider, Mount, type MountLook } from './Mount'
 import { Mover, wrap, type MoveIntent } from './Mover'
+import { freeHands, goesBackwards, PLAYER, stepInto, type HandsOn, type Stance, type Worker } from './stance'
 
 export interface PlayerLook {
   figure: FigureLook
@@ -16,13 +17,18 @@ export interface PlayerLook {
  * The player's presence: one body that obeys Mover, and the costume that follows it.
  * The arrow only points one way, from body to costume.
  */
-export class Player {
+export class Player implements Worker {
+  readonly id = PLAYER
   readonly mover: Mover
   readonly figure: Figure
   mount: Mount
   /** Interpolated position used for drawing and by the camera. */
   readonly shown = new THREE.Vector3()
   shownYaw = 0
+  hold: Stance | null = null
+  busy: HandsOn | null = null
+  /** What idle hands do: reach towards something that could be used. */
+  cue: HandsOn | null = null
   private glider: Glider
   private readonly before = new THREE.Vector3()
   private yawBefore = 0
@@ -31,7 +37,6 @@ export class Player {
   private rideHeight = 0
   /** Height still to be climbed by the drawn body after a step. */
   private stair = 0
-  private posing: { x: number; z: number; yaw: number; left: number } | null = null
   private time = 0
   private readonly normal = new THREE.Vector3(0, 1, 0)
 
@@ -47,6 +52,23 @@ export class Player {
     world.scene.add(this.figure.object, this.mount.object, this.glider.object)
   }
 
+  get position(): THREE.Vector3 {
+    return this.mover.position
+  }
+
+  get yaw(): number {
+    return this.mover.yaw
+  }
+
+  get laden(): boolean {
+    return this.mover.laden
+  }
+
+  set laden(value: boolean) {
+    this.mover.laden = value
+    if (value && this.mover.mode === 'skiff') this.mover.toggleSkiff()
+  }
+
   wear(look: PlayerLook): void {
     this.figure.wear({ ...look.figure, size: 1 })
     this.world.scene.remove(this.mount.object, this.glider.object)
@@ -60,17 +82,11 @@ export class Player {
     this.before.copy(this.mover.position)
     this.shown.copy(this.mover.position)
     this.stair = 0
-    this.posing = null
+    this.hold = null
     this.yawBefore = yaw
     this.shownYaw = yaw
     this.figure.place(this.shown, yaw)
     this.figure.settle()
-  }
-
-  /** Slides the body to an exact spot and heading, for hands-on work; walking cancels it. */
-  pose(x: number, z: number, yaw: number): void {
-    if (this.mover.mode === 'skiff') this.mover.toggleSkiff()
-    this.posing = { x, z, yaw, left: 0.45 }
   }
 
   tick(intent: MoveIntent, dt: number): void {
@@ -78,7 +94,7 @@ export class Player {
     this.before.copy(m.position)
     this.yawBefore = m.yaw
     const wasOnFoot = m.mode === 'foot' && m.grounded
-    if (this.posing) this.settleInto(this.posing, dt)
+    if (this.hold) this.workAt(this.hold, dt)
     else m.step(intent, dt)
     // A step up or down is climbed over a moment instead of in one frame.
     const rise = m.position.y - this.before.y
@@ -90,19 +106,13 @@ export class Player {
     this.yawRate = lerp(this.yawRate, wrap(m.yaw - this.yawBefore) / dt, 0.2)
   }
 
-  private settleInto(pose: { x: number; z: number; yaw: number; left: number }, dt: number): void {
+  private workAt(stance: Stance, dt: number): void {
     const m = this.mover
-    const k = Math.min(1, dt / Math.max(pose.left, dt))
-    const x = lerp(m.position.x, pose.x, k)
-    const z = lerp(m.position.z, pose.z, k)
-    m.velocity.set((x - m.position.x) / dt, 0, (z - m.position.z) / dt)
-    m.position.set(x, m.floorAt(x, z, m.position.y + 0.3), z)
-    m.yaw = wrap(m.yaw + wrap(pose.yaw - m.yaw) * k)
-    pose.left -= dt
-    if (pose.left <= 0) {
-      m.velocity.set(0, 0, 0)
-      this.posing = null
-    }
+    if (m.mode === 'skiff') m.toggleSkiff()
+    m.yaw = stepInto(m.position, m.velocity, m.yaw, stance, dt)
+    m.position.y = m.floorAt(m.position.x, m.position.z, m.position.y)
+    m.grounded = true
+    m.mode = 'foot'
   }
 
   frame(dt: number, alpha: number): void {
@@ -120,12 +130,15 @@ export class Player {
     f.motion.mode = skiffing ? 'skiff' : m.mode === 'foot' ? 'ground' : m.mode
     f.motion.speed = m.speed
     f.motion.velocity.copy(m.velocity)
+    f.motion.back = goesBackwards(m.velocity, m.yaw)
     f.motion.turning = this.yawRate
     f.motion.landed = Math.max(f.motion.landed, this.landed)
     this.landed = 0
     f.object.position.copy(this.shown).addScaledVector(this.normal, this.rideHeight)
     f.object.rotation.set(0, -this.shownYaw, 0)
     f.ground = skiffing ? null : this.footing
+    freeHands(f)
+    ;(this.busy ?? this.cue)?.pose(this, dt)
     f.update(dt)
     this.mount.update(dt, skiffing, this.shown, this.shownYaw, this.normal, m.lean, m.speed)
     this.glider.update(dt, m.mode === 'glide', this.shown, this.shownYaw, this.yawRate, this.time)

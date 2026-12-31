@@ -1,8 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
-import type { EmblemId } from '@/data/emblems'
 import type { Text } from '@/i18n/text'
 import { useText } from '@/ui/hooks'
-import { EmblemIcon } from '@/ui/play/PlayHud'
 import './plain.css'
 
 /**
@@ -13,7 +11,6 @@ import './plain.css'
 export interface PillOption<V> {
   value: V
   label: Text
-  emblem?: EmblemId
 }
 
 /** One answer out of a few, as a row of radio buttons. */
@@ -27,7 +24,6 @@ export function Pills<V extends string | number>({ legend, options, value, onCha
         {options.map((o) => (
           <label key={String(o.value)} data-on={o.value === value}>
             <input type="radio" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
-            {o.emblem && <EmblemIcon id={o.emblem} size={18} />}
             <span>{t(o.label)}</span>
           </label>
         ))}
@@ -46,7 +42,6 @@ export function Ticks<V extends string | number>({ legend, options, value, onCha
         {options.map((o) => (
           <label key={String(o.value)} data-on={value.includes(o.value)}>
             <input type="checkbox" checked={value.includes(o.value)} onChange={(e) => onChange(o.value, e.target.checked)} />
-            {o.emblem && <EmblemIcon id={o.emblem} size={18} />}
             <span>{t(o.label)}</span>
           </label>
         ))}

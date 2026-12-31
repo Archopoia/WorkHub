@@ -12,6 +12,8 @@ export const MOVEMENT = Object.freeze({
   accel: 26,
   airAccel: 9,
   turn: 13,
+  /** With something in the arms. */
+  laden: 3.1,
   jump: 6.4,
   gravity: 17.5,
   glideFall: 2.3,
@@ -46,6 +48,66 @@ export interface Solid {
   top: number
   /** Can be walked on when the player is above it. */
   walkable?: boolean
+}
+
+/** Whether a point lies within a solid seen from above, `margin` metres added all around. */
+export function covers(s: Solid, x: number, z: number, margin: number): boolean {
+  const dx = x - s.x
+  const dz = z - s.z
+  if (s.radius !== undefined) return Math.hypot(dx, dz) < s.radius + margin
+  if (!s.half) return false
+  const c = Math.cos(s.yaw ?? 0)
+  const n = Math.sin(s.yaw ?? 0)
+  return Math.abs(dx * c - dz * n) < s.half[0] + margin && Math.abs(dx * n + dz * c) < s.half[1] + margin
+}
+
+/** Highest surface that somebody whose feet are at `feet` can stand on or step up to. */
+export function floorUnder(ground: Ground, solids: SolidIndex, x: number, z: number, feet: number, step: number = MOVEMENT.stepUp): number {
+  let h = ground.heightAt(x, z)
+  solids.near(x, z, (s) => {
+    if (s.walkable && s.top > h && s.top <= feet + step && covers(s, x, z, 0)) h = s.top
+  })
+  return h
+}
+
+/** Slides a body out of everything solid; `touched` is told the direction of each push. */
+export function pushOut(solids: SolidIndex, p: THREE.Vector3, radius: number, height: number, step: number, touched?: (nx: number, nz: number) => void): void {
+  solids.near(p.x, p.z, (s) => {
+    if (p.y + height < s.bottom || p.y > s.top - (s.walkable ? step - 0.05 : 0.05)) return
+    const dx = p.x - s.x
+    const dz = p.z - s.z
+    let nx = 0
+    let nz = 0
+    let depth = 0
+    if (s.radius !== undefined) {
+      const d = Math.hypot(dx, dz) || 1e-4
+      depth = s.radius + radius - d
+      nx = dx / d
+      nz = dz / d
+    } else {
+      const [hx, hz] = s.half ?? [0, 0]
+      const c = Math.cos(s.yaw ?? 0)
+      const n = Math.sin(s.yaw ?? 0)
+      const lx = dx * c - dz * n
+      const lz = dx * n + dz * c
+      const ox = hx + radius - Math.abs(lx)
+      const oz = hz + radius - Math.abs(lz)
+      if (ox <= 0 || oz <= 0) return
+      if (ox < oz) {
+        depth = ox
+        nx = Math.sign(lx) * c
+        nz = -Math.sign(lx) * n
+      } else {
+        depth = oz
+        nx = Math.sign(lz) * n
+        nz = Math.sign(lz) * c
+      }
+    }
+    if (depth <= 0) return
+    p.x += nx * depth
+    p.z += nz * depth
+    touched?.(nx, nz)
+  })
 }
 
 export interface MoveIntent {
@@ -106,6 +168,8 @@ export class Mover {
   lean = 0
   /** Ground slope under the skiff, for the animation only. */
   readonly normal = new THREE.Vector3(0, 1, 0)
+  /** Arms are full: no running, jumping or riding, and the same pace for everybody. */
+  laden = false
   private airTime = 0
   private wish = 0
   /** Whether the last floor asked for was built rather than sand. */
@@ -134,7 +198,7 @@ export class Mover {
       this.mode = 'foot'
       return
     }
-    if (this.grounded) {
+    if (this.grounded && !this.laden) {
       this.mode = 'skiff'
       const boost = Math.max(this.speed, 5)
       this.velocity.x = Math.sin(this.yaw) * boost
@@ -144,14 +208,8 @@ export class Mover {
 
   /** Highest surface under the feet that the body can stand on. */
   floorAt(x: number, z: number, feet: number): number {
-    let h = this.ground.heightAt(x, z)
-    this.onBuilt = false
-    this.solids.near(x, z, (s) => {
-      if (!s.walkable || s.top <= h || s.top > feet + MOVEMENT.stepUp) return
-      if (!this.inside(s, x, z, 0)) return
-      h = s.top
-      this.onBuilt = true
-    })
+    const h = floorUnder(this.ground, this.solids, x, z, feet)
+    this.onBuilt = h > this.ground.heightAt(x, z)
     return h
   }
 
@@ -165,7 +223,7 @@ export class Mover {
   private stepFoot(intent: MoveIntent, dt: number): void {
     const M = MOVEMENT
     const len = Math.min(1, Math.hypot(intent.x, intent.z))
-    const target = len * (intent.run ? M.run : M.walk)
+    const target = len * (this.laden ? M.laden : intent.run ? M.run : M.walk)
     const dx = len > 0.01 ? intent.x / (Math.hypot(intent.x, intent.z) || 1) : 0
     const dz = len > 0.01 ? intent.z / (Math.hypot(intent.x, intent.z) || 1) : 0
     if (len > 0.01) this.yaw = turnTowards(this.yaw, Math.atan2(dx, -dz), M.turn * dt)
@@ -184,14 +242,14 @@ export class Mover {
     }
 
     this.airTime = this.grounded ? 0 : this.airTime + dt
-    if (intent.jump && (this.grounded || this.airTime < M.coyote)) {
+    if (intent.jump && !this.laden && (this.grounded || this.airTime < M.coyote)) {
       this.velocity.y = M.jump
       this.grounded = false
       this.airTime = M.coyote
       this.mode = 'air'
     }
     if (!this.grounded) {
-      const gliding = intent.jumpHeld && this.velocity.y < -0.6 && this.airTime > 0.28
+      const gliding = intent.jumpHeld && !this.laden && this.velocity.y < -0.6 && this.airTime > 0.28
       this.mode = gliding ? 'glide' : 'air'
       this.velocity.y -= M.gravity * dt
       if (gliding) this.velocity.y = Math.max(this.velocity.y, lerp(this.velocity.y, -M.glideFall, 1 - Math.exp(-7 * dt)))
@@ -300,62 +358,14 @@ export class Mover {
     }
   }
 
-  private inside(s: Solid, x: number, z: number, grow: number): boolean {
-    if (s.radius !== undefined) return Math.hypot(x - s.x, z - s.z) < s.radius + grow
-    const [hx, hz] = s.half ?? [0, 0]
-    const c = Math.cos(s.yaw ?? 0)
-    const n = Math.sin(s.yaw ?? 0)
-    const dx = x - s.x
-    const dz = z - s.z
-    return Math.abs(dx * c - dz * n) < hx + grow && Math.abs(dx * n + dz * c) < hz + grow
-  }
-
-  /** Slides the body out of anything solid. */
   private push(): void {
-    const p = this.position
-    const r = this.mode === 'skiff' ? 0.9 : MOVEMENT.radius
-    this.solids.near(p.x, p.z, (s) => {
-      if (p.y + MOVEMENT.height < s.bottom || p.y > s.top - (s.walkable ? MOVEMENT.stepUp - 0.05 : 0.05)) return
-      let nx = 0
-      let nz = 0
-      let depth = 0
-      if (s.radius !== undefined) {
-        const dx = p.x - s.x
-        const dz = p.z - s.z
-        const d = Math.hypot(dx, dz) || 1e-4
-        depth = s.radius + r - d
-        nx = dx / d
-        nz = dz / d
-      } else {
-        const [hx, hz] = s.half ?? [0, 0]
-        const c = Math.cos(s.yaw ?? 0)
-        const n = Math.sin(s.yaw ?? 0)
-        const dx = p.x - s.x
-        const dz = p.z - s.z
-        const lx = dx * c - dz * n
-        const lz = dx * n + dz * c
-        const ox = hx + r - Math.abs(lx)
-        const oz = hz + r - Math.abs(lz)
-        if (ox <= 0 || oz <= 0) return
-        if (ox < oz) {
-          depth = ox
-          nx = Math.sign(lx) * c
-          nz = -Math.sign(lx) * n
-        } else {
-          depth = oz
-          nx = Math.sign(lz) * n
-          nz = Math.sign(lz) * c
-        }
-      }
-      if (depth <= 0) return
-      p.x += nx * depth
-      p.z += nz * depth
+    pushOut(this.solids, this.position, this.mode === 'skiff' ? 0.9 : MOVEMENT.radius, MOVEMENT.height, MOVEMENT.stepUp, (nx, nz) => {
       const into = this.velocity.x * nx + this.velocity.z * nz
       if (into < 0) {
         this.velocity.x -= nx * into
         this.velocity.z -= nz * into
       }
-      if (this.grounded && this.mode !== 'skiff') p.y = this.floorAt(p.x, p.z, p.y)
+      if (this.grounded && this.mode !== 'skiff') this.position.y = this.floorAt(this.position.x, this.position.z, this.position.y)
     })
   }
 }

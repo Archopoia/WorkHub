@@ -1,78 +1,32 @@
 import type * as THREE from 'three'
+import type { Rng } from '@/core/rng'
 import type { World } from '@/engine/World'
-import type { Placed, Prop } from '@/engine/kit/prop'
-import type { Player } from '@/engine/player/Player'
-import type { Solid } from '@/engine/player/Mover'
 import type { Gesture } from '@/engine/figure/Figure'
 import type { FigureLook } from '@/engine/figure/look'
-import type { Rng } from '@/core/rng'
-import type { EmblemId } from '@/data/emblems'
+import type { Placed, Prop } from '@/engine/kit/prop'
+import type { Solid } from '@/engine/player/Mover'
+import type { Player } from '@/engine/player/Player'
+import type { Stance } from '@/engine/player/stance'
 import type { Text } from '@/i18n/text'
 import type { Actor } from './Actor'
-import type { ActionView, ChoiceOption, SheetView, TagView } from './hud'
-import type { Interactable, Lookable } from './Interactions'
+import type { CompanionSpec, StationedSpec, Watch } from './Company'
+import type { GripSpec, Haul } from './hands/Haul'
+import type { Item, ItemSpec, Socket, SocketSpec } from './hands/Item'
+import type { Coil, CoilSpec, Post, PostSpec } from './hands/Rope'
+import type { Feel } from './hands/reach'
+import type { Fold, FoldSpec, Herd } from './herd/Herd'
+import type { Lookable } from './Looks'
 
-/** Raised inside a scene when the player walks away for good; never shown. */
-export class SceneLeft extends Error {
-  constructor() {
-    super('scene left')
-    this.name = 'SceneLeft'
-  }
-}
+/** How a voice sounds; words are never needed to understand it. */
+export type Tone = 'speech' | 'shout' | 'question' | 'joy' | 'worry' | 'refusal'
 
-export interface LookFrom {
-  /** Local position of the camera and of what it looks at. */
+/** A composed picture. Local positions. */
+export interface Picture {
   from: readonly [number, number, number]
   to: readonly [number, number, number]
   fov?: number
   /** Seconds to get there; 0 cuts. */
   ease?: number
-}
-
-/** Something on a machine that can be set: a valve, a lever, a counter. */
-export interface Control {
-  id: string
-  /** Where its handle is, world space. */
-  at: () => THREE.Vector3
-  label: Text
-  emblem?: EmblemId
-  value: number
-  min: number
-  max: number
-  step: number
-  show?: (value: number) => Text
-}
-
-/** A place that can be pointed at: a token on a map, a stone in an arch, a person in a crew. */
-export interface Spot {
-  id: string
-  at: () => THREE.Vector3
-  label: Text
-  emblem?: EmblemId
-  state?: 'idle' | 'chosen' | 'done' | 'locked'
-  badge?: string | null
-}
-
-export interface ConsoleOptions {
-  hint?: Text
-  controls?: Control[]
-  spots?: Spot[]
-  actions?: Array<Omit<ActionView, 'run' | 'disabled' | 'primary' | 'key'> & Partial<Pick<ActionView, 'disabled' | 'primary' | 'key'>>>
-  /** The camera while hands are on the machine. */
-  shot?: LookFrom
-  /** Where the character stands, local, and what it faces. */
-  stand?: { x: number; z: number; face: readonly [number, number] }
-}
-
-export type ConsoleEvent = { kind: 'control'; id: string; value: number } | { kind: 'spot'; id: string } | { kind: 'action'; id: string }
-
-/** Hands on a machine. Stays open until closed; the player cannot walk meanwhile. */
-export interface ConsoleHandle {
-  /** Waits for the next thing the player does with it. */
-  next(): Promise<ConsoleEvent>
-  /** Changes labels, values, spots or buttons in place. */
-  update(options: ConsoleOptions): void
-  close(): void
 }
 
 export interface CastSpec {
@@ -81,48 +35,48 @@ export interface CastSpec {
   look: FigureLook
   x: number
   z: number
-  /** Local point they look at when idle. */
+  /** Local point they face when nothing else is going on; the road when absent. */
   face?: readonly [number, number]
+  /** Metres above the ground, for somebody on a wall or a terrace. */
   lift?: number
   sitting?: number
 }
 
-/** Ways to tell a story. Every waiting function stops by itself when the scene is left. */
+export interface SayOptions {
+  gesture?: Gesture
+  tone?: Tone
+  /** World point they turn to and speak about; the player when absent. */
+  to?: () => THREE.Vector3
+}
+
+/** Waits for one step of an aside, and gives up as soon as it is broken off. */
+export type Step = <T>(work: Promise<T>) => Promise<T>
+
+/** Something people do of their own accord while the player is free: showing a gesture, carrying on with their work. */
+export interface Aside {
+  /** True when it ran to its end, false when it was broken off. */
+  readonly done: Promise<boolean>
+  readonly running: boolean
+  cut(): void
+}
+
+/** Ways to tell a story without words. Nothing here ever holds the player still. */
 export interface Story {
-  /** Speaks in a balloon and waits until it has been read. */
-  say(who: Actor | null, text: Text, options?: { gesture?: Gesture; tone?: 'speech' | 'shout' | 'thought' }): Promise<void>
-  /** Speaks in passing; nobody has to answer. */
-  bark(who: Actor | null, text: Text, seconds?: number): void
-  /** Offers answers and returns the chosen id. The time taken is recorded. */
-  choose(prompt: Text | null, options: ChoiceOption[], look?: { as?: 'lines' | 'cards'; who?: Actor | null }): Promise<string>
-  /** Asks how sure the player is, in wax seals: 0 a guess, 5 certain. */
-  seal(question: Text): Promise<number>
-  /** Narrator box. */
-  tell(text: Text, seconds?: number): void
+  /**
+   * Somebody speaks with hands and voice. The text is what they mean: it sets how long they
+   * murmur and is only written out for people who asked to read along, so a scene must be
+   * understood from what one sees.
+   */
+  say(who: Actor, text: Text, options?: SayOptions): Promise<void>
   wait(seconds: number): Promise<void>
   until(condition: () => boolean): Promise<void>
-  /** Moves the camera to a composed picture; `null` gives it back to the player. */
-  look(shot: LookFrom | null): void
-  /** Frames two people talking. */
-  frame(a: Actor, b?: Actor | 'player'): void
+  /** Turns the player's eyes towards a local point for a moment; looking around ends it. */
+  glance(x: number, z: number, y: number, seconds?: number): void
+  /** Moves the camera to a composed picture, for the few moments that deserve one; `null` gives it back. */
+  picture(shot: Picture | null): void
   /** Darkens the page and lights it again. */
   curtain(closed: boolean, seconds?: number): Promise<void>
-  /** Walks the player's character somewhere, as if they had clicked there. */
-  walk(x: number, z: number): Promise<void>
-  /** Shows a page (map, letter, drawing) until it is closed or `until` settles. */
-  sheet(sheet: Omit<SheetView, 'close' | 'dock'> & { dock?: SheetView['dock']; closable?: boolean }): SheetHandle
-}
-
-export interface SheetHandle {
-  closed: Promise<void>
-  close(): void
-  update(props: Record<string, unknown>): void
-}
-
-/** A label hanging in the world. */
-export interface TagHandle {
-  set(text: Text, tone?: TagView['tone']): void
-  remove(): void
+  aside(play: (step: Step) => Promise<void>): Aside
 }
 
 /** What a place needs to know about the tale it is part of. */
@@ -137,16 +91,49 @@ export interface Tale {
   seed: number
 }
 
-/** Everything a station's place can use. Coordinates are local: the road arrives from +z. */
-export interface StageContext<Form, State, Action> {
+/** A point of the place: local position, `y` metres above the ground there. Or something that moves, in world space. */
+export type Where = { x: number; z: number; y?: number; at?: undefined } | { at: () => THREE.Vector3; x?: undefined; z?: undefined; y?: undefined }
+
+/** Like GripSpec, with feet, headings and directions in local coordinates. Heading 0 looks along -z, into the place. */
+export type StageGrip = Omit<GripSpec, 'stance' | 'way'> & {
+  stance(value: number): Stance
+  way?(value: number): readonly [number, number]
+}
+export type StageItem = ItemSpec & { x: number; z: number; y?: number; yaw?: number; socket?: Socket }
+export type StageSocket = Omit<SocketSpec, 'at'> & Where
+export type StageCoil = Omit<CoilSpec, 'at'> & {
+  x: number
+  z: number
+  /** Height of the knot when the place brings its own holder; a stake with the coil around its foot is put there otherwise. */
+  y?: number
+}
+export type StagePost = Omit<PostSpec, 'at'> & {
+  x: number
+  z: number
+  /** Height of the knot when the rope is tied to something that stands there anyway; a stake is put there otherwise. */
+  y?: number
+}
+export type StageFold = Omit<FoldSpec, 'at'> & Where
+export type StageWatch = Omit<StationedSpec, 'at' | 'spots'> & {
+  x: number
+  z: number
+  y?: number
+  spots: ReadonlyArray<{ x: number; z: number; face: readonly [number, number] }>
+}
+
+/** Everything a station's place can use. Coordinates are local: the road arrives from +z, the place opens towards -z. */
+export interface StageContext<Form, State, Action> extends Feel {
   readonly form: Form
   readonly tale: Tale
   /** Randomness for looks only; the challenge itself comes from the form. */
   readonly rng: Rng
   readonly world: World
   readonly player: Player
+  readonly herd: Herd
   readonly story: Story
   readonly signal: AbortSignal
+
+  // The rules -----------------------------------------------------------------------------
 
   /** Current state of the rules. */
   state(): State
@@ -154,6 +141,8 @@ export interface StageContext<Form, State, Action> {
   act(action: Action): State
   /** Seconds since the station began. */
   clock(): number
+
+  // Building ------------------------------------------------------------------------------
 
   /** World point of a local one; `y` counts from the ground. */
   at(x: number, z: number, y?: number): THREE.Vector3
@@ -164,37 +153,55 @@ export interface StageContext<Form, State, Action> {
   add(object: THREE.Object3D, x: number, z: number, lift?: number): () => void
   block(solid: Omit<Solid, 'x' | 'z'> & { x: number; z: number }): () => void
   cast(spec: CastSpec): Actor
-  /** A thing to use, by local position; the prompt appears when the player is near. */
-  interact(thing: Omit<Interactable, 'at' | 'stand'> & { x: number; z: number; y?: number; stand?: readonly [number, number] }): () => void
-  /** A thing to examine through the lens. */
-  examine(thing: Omit<Lookable, 'at'> & { x: number; z: number; y: number }): () => void
-  console(options: ConsoleOptions): ConsoleHandle
-  /** Hangs a small label at a point of the world: a level, a count, a name. */
-  tag(at: () => THREE.Vector3, text: Text, tone?: TagView['tone']): TagHandle
-  /** Slides the player's character to an exact place, facing a local point; walking away undoes it. */
-  stand(x: number, z: number, face: readonly [number, number]): void
-  /** Puts the character's hands on something that moves; `null` lets go. */
-  hands(right: THREE.Object3D | null, left?: THREE.Object3D | null): void
   /** Runs every drawn frame until the stage is taken down. */
   onFrame(fn: (dt: number, time: number) => void): () => void
   /** Runs every fixed step until the stage is taken down. */
   onTick(fn: (dt: number) => void): () => void
+
+  // What the player can do ------------------------------------------------------------------
+
+  /** Something heavy that is taken hold of and moved with the whole body. */
+  grip(spec: StageGrip): Haul
+  /** Something to pick up, carry, roll or give. */
+  item(spec: StageItem): Item
+  /** Where a certain thing belongs. */
+  socket(spec: StageSocket): Socket
+  /** Rope to be led from here to posts, showing what goes with what. */
+  coil(spec: StageCoil): Coil
+  post(spec: StagePost): Post
+  /** Where animals of the herd can be left. */
+  fold(spec: StageFold): Fold
+  /** Somebody who comes along when they are asked, and stays where they are taken. */
+  companion(who: Actor, spec?: CompanionSpec): () => void
+  /** Where companions can be left. */
+  watch(spec: StageWatch): Watch
+  /** Somebody who takes things out of the player's hands. */
+  receiver(who: Actor, accepts: (item: Item) => boolean, given: (item: Item) => void): () => void
+  /** Something worth a close look through the spyglass. */
+  examine(thing: Omit<Lookable, 'at'> & Where): () => void
+
+  // Guidance ------------------------------------------------------------------------------
+
+  /** Where Plume may sit and write while this place takes notes. Every place needs at least one, within sight of where the player works. */
+  perch(x: number, z: number, y: number): () => void
+  /** The next thing that matters. Plume sits down there when somebody seems lost; it never points at a solution. */
+  lead(where: Where | null): void
+  /** Local position of the player. */
+  me(): readonly [number, number]
+  near(x: number, z: number, radius: number): boolean
+
+  // Life ----------------------------------------------------------------------------------
+
   /** Makes the land around a local point greener, for good. */
   bloom(x: number, z: number, radius: number, amount: number): void
   /** Collects a pigment at a local point: a small reward, never tied to how well it went. */
   pigment(x: number, z: number, y?: number): void
-  sound: StageSound
-}
-
-/** The sounds a place may ask for. */
-export interface StageSound {
-  play(name: string, options?: { x?: number; z?: number; strength?: number }): void
   mood(act: 'calm' | 'travel' | 'work' | 'tension' | 'wonder' | 'rest'): void
 }
 
 /** A place that has been built. */
 export interface Stage {
-  /** Tells the story and runs the challenge from the first word to the last. */
+  /** Tells the story and runs the challenge from the first gesture to the last. */
   play(): Promise<void>
   /** Sets the look a place has once its work is done; called on return visits, without any scene. */
   awake(): void

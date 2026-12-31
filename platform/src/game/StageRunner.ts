@@ -2,17 +2,26 @@ import * as THREE from 'three'
 import { createRng, hashString, type Rng } from '@/core/rng'
 import { place, toWorld, type Placed } from '@/engine/kit/prop'
 import type { Player } from '@/engine/player/Player'
+import type { Stance } from '@/engine/player/stance'
 import type { World } from '@/engine/World'
 import type { Reading, StationId, VisitConditions } from '@/science/evidence'
 import type { Deal, Station, Timed } from '@/stations/contract'
 import { BLOOM, DAMP, GRASS } from '@/world/LifeField'
 import { Actor } from './Actor'
-import { hud } from './hud'
 import type { Clockwork } from './Clockwork'
-import type { ConsoleDesk } from './ConsoleDesk'
-import type { Interactions } from './Interactions'
+import { receiver, type Company } from './Company'
+import type { Contact } from './Contact'
+import type { Hands } from './hands/Hands'
+import { Haul } from './hands/Haul'
+import { Item, Socket } from './hands/Item'
+import type { Destination, Reachable } from './hands/reach'
+import { Coil, coiled, Post, STAKE_TOP, stake } from './hands/Rope'
+import type { Herd } from './herd/Herd'
 import type { Recorder } from './Journal'
-import { SceneLeft, type CastSpec, type ConsoleHandle, type ConsoleOptions, type Stage, type StageBuilder, type StageContext, type StageSound, type Tale } from './stage'
+import type { Looks } from './Looks'
+import type { Plume } from './Plume'
+import type { StageSound } from './sound'
+import type { Stage, StageBuilder, StageContext, Tale, Where } from './stage'
 import { Storyteller, type StoryHost } from './Storyteller'
 
 /** Where a place stands. `yaw` turns local +z towards the road the player arrives by. */
@@ -49,8 +58,12 @@ export interface StageServices {
   world: World
   player: Player
   clock: Clockwork
-  desk: ConsoleDesk
-  interactions: Interactions
+  hands: Hands
+  herd: Herd
+  company: Company
+  plume: Plume
+  looks: Looks
+  contact: Contact
   recorder: Recorder
   sound: StageSound
   storyHost: StoryHost
@@ -59,7 +72,6 @@ export interface StageServices {
 }
 
 const V = new THREE.Vector3()
-let nextTag = 1
 
 /** Builds one station's place in the world and runs its challenge there. */
 export class StageRunner<F, S, A> {
@@ -70,6 +82,11 @@ export class StageRunner<F, S, A> {
   private readonly ticks: Array<(dt: number) => void> = []
   private readonly props: Placed[] = []
   private readonly actors: Actor[] = []
+  private readonly grips: Haul[] = []
+  private readonly items: Item[] = []
+  private readonly coils: Coil[] = []
+  private readonly perches: THREE.Vector3[] = []
+  private perched: THREE.Vector3 | null = null
   private readonly stage: Stage
   private readonly form: F
   private current: S
@@ -79,8 +96,9 @@ export class StageRunner<F, S, A> {
   private beganAt = new Date().toISOString()
   private terms = { familiar: 0, counts: false }
   private running = false
-  private grips: { right: THREE.Object3D | null; left: THREE.Object3D | null } = { right: null, left: null }
-  /** Highest frame cost of building, for the performance report. */
+  /** What matters next, for somebody who seems lost. */
+  next: (() => THREE.Vector3) | null = null
+  /** Milliseconds it took to build, for the performance report. */
   readonly buildTime: number
 
   constructor(
@@ -94,18 +112,9 @@ export class StageRunner<F, S, A> {
     const from = performance.now()
     this.form = station.rules.deal(deal)
     this.current = station.rules.begin(this.form)
-    const { world } = services
-    const ground = world.heightAt(site.x, site.z)
-    this.story = new Storyteller(services.storyHost, this.leave.signal, (x, z, y) => {
-      const [wx, wz] = toWorld(site.x, site.z, site.yaw, x, z)
-      return new THREE.Vector3(wx, ground + y, wz)
-    })
+    this.story = new Storyteller(services.storyHost, this.leave.signal, (x, z, y) => this.at(x, z, y))
     this.stage = build(this.context(tale, createRng(hashString(`${station.id}:${deal.seed}:looks`))))
     this.buildTime = performance.now() - from
-  }
-
-  get holding(): boolean {
-    return this.story.holding
   }
 
   /** What there is to say about the visit so far, also after it was broken off. */
@@ -131,16 +140,21 @@ export class StageRunner<F, S, A> {
 
   /** Plays the scene. Resolves with the record when the rules say it is over or the scene ends. */
   async run(terms: { familiar: number; counts: boolean }): Promise<{ record: StationRecord; reading: Reading }> {
-    const { clock, recorder } = this.services
+    const { clock, recorder, plume } = this.services
+    if (this.perches.length === 0) throw new Error(`${this.station.id} takes notes without a perch for the scribe`)
     this.terms = terms
     this.startedAt = clock.time
     this.beganAt = new Date().toISOString()
     this.running = true
+    plume.tear()
     recorder.event('station', { id: this.station.id, deal: this.deal, ...terms })
     try {
       await this.stage.play()
     } finally {
       this.running = false
+      this.perched = null
+      this.next = null
+      plume.come()
       this.endedAt = clock.time
       recorder.event('station-end', { id: this.station.id, finished: this.station.rules.over(this.form, this.current) })
     }
@@ -152,43 +166,93 @@ export class StageRunner<F, S, A> {
   }
 
   tick(dt: number): void {
+    for (const g of this.grips) g.tick(dt)
     for (const a of this.actors) a.tick(dt)
     for (const t of this.ticks) t(dt)
+    if (this.running) this.write()
   }
 
   frame(dt: number, time: number, player: THREE.Vector3, viewer: THREE.Vector3): void {
     for (const a of this.actors) a.frame(dt, player, viewer)
+    for (const i of this.items) i.frame()
+    for (const c of this.coils) c.frame(dt)
     for (const p of this.props) p.prop.update?.(dt, time)
     for (const f of this.frames) f(dt, time)
-    const { reach } = this.services.player.figure
-    if (this.grips.right || this.grips.left) {
-      reach.right = this.grips.right ? this.grips.right.getWorldPosition(reach.right ?? new THREE.Vector3()) : null
-      reach.left = this.grips.left ? this.grips.left.getWorldPosition(reach.left ?? new THREE.Vector3()) : null
-    }
   }
 
   dispose(): void {
     this.leave.abort()
-    this.context0.hands(null, null)
+    for (const i of this.items) i.dispose()
+    for (const c of this.coils) c.dispose()
     for (const a of this.actors) a.dispose()
     for (const p of this.props) p.remove()
     for (const u of this.undo.splice(0).reverse()) u()
   }
 
-  private context0!: StageContext<F, S, A>
+  /** While notes are taken, the scribe sits on the perch nearest to the player and writes. */
+  private write(): void {
+    const { player, plume } = this.services
+    const p = player.mover.position
+    let best = this.perched
+    let least = best ? best.distanceTo(p) - 4 : Number.POSITIVE_INFINITY
+    for (const perch of this.perches) {
+      const d = perch.distanceTo(p)
+      if (d < least) {
+        least = d
+        best = perch
+      }
+    }
+    if (best === this.perched || !best) return
+    this.perched = best
+    plume.perch(best, 'write')
+  }
+
+  /** World x, z of a local point. */
+  world2(x: number, z: number): [number, number] {
+    const { site } = this
+    return toWorld(site.x, site.z, site.yaw, x, z)
+  }
+
+  private at(x: number, z: number, y = 0): THREE.Vector3 {
+    const [wx, wz] = this.world2(x, z)
+    return new THREE.Vector3(wx, this.services.world.heightAt(wx, wz) + y, wz)
+  }
+
+  /** Heading of a body at a local point that faces another. */
+  private heading(x: number, z: number, face: readonly [number, number]): number {
+    const [ax, az] = this.world2(x, z)
+    const [bx, bz] = this.world2(face[0], face[1])
+    return Math.atan2(bx - ax, -(bz - az))
+  }
+
+  private point(w: Where): () => THREE.Vector3 {
+    if (w.at) return w.at
+    const p = this.at(w.x, w.z, w.y ?? 0)
+    return () => p
+  }
+
+  private keep(undo: () => void): () => void {
+    this.undo.push(undo)
+    return undo
+  }
 
   private context(tale: Tale, rng: Rng): StageContext<F, S, A> {
-    const { world, player, desk, interactions, clock, recorder, sound, pigment } = this.services
+    const { world, player, hands, herd, company, looks, contact, clock, recorder, sound, plume, pigment } = this.services
     const { site } = this
     const { signal } = this.leave
-    const world2 = (x: number, z: number): [number, number] => toWorld(site.x, site.z, site.yaw, x, z)
-    const at = (x: number, z: number, y = 0): THREE.Vector3 => {
-      const [wx, wz] = world2(x, z)
-      return new THREE.Vector3(wx, world.heightAt(wx, wz) + y, wz)
+    const keep = (undo: () => void): (() => void) => this.keep(undo)
+    const offer = (thing: Reachable): (() => void) => keep(hands.offer(thing))
+    const open = (where: Destination): (() => void) => keep(hands.open(where))
+    const floor = (x: number, z: number, feet: number): number => player.mover.floorAt(x, z, feet)
+    const stanceOf = (s: Stance): Stance => {
+      const [x, z] = this.world2(s.x, s.z)
+      return { x, z, yaw: s.yaw - site.yaw }
     }
-    const keep = (undo: () => void): (() => void) => {
-      this.undo.push(undo)
-      return undo
+    const add = (object: THREE.Object3D, x: number, z: number, lift = 0): (() => void) => {
+      object.position.copy(this.at(x, z, lift))
+      object.rotation.y += site.yaw
+      world.scene.add(object)
+      return keep(() => world.scene.remove(object))
     }
     const listed = <T>(list: T[], item: T): (() => void) => {
       list.push(item)
@@ -197,29 +261,37 @@ export class StageRunner<F, S, A> {
         if (i >= 0) list.splice(i, 1)
       }
     }
-    const context: StageContext<F, S, A> = {
+    const until = (test: () => boolean): Promise<void> => clock.until(test, signal)
+    signal.addEventListener('abort', () => recorder.event('stage-down', { id: this.station.id }), { once: true })
+    return {
       form: this.form,
       tale,
       rng,
       world,
       player,
+      herd,
       story: this.story,
       signal,
-      sound,
+      mood: (act) => sound.mood(act),
+      contact: (at, options) => contact.contact(at, options),
+      hear: (name, at, strength) => contact.hear(name, at, strength),
       state: () => this.current,
       act: (action) => {
         if (!this.running) return this.current
         const t = Math.round((clock.time - this.startedAt) * 1000) / 1000
         const next = this.station.rules.act(this.form, this.current, action, t)
-        if (next !== this.current) this.record.push({ t, a: action })
+        if (next !== this.current) {
+          this.record.push({ t, a: action })
+          plume.note()
+        }
         this.current = next
         return next
       },
       clock: () => clock.time - this.startedAt,
-      at,
+      at: (x, z, y) => this.at(x, z, y),
       turn: (yaw) => site.yaw + yaw,
       put: (prop, x, z, yaw = 0, lift = 0) => {
-        const [wx, wz] = world2(x, z)
+        const [wx, wz] = this.world2(x, z)
         const placed = place(world, prop, wx, wz, site.yaw + yaw, lift)
         this.props.push(placed)
         return {
@@ -231,90 +303,142 @@ export class StageRunner<F, S, A> {
           },
         }
       },
-      add: (object, x, z, lift = 0) => {
-        object.position.copy(at(x, z, lift))
-        object.rotation.y += site.yaw
-        world.scene.add(object)
-        return keep(() => world.scene.remove(object))
-      },
+      add,
       block: ({ x, z, yaw, ...rest }) => {
-        const [wx, wz] = world2(x, z)
+        const [wx, wz] = this.world2(x, z)
         const y = world.heightAt(wx, wz)
         return keep(world.block({ ...rest, x: wx, z: wz, yaw: site.yaw + (yaw ?? 0), bottom: y + rest.bottom, top: y + rest.top }))
       },
-      cast: (spec: CastSpec) => {
-        const [wx, wz] = world2(spec.x, spec.z)
-        const [fx, fz] = spec.face ? world2(spec.face[0], spec.face[1]) : world2(spec.x, spec.z + 5)
-        const actor = new Actor(
-          world,
-          { id: spec.id, name: spec.name, look: spec.look, x: wx, z: wz, yaw: Math.atan2(fx - wx, -(fz - wz)), ...(spec.lift ? { lift: spec.lift } : {}), ...(spec.sitting !== undefined ? { sitting: spec.sitting } : {}) },
-          hashString(spec.id),
-        )
+      cast: ({ face, x, z, ...spec }) => {
+        const [wx, wz] = this.world2(x, z)
+        const actor = new Actor(world, { ...spec, x: wx, z: wz, yaw: this.heading(x, z, face ?? [x, z + 5]) }, hashString(spec.id), until)
         this.actors.push(actor)
         return actor
       },
-      interact: ({ x, z, y = 1.3, stand, ...thing }) => {
-        const point = at(x, z, y)
-        const spot = stand ? at(stand[0], stand[1]) : undefined
-        return keep(interactions.add({ ...thing, id: `${this.station.id}.${thing.id}`, at: point, ...(spot ? { stand: spot } : {}) }))
-      },
-      examine: ({ x, z, y, ...thing }) => keep(interactions.addLookable({ ...thing, id: `${this.station.id}.${thing.id}`, at: at(x, z, y) })),
-      console: (options: ConsoleOptions): ConsoleHandle => {
-        const handle = desk.start(options, signal)
-        const apply = (o: ConsoleOptions): void => {
-          if (o.shot) this.story.look(o.shot)
-          if (o.stand) context.stand(o.stand.x, o.stand.z, o.stand.face)
-        }
-        apply(options)
-        return {
-          next: () => handle.next(),
-          update: (o) => {
-            apply(o)
-            handle.update(o)
-          },
-          close: () => {
-            handle.close()
-            context.hands(null, null)
-            this.story.look(null)
-          },
-        }
-      },
-      stand: (x, z, face) => {
-        const [wx, wz] = world2(x, z)
-        const [fx, fz] = world2(face[0], face[1])
-        player.pose(wx, wz, Math.atan2(fx - wx, -(fz - wz)))
-      },
-      tag: (point, text, tone = 'plain') => {
-        const id = `${this.station.id}.tag${nextTag++}`
-        hud.setState((h) => ({ tags: [...h.tags, { id, at: point, text, tone }] }))
-        const remove = keep(() => hud.setState((h) => ({ tags: h.tags.filter((t) => t.id !== id) })))
-        return {
-          set: (next, look) => hud.setState((h) => ({ tags: h.tags.map((t) => (t.id === id ? { ...t, text: next, tone: look ?? t.tone } : t)) })),
-          remove,
-        }
-      },
-      hands: (right, left = null) => {
-        this.grips = { right, left }
-        if (!right) player.figure.reach.right = null
-        if (!left) player.figure.reach.left = null
-      },
       onFrame: (fn) => listed(this.frames, fn),
       onTick: (fn) => listed(this.ticks, fn),
+      grip: ({ stance, way, ...spec }) => {
+        const c = Math.cos(site.yaw)
+        const s = Math.sin(site.yaw)
+        const haul = new Haul(
+          {
+            ...spec,
+            stance: (v) => stanceOf(stance(v)),
+            ...(way
+              ? {
+                  way: (v: number): readonly [number, number] => {
+                    const [x, z] = way(v)
+                    return [x * c + z * s, z * c - x * s]
+                  },
+                }
+              : {}),
+          },
+          contact,
+        )
+        this.grips.push(haul)
+        offer(haul)
+        return haul
+      },
+      item: ({ x, z, y = 0, yaw = 0, socket, ...spec }) => {
+        const item = new Item(spec, { floorAt: floor, block: (solid) => world.block(solid) }, contact)
+        world.scene.add(item.object)
+        item.stand(socket ? socket.at(new THREE.Vector3()) : this.at(x, z, y), socket?.spec.yaw ?? site.yaw + yaw, socket ?? null)
+        this.items.push(item)
+        offer(item)
+        return item
+      },
+      socket: ({ x, z, y, at, yaw, ...spec }) => {
+        const where = at ?? this.at(x as number, z as number, y ?? 0)
+        const socket = new Socket({ ...spec, at: where, yaw: site.yaw + (yaw ?? 0) })
+        open(socket)
+        return socket
+      },
+      coil: ({ x, z, y, ...spec }) => {
+        const turns: THREE.Object3D[] = []
+        if (y === undefined) {
+          add(stake(), x, z)
+          const rope = coiled(spec.color, spec.count * 2 + 1)
+          add(rope, x, z)
+          turns.push(...rope.children)
+        }
+        const coil = new Coil(
+          {
+            ...spec,
+            at: this.at(x, z, y ?? STAKE_TOP),
+            changed: (posts, by) => spec.changed?.(posts, by),
+          },
+          world.scene,
+          floor,
+          contact,
+          (end) => hands.offer(end),
+        )
+        // What is left around the stake shows how many ropes there still are.
+        listed(this.frames, () => {
+          const left = (spec.count - coil.ropes.length) * 2 + 1
+          turns.forEach((t, i) => {
+            t.visible = i < left
+          })
+        })
+        this.coils.push(coil)
+        offer(coil)
+        return coil
+      },
+      post: ({ x, z, y, ...spec }) => {
+        if (y === undefined) {
+          add(stake(), x, z)
+          keep(world.block({ ...this.flat(x, z), radius: 0.12, bottom: -9999, top: this.at(x, z).y + 1 }))
+        }
+        const post = new Post({ ...spec, at: this.at(x, z, y ?? STAKE_TOP) })
+        open(post)
+        return post
+      },
+      fold: ({ x, z, y, at, ...spec }) => {
+        const where = at ?? this.point({ x: x as number, z: z as number, y: y ?? 0 })
+        const { fold, remove } = herd.add({ ...spec, at: where })
+        keep(remove)
+        return fold
+      },
+      companion: (who, spec = {}) => offer(company.companion(who, spec)),
+      watch: ({ x, z, y = 0, spots, ...spec }) => {
+        const { watch, remove } = company.add({ ...spec, at: this.at(x, z, y), spots: spots.map((s) => ({ ...this.flat(s.x, s.z), yaw: this.heading(s.x, s.z, s.face) })) })
+        keep(remove)
+        return watch
+      },
+      receiver: (who, accepts, given) => open(receiver(who, accepts, given)),
+      examine: ({ x, z, y, at, ...thing }) => keep(looks.add({ ...thing, id: `${this.station.id}.${thing.id}`, at: at ?? this.point({ x: x as number, z: z as number, y: y ?? 0 }) })),
+      perch: (x, z, y) => {
+        const p = this.at(x, z, y)
+        return listed(this.perches, p)
+      },
+      lead: (where) => {
+        this.next = where ? this.point(where) : null
+      },
+      me: () => {
+        const p = player.mover.position
+        const c = Math.cos(site.yaw)
+        const s = Math.sin(site.yaw)
+        const dx = p.x - site.x
+        const dz = p.z - site.z
+        return [dx * c - dz * s, dx * s + dz * c]
+      },
+      near: (x, z, radius) => {
+        const [wx, wz] = this.world2(x, z)
+        const p = player.mover.position
+        return Math.hypot(p.x - wx, p.z - wz) < radius
+      },
       bloom: (x, z, radius, amount) => {
-        const [wx, wz] = world2(x, z)
+        const [wx, wz] = this.world2(x, z)
         world.life.bloomAt(wx, wz, radius, radius * 0.9, { [GRASS]: amount, [DAMP]: amount * 0.85, [BLOOM]: amount * 0.7 })
       },
       pigment: (x, z, y = 0.6) => {
-        V.copy(at(x, z, y))
+        V.copy(this.at(x, z, y))
         pigment(V.x, V.y, V.z)
       },
     }
-    signal.addEventListener('abort', () => recorder.event('stage-down', { id: this.station.id }), { once: true })
-    this.context0 = context
-    return context
   }
-}
 
-export function isSceneLeft(e: unknown): boolean {
-  return e instanceof SceneLeft
+  private flat(x: number, z: number): { x: number; z: number } {
+    const [wx, wz] = this.world2(x, z)
+    return { x: wx, z: wz }
+  }
 }
