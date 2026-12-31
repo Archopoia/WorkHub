@@ -31,7 +31,9 @@ await page.goto(`${home}stage.html?station=${station}&auto=1&${query}`)
 await page.waitForTimeout(1500)
 // Give up at the first error instead of waiting for a page that will never be ready.
 const crashed = new Promise((_, reject) => page.once('pageerror', (e) => reject(new Error(`the page crashed while loading: ${e.message}`))))
-await Promise.race([page.waitForFunction(() => document.title === 'ready', null, { timeout: 60000 }), crashed])
+await Promise.race([page.waitForFunction(() => document.title === 'ready', null, { timeout: 25000 }), crashed])
+// The pictures are for the place: what tells a visitor about the keys only hides it.
+await page.addStyleTag({ content: '.keybar, .grab { display: none }' })
 const started = Date.now()
 let t = 0
 let n = 0
@@ -42,10 +44,19 @@ while (status === 'running' && t < Number(max)) {
   status = await page.evaluate(() => window.wh.status)
   await page.screenshot({ path: `${out}/${station}-${String(n++).padStart(3, '0')}.png` })
 }
+await page.evaluate(() => {
+  // Where the two lists part, a few steps of each.
+  window.difference = (did, meant) => {
+    const [a, b] = [did, meant].map((l) => l.map((x) => JSON.stringify(x)))
+    const i = a.findIndex((x, k) => x !== b[k])
+    return { at: i, did: a.slice(Math.max(0, i - 1), i + 4), meant: b.slice(Math.max(0, i - 1), i + 4), more: [...new Set(a)].filter((x) => !b.includes(x)), missing: b.filter((x) => !a.includes(x)) }
+  }
+})
 const end = await page.evaluate(() => ({
   status: window.wh.status,
   faithful: window.wh.faithful,
   seconds: window.wh.result?.record?.seconds,
+  differs: window.wh.status === 'done' && !window.wh.faithful ? difference(window.wh.result.record.actions.map((x) => x.a), window.wh.meant) : undefined,
   notes: window.wh.status === 'done' ? undefined : [...window.wh.notes.slice(-12), JSON.stringify(window.wh.runner.report().record.actions.map((x) => x.a).slice(-12))],
   facts: window.wh.result?.reading?.facts.map((f) => `${f.tone}: ${f.text.en}`),
   flags: window.wh.result?.reading?.flags,

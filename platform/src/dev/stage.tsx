@@ -145,6 +145,10 @@ const api = {
   get faithful() {
     return result !== null && standIn !== null && standIn.recognised(result.record.actions)
   },
+  /** What was recorded, and what the pilot had meant to do. */
+  get meant() {
+    return standIn?.actions.map((x) => x.a)
+  },
   run: (seconds: number) => game.run(seconds),
   at: () => ({ x: game.player.shown.x, z: game.player.shown.z }),
 }

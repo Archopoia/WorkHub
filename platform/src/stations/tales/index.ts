@@ -1,4 +1,3 @@
-import { notBuilt } from '../common'
 import type { Station } from '../contract'
 import { echo } from './echo'
 import { observables } from './observables'
@@ -52,7 +51,7 @@ export const tales: Station<Form, State, Action> = {
   yields: (band) => [...VIEWS.flatMap((view, i) => (SHOWN[band][i] ? [{ observable: 'tales.hand', level: LEVEL[view], of: 2 * (SHOWN[band][i] ?? 0) }] : [])), { observable: 'tales.unasked', level: 1, of: LAMPS }],
   rules,
   policy,
-  stage: notBuilt,
+  stage: () => import('./stage').then((m) => m.build),
   plain: () => import('./Plain').then((m) => m.Plain),
-  pilot: notBuilt,
+  pilot: () => import('./pilot').then((m) => m.pilot),
 }
