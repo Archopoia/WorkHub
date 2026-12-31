@@ -109,6 +109,10 @@ export class Coil implements Reachable {
     if (i >= 0) this.ropes.splice(i, 1)
   }
 
+  tick(dt: number): void {
+    for (const r of [...this.ropes]) r.roll(dt)
+  }
+
   frame(dt: number): void {
     for (const r of [...this.ropes]) r.frame(dt)
   }
@@ -254,16 +258,17 @@ export class Rope implements Load, Reachable {
     this.lie(worker)
   }
 
+  /** Runs back into the coil; only then can another rope be taken. */
+  roll(dt: number): void {
+    if (this.leaving === 0) return
+    this.leaving += dt / 0.7
+    this.dirty = true
+    if (this.leaving >= 1) this.dispose()
+  }
+
   frame(dt: number): void {
-    if (this.leaving > 0) {
-      this.leaving += dt / 0.7
-      if (this.leaving >= 1) {
-        this.dispose()
-        return
-      }
-    } else if (this.post && this.tight < 1) {
-      this.tight = Math.min(1, this.tight + dt / 0.55)
-    } else if (!this.bearer && !this.dirty) return
+    if (this.leaving === 0 && this.post && this.tight < 1) this.tight = Math.min(1, this.tight + dt / 0.55)
+    else if (!this.bearer && !this.dirty) return
     this.dirty = false
     this.shape()
   }

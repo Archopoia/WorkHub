@@ -551,9 +551,7 @@ export class Game {
     this.drawing = false
     for (let i = 0; i < frames; i++) {
       if (i === frames - 1) this.drawing = true
-      this.loop.advance(1 / 60)
-      // Promises of the scene settle between frames.
-      await Promise.resolve()
+      await this.loop.advance(1 / 60)
       if (i % 30 === 29) await new Promise<void>((r) => setTimeout(r, 0))
     }
     this.drawing = true

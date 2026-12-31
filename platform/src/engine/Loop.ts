@@ -9,6 +9,8 @@ export type Frame = (dt: number, alpha: number) => void
 
 /** Longest real time turned into play per drawn frame; beyond it the world slows down instead of skipping. */
 const MAX_FRAME = 0.1
+/** Scenes are written with `await`. Their next line has to come in the same tick on every machine, so promises settle after each tick, not after each picture. */
+const HOPS = 12
 
 export class Loop {
   /** Seconds of world time since the start. */
@@ -48,7 +50,7 @@ export class Loop {
         this.frameTime += (raw - this.frameTime) * 0.06
         this.slippage += Math.max(0, raw - MAX_FRAME)
       }
-      this.advance(Math.min(raw, MAX_FRAME))
+      void this.advance(Math.min(raw, MAX_FRAME))
     }
     this.handle = requestAnimationFrame(run)
   }
@@ -63,25 +65,26 @@ export class Loop {
   }
 
   /** Runs `seconds` of world time and draws once. Tests and tools drive the world through this. */
-  advance(seconds: number): void {
+  async advance(seconds: number): Promise<void> {
     this.accumulator += seconds
     while (this.accumulator >= STEP - 1e-9) {
       this.accumulator -= STEP
-      this.step()
+      await this.step()
     }
     const alpha = Math.min(1, Math.max(0, this.accumulator / STEP))
     for (const f of this.frames.slice()) f(seconds, alpha)
   }
 
   /** World time without drawing. */
-  skip(seconds: number): void {
+  async skip(seconds: number): Promise<void> {
     const n = Math.round(seconds / STEP)
-    for (let i = 0; i < n; i++) this.step()
+    for (let i = 0; i < n; i++) await this.step()
   }
 
-  private step(): void {
+  private async step(): Promise<void> {
     this.time += STEP
     for (const t of this.ticks.slice()) t(STEP)
+    for (let i = 0; i < HOPS; i++) await null
   }
 }
 

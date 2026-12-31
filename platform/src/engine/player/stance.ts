@@ -16,6 +16,8 @@ export interface Stance {
 export interface HandsOn {
   /** Puts the hands where they belong; asked once per drawn frame, just before the body is drawn. */
   pose(worker: Worker, dt: number): void
+  /** Everything that decides something: advances with the world, whether or not a picture is drawn. */
+  advance?(worker: Worker, dt: number): void
 }
 
 /** A body that can take hold of things: the player's, or that of somebody in the story. */

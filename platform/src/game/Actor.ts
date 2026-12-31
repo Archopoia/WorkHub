@@ -228,6 +228,7 @@ export class Actor implements Worker {
   // Time ----------------------------------------------------------------------------------
 
   tick(dt: number): void {
+    this.busy?.advance?.(this, dt)
     this.velocity.set(0, 0, 0)
     if (this.hold) {
       this.speed = 0

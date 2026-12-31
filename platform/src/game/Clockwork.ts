@@ -31,7 +31,7 @@ export class Clockwork {
     for (let i = this.alarms.length - 1; i >= 0; i--) {
       const a = this.alarms[i] as Alarm
       a.left -= dt
-      if (a.left <= 0) {
+      if (a.left <= 1e-9) {
         this.alarms.splice(i, 1)
         a.ring()
       }

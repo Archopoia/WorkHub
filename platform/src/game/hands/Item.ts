@@ -214,8 +214,15 @@ export class Item implements Reachable, Load {
     if (this.spec.carry === 'roll') this.object.position.y += this.spec.radius
   }
 
-  pose(worker: Worker, dt: number): void {
+  advance(worker: Worker, dt: number): void {
     this.t += dt
+    if (this.phase === 'lifting') {
+      if (this.t > 0.55 * LIFT) this.freeFeet(worker)
+      if (this.t >= LIFT) this.phase = 'carried'
+    } else if (this.phase === 'laying' && this.t >= LAY) this.settle(worker)
+  }
+
+  pose(worker: Worker, dt: number): void {
     this.carryAt(worker, dt, P, Q)
     const { object } = this
     const { figure } = worker
@@ -225,18 +232,12 @@ export class Item implements Reachable, Load {
       object.position.lerpVectors(this.from.p, P, k)
       object.quaternion.slerpQuaternions(this.from.q, Q, k)
       figure.motion.stoop = this.bow(this.from.p, worker) * (1 - smoothstep(0.35, 0.95, u))
-      if (u > 0.55) this.freeFeet(worker)
-      if (u >= 1) this.phase = 'carried'
     } else if (this.phase === 'laying' && this.goal) {
       const u = this.t / LAY
       const k = smoothstep(0, 0.85, u)
       object.position.lerpVectors(this.from.p, this.goal.point, k)
       object.quaternion.slerpQuaternions(this.from.q, Q.setFromAxisAngle(UP, this.goal.yaw), k)
       figure.motion.stoop = this.bow(this.goal.point, worker) * smoothstep(0, 0.6, u)
-      if (u >= 1) {
-        this.settle(worker)
-        return
-      }
     } else {
       object.position.copy(P)
       object.quaternion.copy(Q)

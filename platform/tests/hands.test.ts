@@ -163,7 +163,7 @@ describe('Ropes', () => {
     rope.begin(by)
     expect(told[told.length - 1]).toEqual([])
     ;(by.busy as unknown as { drop(): void }).drop()
-    for (let i = 0; i < 60; i++) coil.frame(DT)
+    for (let i = 0; i < 60; i++) coil.tick(DT)
     expect(coil.ropes).toHaveLength(0)
     expect(by.busy).toBeNull()
   })

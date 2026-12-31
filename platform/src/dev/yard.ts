@@ -166,6 +166,7 @@ export const yard: Station<Form, State, Step> = {
   onlyIf: null,
   memory: 'hand',
   families: [{ en: 'Only one', fr: 'Une seule' }],
+  rule: [{ en: 'Try everything.', fr: 'Essayez tout.' }],
   minutes: [3, 3, 3],
   observables: [],
   yields: () => [],

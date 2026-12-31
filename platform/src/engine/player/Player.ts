@@ -104,6 +104,7 @@ export class Player implements Worker {
     }
     this.landed = Math.max(this.landed, m.landed)
     this.yawRate = lerp(this.yawRate, wrap(m.yaw - this.yawBefore) / dt, 0.2)
+    this.busy?.advance?.(this, dt)
   }
 
   private workAt(stance: Stance, dt: number): void {

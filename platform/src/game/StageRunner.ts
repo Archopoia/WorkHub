@@ -181,6 +181,7 @@ export class StageRunner<F, S, A> {
   tick(dt: number): void {
     for (const g of this.grips) g.tick(dt)
     for (const a of this.actors) a.tick(dt)
+    for (const c of this.coils) c.tick(dt)
     for (const t of this.ticks) t(dt)
     if (this.running) this.write()
   }

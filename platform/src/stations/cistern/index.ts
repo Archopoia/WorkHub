@@ -27,6 +27,16 @@ export const cistern: Station<Form, State, Action> = {
     { en: 'Leaks and springs', fr: 'Fuites et sources' },
     { en: 'Siphons', fr: 'Siphons' },
   ],
+  rule: [
+    {
+      en: 'Every gate sends water into some of the pools, through pipes nobody sees. Haul gates open, work the pump and watch which pools rise; the tower holds water for fourteen strokes. Then tie the rope of each gate to the pools it feeds. The young tree goes to a pool that loses water by itself, the jar to one that gains water by itself. When you beckon to the diggers, they lay the true pipes bare. After that, bring every pool to the step where the turtles wait, in four strokes at most.',
+      fr: 'Chaque vanne envoie de l’eau dans certains bassins, par des conduites que personne ne voit. Ouvrez des vannes, actionnez la pompe et regardez quels bassins montent ; la tour contient de l’eau pour quatorze coups. Attachez ensuite la corde de chaque vanne aux bassins qu’elle alimente. Le jeune arbre va au bassin qui perd de l’eau tout seul, la jarre à celui qui en gagne tout seul. Quand vous faites signe aux terrassiers, ils mettent au jour les vraies conduites. Amenez alors chaque bassin à la marche où attendent les tortues, en quatre coups au plus.',
+    },
+    {
+      en: 'Every gate sends water into some of the pools, through pipes nobody sees, and at every stroke water may also run from one pool into another. Haul gates open, work the pump and watch which pools rise and fall; the tower holds water for fourteen strokes. Then tie the rope of each gate to the pools it feeds, and a rope from a pool to the one it runs into. When you beckon to the diggers, they lay the true pipes bare. After that, bring every pool to the step where the turtles wait, in four strokes at most.',
+      fr: 'Chaque vanne envoie de l’eau dans certains bassins, par des conduites que personne ne voit ; à chaque coup de pompe, l’eau peut aussi couler d’un bassin dans un autre. Ouvrez des vannes, actionnez la pompe et regardez quels bassins montent ou baissent ; la tour contient de l’eau pour quatorze coups. Attachez ensuite la corde de chaque vanne aux bassins qu’elle alimente, et tendez une corde d’un bassin à celui dans lequel il coule. Quand vous faites signe aux terrassiers, ils mettent au jour les vraies conduites. Amenez alors chaque bassin à la marche où attendent les tortues, en quatre coups au plus.',
+    },
+  ],
   minutes: [9, 12, 13],
   observables,
   yields: (band) =>

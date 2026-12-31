@@ -86,6 +86,11 @@ export interface Station<Form = unknown, State = unknown, Action = unknown> {
   memory: Memory
   /** Sets of rules it can be dealt with. Knowing one helps only partly with another. */
   families: readonly Text[]
+  /**
+   * The task in writing, one for every set of rules: what the practice shows, in a few plain sentences and
+   * without a single hint beyond it. It waits on the pause page for whoever would rather read.
+   */
+  rule: readonly Text[]
   /** Usual length in minutes for bands 1, 2, 3. */
   minutes: readonly [number, number, number]
   observables: readonly Observable[]
