@@ -3,11 +3,10 @@
  * node tools/shot.mjs <out.png> <path?query> [width] [height] [waitTitlePrefix]
  * Waits up to two minutes for the title, but only 15 seconds more once the page has thrown an error.
  */
-import { createRequire } from 'node:module'
-const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
+import { launch } from './chrome.mjs'
+
 const [out, path, width = '1280', height = '720', prefix = 'ready'] = process.argv.slice(2)
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const browser = await launch()
 const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } })
 let limit = Date.now() + 120_000
 const seen = new Set()

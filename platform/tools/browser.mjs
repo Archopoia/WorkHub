@@ -12,23 +12,13 @@
  *   node tools/browser.mjs out.png "index.html#/house" [width] [height] [en|fr] [full]
  */
 import { mkdirSync, mkdtempSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { launch } from './chrome.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-
-/** Playwright from this project if it is there, else the one installed on the machine. */
-function playwright() {
-  const require = createRequire(import.meta.url)
-  try {
-    return require('playwright')
-  } catch {
-    return createRequire(join(process.env.NODE_PATH ?? '/opt/node22/lib/node_modules', 'x.js'))('playwright')
-  }
-}
 
 export async function openPages() {
   const server = await createServer({
@@ -40,7 +30,7 @@ export async function openPages() {
   })
   await server.listen()
   const base = server.resolvedUrls.local[0]
-  const browser = await playwright().chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  const browser = await launch()
 
   /** Opens a path in a fresh profile. `problems` collects errors, warnings and failed requests. */
   async function open(path, { width = 1280, height = 800, lang = 'en', touch = false, calm = false, scale = 1, context = {} } = {}) {

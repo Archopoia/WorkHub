@@ -4,11 +4,10 @@
  * Prints how it ended, whether the place recorded exactly what the pilot did, and any error.
  */
 import { mkdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { createServer } from 'vite'
-const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
+import { launch } from './chrome.mjs'
+
 const [station, query = '', out = 'shots', every = '20', max = '1500', width = '1280', height = '720'] = process.argv.slice(2)
 mkdirSync(out, { recursive: true })
 // A server of its own, deaf to file changes, so that other people's edits cannot reload the page.
@@ -22,7 +21,7 @@ const server = await createServer({
 })
 await server.listen()
 const home = server.resolvedUrls.local[0]
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const browser = await launch()
 const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } })
 const problems = []
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels') && problems.push(`[${m.type()}] ${m.text().slice(0, 600)}`))
