@@ -6,7 +6,7 @@ import { checkJob, type Finding } from '@/hiring/guards'
 import { understand } from '@/hiring/brief'
 import { openDesk } from '@/hiring/desk'
 import { trBoth, type Text } from '@/i18n/text'
-import { duration } from '@/i18n/format'
+import { duration, durationFirst } from '@/i18n/format'
 import { longest } from '@/quests/assemble'
 import { catalogue } from '@/quests/catalogue'
 import { STORIES } from '@/quests/stories'
@@ -61,7 +61,7 @@ const T = {
   silent: { en: 'It does not show', fr: 'Ce que ce lieu ne montre pas' },
   left: { en: 'No place of this quest looks at “{skill}”. Ask about it in the interview.', fr: 'Aucun lieu de cette quête ne regarde « {skill} ». Abordez-la pendant l’entretien.' },
   noQuest: { en: 'No place fits these skills in this time. Allow more time or choose another skill.', fr: 'Aucun lieu ne convient à ces compétences dans ce temps. Accordez plus de temps ou choisissez une autre compétence.' },
-  total: { en: 'About {time} altogether, first tries and the way between the places included.', fr: 'Environ {time} en tout, premiers essais et trajets entre les lieux compris.' },
+  total: { en: '{time} altogether, first tries and the way between the places included.', fr: '{time} en tout, premiers essais et trajets entre les lieux compris.' },
   name: { en: 'Name of the job', fr: 'Nom du poste' },
   contract: { en: 'Contract', fr: 'Contrat' },
   pick: { en: 'Choose', fr: 'Choisir' },
@@ -120,7 +120,7 @@ export function NewJob(): React.ReactElement {
   const [at, setAt] = useState(0)
   const [online, setOnline] = useState<{ job: string; online: Online } | null>(null)
   useEffect(() => keepDraft(online ? null : draft), [draft, online])
-  useEffect(() => window.scrollTo(0, 0), [at, online])
+  useEffect(() => void window.scrollTo(0, 0), [at, online])
 
   const whole = settle(draft, house)
   const { job } = whole
@@ -270,7 +270,7 @@ function QuestStep({ whole, onChange, onStory }: { whole: Draft; onChange: (chan
         </Notice>
       ) : (
         <>
-          <p>{words(T.total).replace('{time}', duration(laid.minutes, lang))}</p>
+          <p>{words(T.total).replace('{time}', durationFirst(laid.minutes, lang))}</p>
           <Strip>
             {laid.stops.map((stop) => {
               const place = places.find((p) => p.station === stop.station)

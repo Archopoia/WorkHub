@@ -5,8 +5,8 @@
   "skill": "cause",
   "people": 1500,
   "verdict": "fine",
-  "follows": 0.86,
-  "low": 0.797
+  "follows": 0.854,
+  "low": 0.791
  },
  {
   "station": "cistern",
@@ -23,8 +23,8 @@
   "skill": "systems",
   "people": 1500,
   "verdict": "fine",
-  "follows": 0.863,
-  "low": 0.8
+  "follows": 0.856,
+  "low": 0.793
  },
  {
   "station": "watch",
@@ -32,8 +32,8 @@
   "skill": "vigilance",
   "people": 1500,
   "verdict": "fine",
-  "follows": 0.83,
-  "low": 0.759
+  "follows": 0.827,
+  "low": 0.756
  },
  {
   "station": "watch",
@@ -59,17 +59,17 @@
   "skill": "precision",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.689,
-  "low": 0.618
+  "follows": 0.69,
+  "low": 0.619
  },
  {
   "station": "storm",
   "edition": 1,
   "skill": "prioritising",
   "people": 1500,
-  "verdict": "look",
-  "follows": 0.816,
-  "low": 0.744
+  "verdict": "fine",
+  "follows": 0.831,
+  "low": 0.76
  },
  {
   "station": "storm",
@@ -77,8 +77,8 @@
   "skill": "pressure",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.824,
-  "low": 0.673
+  "follows": 0.83,
+  "low": 0.678
  },
  {
   "station": "heliograph",
@@ -86,8 +86,8 @@
   "skill": "support",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.716,
-  "low": 0.626
+  "follows": 0.715,
+  "low": 0.625
  },
  {
   "station": "heliograph",
@@ -95,8 +95,8 @@
   "skill": "sharing",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.759,
-  "low": 0.683
+  "follows": 0.758,
+  "low": 0.682
  },
  {
   "station": "heliograph",
@@ -112,9 +112,9 @@
   "edition": 1,
   "skill": "leading",
   "people": 1500,
-  "verdict": "look",
-  "follows": 0.838,
-  "low": 0.74
+  "verdict": "fine",
+  "follows": 0.863,
+  "low": 0.766
  },
  {
   "station": "mast",
@@ -122,8 +122,8 @@
   "skill": "support",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.716,
-  "low": 0.628
+  "follows": 0.714,
+  "low": 0.625
  },
  {
   "station": "mast",
@@ -132,7 +132,7 @@
   "people": 1500,
   "verdict": "look",
   "follows": 0.693,
-  "low": 0.584
+  "low": 0.585
  },
  {
   "station": "oasis",
@@ -140,7 +140,7 @@
   "skill": "systems",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.761,
+  "follows": 0.762,
   "low": 0.694
  },
  {
@@ -149,8 +149,8 @@
   "skill": "resources",
   "people": 1500,
   "verdict": "act",
-  "follows": 0.462,
-  "low": 0.391
+  "follows": 0.459,
+  "low": 0.388
  },
  {
   "station": "oasis",
@@ -167,8 +167,8 @@
   "skill": "briefing",
   "people": 1500,
   "verdict": "fine",
-  "follows": 0.849,
-  "low": 0.783
+  "follows": 0.838,
+  "low": 0.772
  },
  {
   "station": "herald",
@@ -176,8 +176,8 @@
   "skill": "sharing",
   "people": 1500,
   "verdict": "fine",
-  "follows": 0.912,
-  "low": 0.826
+  "follows": 0.908,
+  "low": 0.822
  },
  {
   "station": "herald",
@@ -194,8 +194,8 @@
   "skill": "persistence",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.716,
-  "low": 0.626
+  "follows": 0.714,
+  "low": 0.624
  },
  {
   "station": "spans",
@@ -212,8 +212,8 @@
   "skill": "support",
   "people": 1500,
   "verdict": "look",
-  "follows": 0.826,
-  "low": 0.74
+  "follows": 0.828,
+  "low": 0.742
  },
  {
   "station": "tales",

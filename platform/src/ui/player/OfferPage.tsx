@@ -67,7 +67,7 @@ function Read({ offer: { house, job }, onBack }: { offer: Offer; onBack: () => v
     const id = await startApplication({ house, job }, { edition: notice.edition, on: new Date().toISOString(), lang })
     go(href('/apply/:application', { application: id }))
   })
-  useEffect(() => window.scrollTo(0, 0), [])
+  useEffect(() => void window.scrollTo(0, 0), [])
   return (
     <Page title={notice.title} lead={`${said(job.title, lang)}, ${house.name}`} picture={null}>
       {house.example && (

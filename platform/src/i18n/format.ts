@@ -59,3 +59,9 @@ export function duration(minutes: number, language: Lang = lang()): string {
   const rest = m % 60
   return `${about} ${Math.floor(m / 60)}\u00a0h${rest ? `\u00a0${String(rest).padStart(2, '0')}` : ''}`
 }
+
+/** The same at the start of a sentence. */
+export function durationFirst(minutes: number, language: Lang = lang()): string {
+  const said = duration(minutes, language)
+  return said.charAt(0).toUpperCase() + said.slice(1)
+}

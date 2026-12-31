@@ -57,7 +57,7 @@ const T = {
   save: { en: 'Save the file', fr: 'Enregistrer le fichier' },
   again: { en: 'Send it once more', fr: 'Renvoyer la candidature' },
   asFile: { en: 'Get it as a file', fr: 'L’obtenir en fichier' },
-  back: { en: 'Take it back', fr: 'La retirer' },
+  back: { en: 'Withdraw this application', fr: 'Retirer cette candidature' },
   backTitle: { en: 'Take this application back?', fr: 'Retirer cette candidature ?' },
   backSays: { en: '{house} will read nothing of it. What you did in the places stays yours, and it can answer for another job.', fr: '{house} n’en lira rien. Ce que vous avez fait dans les lieux reste à vous et peut répondre pour un autre poste.' },
   waiting: { en: 'You have an answer by {day}, whatever it is.', fr: 'Vous avez une réponse le {day} au plus tard, quelle qu’elle soit.' },

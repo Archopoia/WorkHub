@@ -1,4 +1,5 @@
-import { declareObservables } from '@/science/calibration'
+import calibration from '@/data/calibration.json'
+import { calibrate, declareObservables, type Calibration } from '@/science/calibration'
 import type { StationId } from '@/science/evidence'
 import { baseline } from './baseline'
 import { cistern } from './cistern'
@@ -24,3 +25,5 @@ export function station(id: StationId): Station {
 }
 
 for (const s of Object.values(STATIONS)) declareObservables(s.observables)
+// What invented people taught us about difficulty takes the place of the first guesses (tools/calibrate.ts), until people do better.
+calibrate(calibration as Calibration[])

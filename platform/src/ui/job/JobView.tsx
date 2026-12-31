@@ -1,7 +1,7 @@
 import { said } from '@/core/schema'
 import { EXAMPLE_NOTICES } from '@/data/examples'
 import { WORK_FACT_IDS, type House, type Job } from '@/hiring/model'
-import { day, duration, money } from '@/i18n/format'
+import { day, durationFirst, money } from '@/i18n/format'
 import type { Text } from '@/i18n/text'
 import { catalogue } from '@/quests/catalogue'
 import { STORIES } from '@/quests/stories'
@@ -82,7 +82,7 @@ export function JobView({ house, job }: { house: House; job: Job }): React.React
       <section className="j-part">
         <h2>{words(T.quest)}</h2>
         <p>
-          {words(STORIES[quest.story].name)}. {words(STORIES[quest.story].opening)} {duration(quest.minutes, lang)}.
+          {words(STORIES[quest.story].name)}. {words(STORIES[quest.story].opening)} {durationFirst(quest.minutes, lang)}.
         </p>
         <Strip>
           {quest.stops.map(({ station, about }, i) => {

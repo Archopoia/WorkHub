@@ -82,7 +82,7 @@ export function PlainVisit({ station, deal, tale, familiar, counts, known = fals
   const over = station.rules.over(form, state)
 
   return (
-    <main className="plain">
+    <section className="plain">
       <div className="bar">
         <label>
           {t(T.progress)} <progress max={1} value={station.rules.progress(form, state)} />
@@ -122,6 +122,6 @@ export function PlainVisit({ station, deal, tale, familiar, counts, known = fals
           {t({ en: 'Finish', fr: 'Terminer' })}
         </button>
       )}
-    </main>
+    </section>
   )
 }

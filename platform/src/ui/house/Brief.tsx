@@ -14,7 +14,7 @@ const T = {
   write: { en: 'What does the person do all day?', fr: 'Que fait la personne toute la journée ?' },
   read: { en: 'Read this', fr: 'Lire' },
   example: { en: 'Use this example', fr: 'Prendre cet exemple' },
-  these: { en: 'Go on', fr: 'Continuer' },
+  these: { en: 'Take these', fr: 'Retenir celles-ci' },
   pass: { en: 'None of these', fr: 'Aucune de celles-ci' },
   answer: { en: 'Your answer', fr: 'Votre réponse' },
   add: { en: 'Add something to the text', fr: 'Ajouter quelque chose au texte' },

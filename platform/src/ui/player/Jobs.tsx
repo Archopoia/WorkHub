@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { said } from '@/core/schema'
 import { EXAMPLE_NOTICES } from '@/data/examples'
-import { day, duration, money } from '@/i18n/format'
+import { day, durationFirst, money } from '@/i18n/format'
 import type { Text } from '@/i18n/text'
 import { facet } from '@/science/taxonomy'
 import { boardStore, type OpenJob } from '@/store/board'
@@ -81,7 +81,7 @@ export default function Jobs(): React.ReactElement {
               {money(job.pay, lang)}. {words(CONTRACTS[job.contract])}, {words(T.until).replace('{day}', day(job.pledge.closesOn, {}, lang))}.
             </p>
             <p>
-              {job.needs.map((n) => words(facet(n.facet).name)).join(', ')}. {duration(job.quest.minutes, lang)}.
+              {job.needs.map((n) => words(facet(n.facet).name)).join(', ')}. {durationFirst(job.quest.minutes, lang)}.
             </p>
             <Button label={T.see} to={href('/job/:id', { id: job.id })} />
           </Panel>
