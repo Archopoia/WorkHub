@@ -217,7 +217,8 @@ export class Mover {
       this.mode = 'foot'
       return
     }
-    if (this.grounded && !this.laden) {
+    // Nobody rides on what has been built.
+    if (this.grounded && !this.laden && !this.onBuilt) {
       this.mode = 'skiff'
       const boost = Math.max(this.speed, 5)
       this.velocity.x = Math.sin(this.yaw) * boost

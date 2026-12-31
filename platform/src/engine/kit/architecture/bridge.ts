@@ -3,7 +3,7 @@ import type { Prop } from '@/engine/kit/prop'
 import { beam, type Course } from './arches'
 import { dropLamp } from './fittings'
 import { blend, limb, lump, revolve, type Point } from './forms'
-import { FINISH, Mason, underside } from './Mason'
+import { FINISH, Mason } from './Mason'
 
 /** Size, railing and colours of a bridge. */
 export interface BridgeOptions {
@@ -12,6 +12,10 @@ export interface BridgeOptions {
   width?: number
   /** Height of the deck in the middle. */
   rise?: number
+  /** How much higher the far bank (-z) lies than the near one. */
+  lean?: number
+  /** How deep the bed beneath the middle lies. Where that leaves enough room, people ride through under the arch. */
+  bed?: number
   /** Without it the bridge is a bare arch of stone. */
   rail?: boolean
   body?: string
@@ -24,6 +28,9 @@ export interface Bridge extends Prop {
   deckAt(z: number): number
 }
 
+/** Room somebody on a skiff needs under an arch, metres. */
+const HEADROOM = 2.5
+
 /** Where a beam along a course ends up when it is turned to run along z: from the far end (-z) to the front. */
 const alongZ: Course = (along, off) => [-off, along]
 
@@ -33,10 +40,10 @@ const alongZ: Course = (along, off) => [-off, along]
  * over it, and under it once it is high enough.
  */
 export function bridge(options: BridgeOptions = {}): Bridge {
-  const { length = 16, width = 3, rise = 2.4, rail = true, body = PAINT.cream, trim = PAINT.leaf } = options
+  const { length = 16, width = 3, rise = 2.4, lean = 0, bed = 0, rail = true, body = PAINT.cream, trim = PAINT.leaf } = options
   const m = new Mason()
   const half = length / 2
-  const deck = (z: number): number => 0.06 + (rise - 0.06) * Math.cos((Math.min(1, Math.abs(z) / half) * Math.PI) / 2)
+  const deck = (z: number): number => 0.06 + (rise - 0.06) * Math.cos((Math.min(1, Math.abs(z) / half) * Math.PI) / 2) - (lean * z) / length
   const pale = blend(body, PAINT.bone, 0.55)
   const w = width / 2
   const run = { length, course: alongZ, step: Math.max(0.7, length / 26), lift: deck }
@@ -65,13 +72,27 @@ export function bridge(options: BridgeOptions = {}): Bridge {
     }
   }
 
-  const slabs = Math.max(6, Math.round(length / 0.55))
-  for (let k = 0; k < slabs; k++) {
-    const z = half - (length * (k + 0.5)) / slabs
-    const top = deck(z)
-    const reach = length / slabs / 2 + 0.03
-    m.crate(0, z, [w + 0.2, reach], top, { walkable: true, bottom: underside(top - depth) })
-    if (rail && k % 2 === 0) for (const s of [1, -1]) m.crate(s * (w + 0.12), z - reach, [0.14, reach * 2], top + 0.95, { bottom: underside(top - 0.4) })
+  // The deck is one smooth slope to walk on, in three pieces: two feet that stand on the banks, and between them whatever leaves room underneath.
+  const steps = 48
+  const spans = Array.from({ length: steps + 1 }, (_, k) => half - (length * k) / steps).filter((z) => deck(z) - depth + bed >= HEADROOM)
+  const [front, back] = [spans[0] ?? 0, spans.at(-1) ?? 0]
+  const walk = (from: number, to: number, bottom: number): void => {
+    const middle = (from + to) / 2
+    const reach = Math.abs(from - to) / 2
+    if (reach < 0.05) return
+    const top = Math.max(...Array.from({ length: 9 }, (_, k) => deck(from + ((to - from) * k) / 8)))
+    m.crate(0, middle, [w + 0.2, reach], top + 0.01, { walkable: true, bottom, relief: (_, z) => deck(middle + z) })
+  }
+  walk(half, front, -4)
+  walk(back, -half, -4)
+  if (front > back) walk(front, back, Math.min(deck(front), deck(back)) - depth)
+  if (rail) {
+    const slabs = Math.max(3, Math.round(length / 1.1))
+    for (let k = 0; k < slabs; k++) {
+      const z = half - (length * (k + 0.5)) / slabs
+      const open = z <= front && z >= back && front > back
+      for (const s of [1, -1]) m.crate(s * (w + 0.12), z, [0.14, length / slabs / 2 + 0.03], deck(z) + 0.95, { bottom: open ? deck(z) - 0.4 : -4 })
+    }
   }
   return { object: m.raise('bridge'), solids: m.solids, deckAt: deck }
 }

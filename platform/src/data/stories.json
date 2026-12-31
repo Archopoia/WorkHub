@@ -1,0 +1,146 @@
+{
+  "first-water": {
+    "name": { "en": "First Water", "fr": "La Première Eau" },
+    "thread": { "en": "The water itself, from gate to gate.", "fr": "L’eau elle-même, de vanne en vanne." },
+    "witness": { "en": "Bucket, who carries an empty bucket as if it were full.", "fr": "Seau, qui porte un seau vide comme s’il était plein." },
+    "opening": {
+      "en": "The basin in front of the House was already dry when Bucket got the bucket. The water used to set out from the middle of the land, where the river divides. You follow the dry bed together to see where it stops.",
+      "fr": "Le bassin devant la Maison était déjà à sec quand Seau a reçu son seau. L’eau partait du milieu du pays, là où la rivière se divise. Vous suivez ensemble le lit à sec pour voir où elle s’arrête."
+    },
+    "night": {
+      "en": "You camp beside a small garden that somebody has planted in the dry channel. In the morning the water will be here. Should it run through the garden or round it? You decide.",
+      "fr": "Vous campez près d’un petit jardin que quelqu’un a planté dans le canal à sec. Demain matin, l’eau sera là. Doit-elle passer à travers le jardin ou autour ? À vous de dire."
+    },
+    "ending": {
+      "en": "The last gate opens, and all the water of the road runs on at once. You ride beside it to the basin of the House. Bucket puts the bucket down, full.",
+      "fr": "La dernière vanne s’ouvre, et toute l’eau de la route repart d’un coup. Vous l’accompagnez jusqu’au bassin de la Maison. Seau pose son seau, plein."
+    },
+    "suits": ["infirmary", "inn", "yard"]
+  },
+  "bell": {
+    "name": { "en": "The Bell", "fr": "La Cloche" },
+    "thread": { "en": "A bell wrapped in felt.", "fr": "Une cloche enveloppée de feutre." },
+    "witness": { "en": "Felt, who cast the bell and can no longer hear it.", "fr": "Feutre, qui a fondu la cloche et ne l’entend plus." },
+    "opening": {
+      "en": "The people at the end of the road have asked for this bell three times. Each time Felt heard a flaw in it. Now Felt can no longer hear it and has decided that it is finished. You take it to them together.",
+      "fr": "Les gens du bout de la route ont demandé cette cloche trois fois. Chaque fois, Feutre y entendait un défaut. Maintenant, Feutre ne l’entend plus et a décidé qu’elle était finie. Vous la leur apportez ensemble."
+    },
+    "night": {
+      "en": "Two messengers come to your camp, one after the other, and pretend not to know each other. The town cannot agree where to hang the bell. At the gate, for those who arrive, or at the spring, for those who are thirsty? You decide.",
+      "fr": "Deux messagers arrivent au camp, l’un après l’autre, et font semblant de ne pas se connaître. La ville n’arrive pas à choisir où pendre la cloche. À la porte, pour ceux qui arrivent, ou à la source, pour ceux qui ont soif ? À vous de dire."
+    },
+    "ending": {
+      "en": "The bell hangs. The water comes and turns a small wheel, and the wheel swings the clapper. Felt lays a palm on the bronze and watches your face to learn how it sounds.",
+      "fr": "La cloche est en place. L’eau arrive et fait tourner une petite roue, qui lance le battant. Feutre pose la paume sur le bronze et regarde votre visage pour savoir comment elle sonne."
+    },
+    "suits": ["infirmary", "school", "press", "hall"]
+  },
+  "missing-hour": {
+    "name": { "en": "The Missing Hour", "fr": "L’Heure manquante" },
+    "thread": { "en": "A question: where does one hour of water go every day?", "fr": "Une question : où passe, chaque jour, une heure d’eau ?" },
+    "witness": { "en": "Abacus, who has counted the water for eleven years.", "fr": "Boulier, qui compte l’eau depuis onze ans." },
+    "opening": {
+      "en": "A day has twenty-four hours of water. Abacus counts twenty-three, every day. At first it looked like a mistake in the counting. You follow the missing hour along the river.",
+      "fr": "Une journée a vingt-quatre heures d’eau. Boulier en compte vingt-trois, chaque jour. Au début, cela ressemblait à une erreur de calcul. Vous suivez la rivière à la recherche de l’heure qui manque."
+    },
+    "night": {
+      "en": "You sleep in an empty guard house. On its low wall stand cups, one for every hour. All of them are full except one, and it is the same one every day. What would you put beside it: a pebble or a full cup?",
+      "fr": "Vous dormez dans un poste de garde vide. Sur son muret, des tasses, une par heure. Elles sont toutes pleines sauf une, et c’est la même chaque jour. Que mettriez-vous à côté : un caillou ou une tasse pleine ?"
+    },
+    "ending": {
+      "en": "The last gate has a water clock in it, a bowl with a hole. The bowl sinks and the gate opens by itself, as it has done every day. The hour is all there. Somebody kept it for whoever would arrive late.",
+      "fr": "Dans la dernière vanne, il y a une horloge à eau, un bol percé. Le bol coule et la vanne s’ouvre toute seule, comme chaque jour. L’heure est là, entière. Quelqu’un la gardait pour qui arriverait en retard."
+    },
+    "suits": ["loom", "observatory", "archive"]
+  },
+  "long-table": {
+    "name": { "en": "The Long Table", "fr": "La Longue Table" },
+    "thread": { "en": "A table that gets longer: a plank and a guest from every place.", "fr": "Une table qui s’allonge : une planche et un invité de chaque lieu." },
+    "witness": { "en": "Cloth, who always lays one place too many.", "fr": "Nappe, qui met toujours un couvert de trop." },
+    "opening": {
+      "en": "The House has a basin and nobody to eat with. Cloth already has the salt. Planks, benches, people and water are still missing. You set off to fetch them.",
+      "fr": "La Maison a un bassin et personne avec qui manger. Nappe a déjà le sel. Il manque encore des planches, des bancs, des gens et de l’eau. Vous partez les chercher."
+    },
+    "night": {
+      "en": "You lay the planks on the sand to see how long the table will be. Then a message comes: one guest cannot be there. The chair stays. Should it stand at the end, facing the road, or in the middle, among the others?",
+      "fr": "Vous posez les planches sur le sable pour voir la longueur de la table. Puis un message arrive : une personne ne viendra pas. Sa chaise reste. Au bout, face à la route, ou au milieu, entre les autres ?"
+    },
+    "ending": {
+      "en": "The gate opens and water runs down a channel in the middle of the table. The cups set off, one after the other, towards the guests. At dawn the empty chair has moved a little. Nobody says who did it.",
+      "fr": "La vanne s’ouvre et l’eau court dans une rigole au milieu de la table. Les tasses partent l’une après l’autre vers les invités. À l’aube, la chaise vide a un peu bougé. Personne ne dit qui l’a déplacée."
+    },
+    "suits": ["inn", "market", "hall"]
+  },
+  "before-wind": {
+    "name": { "en": "Before the Wind", "fr": "Avant le vent" },
+    "thread": { "en": "A warning: the wind is two days away.", "fr": "Un avertissement : le vent est à deux jours." },
+    "witness": { "en": "Shutter, who closes whatever stands open, your satchel too.", "fr": "Volet, qui ferme tout ce qui est ouvert, votre sacoche aussi." },
+    "opening": {
+      "en": "A wall of sand is on its way. It has sent a little dust ahead. You go from place to place with Shutter, close what stands open and warn whoever is there.",
+      "fr": "Un mur de sable approche. Il a envoyé un peu de poussière en avance. Vous allez de lieu en lieu avec Volet, vous fermez ce qui est ouvert et vous prévenez ceux qui sont là."
+    },
+    "night": {
+      "en": "The sand goes over your shelter with the sound of a long train. Somebody may still be on the road, and there is oil for one lamp. At the door or on the roof?",
+      "fr": "Le sable passe au-dessus de l’abri avec un bruit de long train. Il y a peut-être encore quelqu’un sur la route, et de l’huile pour une seule lampe. À la porte ou sur le toit ?"
+    },
+    "ending": {
+      "en": "In the morning the air is clear. The dune in front of the House is gone, and behind it stands a gate that nobody knew. It opens, and the water comes through. Shutter opens every window, one after the other, and leaves them open.",
+      "fr": "Au matin, l’air est clair. La dune devant la Maison a disparu. Derrière, il y a une vanne que personne ne connaissait. Elle s’ouvre, et l’eau passe. Volet ouvre toutes les fenêtres, l’une après l’autre, et les laisse ouvertes."
+    },
+    "suits": ["observatory", "depot", "yard"]
+  },
+  "handover": {
+    "name": { "en": "The Handover", "fr": "La Relève" },
+    "thread": { "en": "A round of forty years, walked one last time.", "fr": "Une tournée de quarante ans, faite une dernière fois." },
+    "witness": { "en": "Latch, who is stopping, and Candle, who takes over.", "fr": "Loquet, qui s’arrête, et Bougie, qui prend la suite." },
+    "opening": {
+      "en": "For forty years Latch has sent the water off and has never seen it arrive. Now the House takes the end of the round, Candle takes the rest, and Latch takes a chair. You walk the last round together, with three opinions about the way.",
+      "fr": "Depuis quarante ans, Loquet fait partir l’eau et ne l’a jamais vue arriver. Maintenant, la Maison prend le bout de la tournée, Bougie prend le reste et Loquet prend une chaise. Vous faites le dernier tour ensemble, avec trois avis sur le chemin."
+    },
+    "night": {
+      "en": "Latch is asleep and still recites the gates, one by one. Candle wants to keep one of Latch’s habits, only one: greeting every gate or taking the long way round. Which one?",
+      "fr": "Loquet dort et récite encore les vannes, une par une. Bougie veut garder une habitude de Loquet, une seule : saluer chaque vanne ou faire le grand détour. Laquelle ?"
+    },
+    "ending": {
+      "en": "Candle opens the gate at the top. Latch stands at the bottom for the first time and sees the water come round the corner. Then Latch finds the chair. It faces the water.",
+      "fr": "Bougie ouvre la vanne d’en haut. Pour la première fois, Loquet attend en bas et voit l’eau arriver au tournant. Puis Loquet trouve sa chaise. Elle est tournée vers l’eau."
+    },
+    "suits": ["infirmary", "forge", "school", "archive"]
+  },
+  "barge": {
+    "name": { "en": "The Barge", "fr": "La Barque" },
+    "thread": { "en": "A barge on its way to a sea that is no longer there.", "fr": "Une barque en route vers une mer qui n’est plus là." },
+    "witness": { "en": "Pulley and the crew, who have been pulling since their grandparents’ time.", "fr": "Poulie et son équipe, qui tirent depuis le temps de leurs grands-parents." },
+    "opening": {
+      "en": "On board there are a stove, an anchor and a piano. Nobody plays the piano yet. The House lies at the last mooring, on the way. At this speed everything is on the way. There is a rope for you if you like.",
+      "fr": "À bord, il y a un poêle, une ancre et un piano. Personne ne joue encore du piano. La Maison est au dernier quai, sur la route. À cette vitesse, tout est sur la route. Il y a une corde pour vous, si le cœur vous en dit."
+    },
+    "night": {
+      "en": "The rollers have sunk into the sand. The barge is one thing too heavy, and the crew has been discussing it for sixty years. The anchor or the piano: what stays here? You decide.",
+      "fr": "Les rouleaux se sont enfoncés dans le sable. Il y a une chose de trop à bord, et l’équipe en discute depuis soixante ans. L’ancre ou le piano : qu’est-ce qui reste ici ? À vous de dire."
+    },
+    "ending": {
+      "en": "The last gate opens and the canal fills from the far end. The barge creaks, tilts and floats. The rope goes slack in everybody’s hands. Nobody is pulling.",
+      "fr": "La dernière vanne s’ouvre et le canal se remplit depuis l’autre bout. La barque craque, penche et flotte. La corde se détend dans toutes les mains. Plus personne ne tire."
+    },
+    "suits": ["depot", "yard", "forge"]
+  },
+  "blank-map": {
+    "name": { "en": "The Blank Map", "fr": "La Carte blanche" },
+    "thread": { "en": "A map with a white patch in the middle.", "fr": "Une carte avec une tache blanche au milieu." },
+    "witness": { "en": "Pocket, who has spent a lifetime folding the map round the patch.", "fr": "Poche, qui a passé sa vie à plier la carte autour de la tache." },
+    "opening": {
+      "en": "The House has opened right at the edge of the white patch. Pocket knows the way as far as that. After that you know as much as Pocket does. You go and look at what is there.",
+      "fr": "La Maison s’est installée juste au bord de la tache blanche. Poche connaît le chemin jusque-là. Ensuite, vous en savez autant que Poche. Vous allez voir ce qu’il y a."
+    },
+    "night": {
+      "en": "You camp at the edge. From down there comes the faint sound of rope against wood. Pocket would like to draw something in the corner of the patch before you go in, and can only draw two things. A fish or a chair?",
+      "fr": "Vous campez au bord. D’en bas monte un léger bruit de corde contre du bois. Avant d’entrer, Poche voudrait dessiner quelque chose dans un coin de la tache et ne sait dessiner que deux choses. Un poisson ou une chaise ?"
+    },
+    "ending": {
+      "en": "The white patch is a quay, with rings for ropes and stairs that go down into the sand. The gate opens and the water finds the stairs, one after the other. The place needs a name now. Pocket folds the map, and for the first time it closes properly.",
+      "fr": "La tache blanche est un quai, avec des anneaux pour les cordes et des escaliers qui descendent dans le sable. La vanne s’ouvre et l’eau trouve les marches, l’une après l’autre. Ce lieu a maintenant besoin d’un nom. Poche replie la carte, et pour la première fois elle ferme bien."
+    },
+    "suits": ["loom", "observatory", "market", "press"]
+  }
+}

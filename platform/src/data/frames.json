@@ -1,0 +1,1026 @@
+{
+  "first-water": {
+    "call": [
+      {
+        "en": "The basin of the House has been dry for longer than I have had my bucket. I would like to use the bucket.",
+        "fr": "Le bassin de la Maison est à sec depuis plus longtemps que j’ai mon seau. J’aimerais bien me servir du seau."
+      },
+      {
+        "en": "{House} has opened a site at the end of this bed. The job: {role}.",
+        "fr": "{House} a ouvert un chantier au bout de ce lit. Le poste : {role}."
+      },
+      {
+        "en": "The water comes from here. It used to, I mean. Shall we go and see where it stops?",
+        "fr": "L’eau part d’ici. Enfin, elle partait. On va voir où elle s’arrête ?"
+      }
+    ],
+    "road": [
+      {
+        "en": "Do not mind me. I talk to the bucket.",
+        "fr": "Ne faites pas attention. Je parle au seau."
+      },
+      {
+        "en": "It weighs nothing. That is what is wrong with it.",
+        "fr": "Il ne pèse rien. C’est bien ce que je lui reproche."
+      },
+      {
+        "en": "My mother used to do the sound of water with her mouth. She never got the end right.",
+        "fr": "Ma mère imitait le bruit de l’eau avec la bouche. Elle ratait toujours la fin."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "Somebody has planted a garden in the channel. On trust, I suppose.",
+          "fr": "Quelqu’un a planté un jardin dans le canal. Par confiance, je suppose."
+        },
+        {
+          "en": "The water will be here in the morning. Through the garden, or round it?",
+          "fr": "L’eau sera là demain matin. À travers le jardin, ou par le côté ?"
+        }
+      ],
+      "choice": [
+        {
+          "id": "through",
+          "say": {
+            "en": "Through it.",
+            "fr": "À travers."
+          }
+        },
+        {
+          "id": "round",
+          "say": {
+            "en": "Round it, with a small gate.",
+            "fr": "Par le côté, avec une petite vanne."
+          }
+        }
+      ],
+      "answer": {
+        "en": "Right. I will tell the lettuces.",
+        "fr": "Entendu. Je préviens les salades."
+      }
+    },
+    "release": {
+      "en": "There. That is the end of the sound.",
+      "fr": "Voilà. C’est ça, la fin du bruit."
+    },
+    "supper": {
+      "en": "Eat first. Then someone from {house} will tell you what a day there is like. I asked them not to improve it.",
+      "fr": "Mangez d’abord. Ensuite, on vous racontera une journée chez {house}. J’ai demandé qu’on ne l’arrange pas."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "Under this sand the pipes have forgotten which gate feeds which pool. The water is waiting for someone to find out.",
+        "fr": "Sous ce sable, les conduites ne savent plus quelle vanne nourrit quel bassin. L’eau attend que quelqu’un le découvre."
+      },
+      "caravan": {
+        "en": "The pipe is broken today. So today the water travels by skiff, jar after jar.",
+        "fr": "Aujourd’hui, la conduite est cassée. Aujourd’hui, l’eau voyage donc en skiff, jarre après jarre."
+      },
+      "watch": {
+        "en": "Here the water goes through the pass at night, on people’s backs. Somebody keeps an eye on the loads.",
+        "fr": "Ici, l’eau passe le défilé la nuit, sur le dos des gens. Il faut quelqu’un pour regarder les charges."
+      },
+      "aqueduct": {
+        "en": "Nobody lets water into an aqueduct that has not been checked. After so many dry years the joints are shy.",
+        "fr": "On ne met pas d’eau dans un aqueduc qui n’a pas été contrôlé. Après tant d’années à sec, les joints sont timides."
+      },
+      "treaty": {
+        "en": "This gate is not stuck. Two camps cannot agree when to open it.",
+        "fr": "Cette vanne n’est pas coincée. Deux campements n’arrivent pas à décider quand l’ouvrir."
+      },
+      "storm": {
+        "en": "We had water here yesterday. Tonight the wind is taking it back, through every crack it knows.",
+        "fr": "Hier, on avait de l’eau ici. Cette nuit, le vent la reprend, par toutes les fentes qu’il connaît."
+      },
+      "heliograph": {
+        "en": "The gates along this road only open when the towers have brought the last convoy in. It is still out there.",
+        "fr": "Les vannes de cette route ne s’ouvrent que quand les tours ont ramené le dernier convoi. Il est encore dehors."
+      },
+      "mast": {
+        "en": "The water is there, twenty metres down. The pump needs wind, and the wind needs a mast.",
+        "fr": "L’eau est là, vingt mètres plus bas. La pompe a besoin de vent, et le vent a besoin d’un mât."
+      },
+      "canyon": {
+        "en": "They say it comes out of the canyon. They do not say where.",
+        "fr": "On dit qu’elle sort du canyon. On ne dit pas où."
+      },
+      "oasis": {
+        "en": "What is opened up here reaches the lowest grove in four seasons. Somebody has to think of that grove now.",
+        "fr": "Ce qu’on ouvre ici atteint le dernier bosquet dans quatre saisons. Il faut penser à lui maintenant."
+      },
+      "herald": {
+        "en": "The storm has moved the river. Five people saw it happen. Two others have to act on it tonight.",
+        "fr": "La tempête a déplacé la rivière. Cinq personnes l’ont vu. Deux autres doivent agir ce soir."
+      },
+      "crossing": {
+        "en": "The channel stops at a gap. The water can wait. The people who came to repair it cannot.",
+        "fr": "Le canal s’arrête devant un vide. L’eau peut attendre. Les gens venus le réparer, non."
+      },
+      "tales": {
+        "en": "The water passes behind this camp. Before anyone shows you where, they will want to sit with you a while.",
+        "fr": "L’eau passe derrière ce camp. Avant de vous montrer où, on voudra s’asseoir un moment avec vous."
+      },
+      "spans": {
+        "en": "The spring is up there, running into thin air. The last spans are missing.",
+        "fr": "La source est là-haut, elle coule dans le vide. Il manque les dernières travées."
+      }
+    }
+  },
+  "bell": {
+    "call": [
+      {
+        "en": "This bell is for the people at the end of the road. They have ordered it three times. I always heard a flaw in it.",
+        "fr": "Cette cloche est pour les gens du bout de la route. Ils l’ont commandée trois fois. J’y entendais toujours un défaut."
+      },
+      {
+        "en": "Now I hear nothing at all. So it is finished.",
+        "fr": "Maintenant, je n’entends plus rien. Elle est donc finie."
+      },
+      {
+        "en": "{House} has opened a site there. The job: {role}. We are going the same way, you, me and the bell.",
+        "fr": "{House} a ouvert un chantier là-bas. Le poste : {role}. On va du même côté, vous, moi et la cloche."
+      }
+    ],
+    "road": [
+      {
+        "en": "Is it ringing? It must not ring yet. Tell me if it rings.",
+        "fr": "Elle sonne ? Elle ne doit pas encore sonner. Dites-moi si elle sonne."
+      },
+      {
+        "en": "Felt outside, bronze inside. We are alike, except for the bronze.",
+        "fr": "Du feutre dehors, du bronze dedans. On se ressemble, au bronze près."
+      },
+      {
+        "en": "You can talk. I read faces. Yours is walking too fast.",
+        "fr": "Vous pouvez parler. Je lis sur les visages. Le vôtre marche trop vite."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "The town has split in two over where to hang it. At the gate, for those who arrive. Or at the spring, for those who are thirsty.",
+          "fr": "La ville s’est coupée en deux pour savoir où la pendre. À la porte, pour ceux qui arrivent. Ou à la source, pour ceux qui ont soif."
+        },
+        {
+          "en": "Nobody listens to me. I understand that, I do not hear them either. You say.",
+          "fr": "Personne ne m’écoute. Je comprends, je ne les entends pas non plus. À vous de dire."
+        }
+      ],
+      "choice": [
+        {
+          "id": "gate",
+          "say": {
+            "en": "At the gate.",
+            "fr": "À la porte."
+          }
+        },
+        {
+          "id": "spring",
+          "say": {
+            "en": "At the spring.",
+            "fr": "À la source."
+          }
+        }
+      ],
+      "answer": {
+        "en": "Then half of them will be pleased. The other half will have something to talk about.",
+        "fr": "Alors la moitié sera contente. L’autre aura un sujet de conversation."
+      }
+    },
+    "release": {
+      "en": "What is it like? No politeness.",
+      "fr": "Alors, c’est comment ? Sans politesse."
+    },
+    "supper": {
+      "en": "Sit down, all of you, both halves. {House} is going to tell a day of work, with the dull parts left in.",
+      "fr": "Asseyez-vous, tous, les deux moitiés. {House} va raconter une journée de travail, avec les moments ennuyeux."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "A bell is tuned beside full pools. Dry ones swallow the sound, I am told. Nobody knows which gate fills which.",
+        "fr": "Une cloche s’accorde au bord de bassins pleins. À sec, ils mangent le son, paraît-il. Personne ne sait quelle vanne remplit lequel."
+      },
+      "caravan": {
+        "en": "The bell rides free of charge if the skiff also does its round. The round is long. The day less so.",
+        "fr": "La cloche voyage gratis si le skiff fait aussi sa tournée. La tournée est longue. La journée, moins."
+      },
+      "watch": {
+        "en": "The bell sleeps in the pass tonight. So do other people’s loads. Somebody has to stay awake.",
+        "fr": "Cette nuit, la cloche dort dans le défilé. Les charges des autres aussi. Il faut que quelqu’un veille."
+      },
+      "aqueduct": {
+        "en": "The only bridge for such a weight is the aqueduct. It will carry a bell if its joints are sound.",
+        "fr": "Pour un poids pareil, le seul pont, c’est l’aqueduc. Il portera une cloche si ses joints sont bons."
+      },
+      "treaty": {
+        "en": "The bell has to pass between two camps. Both say yes, on conditions. The conditions have not met yet.",
+        "fr": "La cloche doit passer entre deux campements. Chacun dit oui, à ses conditions. Les conditions ne se sont pas encore rencontrées."
+      },
+      "storm": {
+        "en": "We put the bell in the old pump house, to be safe. It leaks from every wall, and felt drinks.",
+        "fr": "On a mis la cloche à l’abri dans la vieille station de pompage. Elle fuit de tous les murs, et le feutre, ça boit."
+      },
+      "heliograph": {
+        "en": "We travel with the last convoy. It is dusk, and the towers have to bring us in.",
+        "fr": "On voyage avec le dernier convoi. La nuit tombe, et ce sont les tours qui doivent nous ramener."
+      },
+      "mast": {
+        "en": "The bell has to go up the cliff. For that you need a mast, and for a mast you need four people.",
+        "fr": "La cloche doit monter la falaise. Pour cela, il faut un mât, et pour un mât, il faut quatre personnes."
+      },
+      "canyon": {
+        "en": "The cart goes round. You can go through. It is not shorter, only more beautiful.",
+        "fr": "Le chariot fait le tour. Vous pouvez couper. Ce n’est pas plus court, c’est seulement plus beau."
+      },
+      "oasis": {
+        "en": "They will lend us the big cart in spring, if there is still water in spring. That is decided here, at the wheel.",
+        "fr": "On nous prêtera le grand chariot au printemps, s’il reste de l’eau au printemps. Cela se décide ici, à la roue."
+      },
+      "herald": {
+        "en": "The pass ahead has come down. Five people were there. Until two others have word of it, no cart moves.",
+        "fr": "Le col s’est effondré, devant. Cinq personnes y étaient. Tant que deux autres ne savent rien, aucun chariot ne bouge."
+      },
+      "crossing": {
+        "en": "The bridge here holds a person. It does not hold a person and a bell.",
+        "fr": "Ici, le pont supporte une personne. Pas une personne et une cloche."
+      },
+      "tales": {
+        "en": "Nobody passes this fire with a bell without being asked in. After that, you hear other people’s stories.",
+        "fr": "Personne ne passe ce feu avec une cloche sans être invité. Ensuite, on écoute les histoires des autres."
+      },
+      "spans": {
+        "en": "The high road is broken in places. Planks, rope, beams: everything is there, except the road.",
+        "fr": "La route haute est cassée par endroits. Des planches, des cordes, des poutres : tout est là, sauf la route."
+      }
+    }
+  },
+  "missing-hour": {
+    "call": [
+      {
+        "en": "A day has twenty-four hours of water. I count twenty-three. I have been counting for eleven years.",
+        "fr": "Une journée a vingt-quatre heures d’eau. J’en compte vingt-trois. Je compte depuis onze ans."
+      },
+      {
+        "en": "At first I thought it was me. It would have been simpler.",
+        "fr": "Au début, j’ai cru que c’était moi. Cela aurait été plus simple."
+      },
+      {
+        "en": "{House} has opened a site at the last gate. The job: {role}. If the hour went anywhere, it went that way.",
+        "fr": "{House} a ouvert un chantier à la dernière vanne. Le poste : {role}. Si l’heure est allée quelque part, c’est par là."
+      }
+    ],
+    "road": [
+      {
+        "en": "I count steps too. It is not an illness, it is a habit.",
+        "fr": "Je compte aussi les pas. Ce n’est pas une maladie, c’est une habitude."
+      },
+      {
+        "en": "People say: what is one hour? I say: exactly.",
+        "fr": "On me dit : qu’est-ce que c’est, une heure ? Je réponds : justement."
+      },
+      {
+        "en": "Do not walk so fast. I am losing my numbers.",
+        "fr": "Pas si vite. Je perds mes chiffres."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "Look at the wall. A cup for every hour, and the same one is empty, every single day.",
+          "fr": "Regardez le muret. Une tasse par heure, et la même est vide, chaque jour."
+        },
+        {
+          "en": "I would like to put something next to it. After eleven years I am out of ideas. What would you put?",
+          "fr": "J’aimerais poser quelque chose à côté. Après onze ans, je n’ai plus d’idées. Vous mettriez quoi ?"
+        }
+      ],
+      "choice": [
+        {
+          "id": "question",
+          "say": {
+            "en": "A pebble.",
+            "fr": "Un caillou."
+          }
+        },
+        {
+          "id": "cup",
+          "say": {
+            "en": "A full cup.",
+            "fr": "Une tasse pleine."
+          }
+        }
+      ],
+      "answer": {
+        "en": "Written. In ink. Now it is official.",
+        "fr": "C’est noté. À l’encre. Maintenant, c’est officiel."
+      }
+    },
+    "release": {
+      "en": "It was never stolen. They kept it for whoever would arrive late. That is you.",
+      "fr": "On ne l’a jamais volée. On la gardait pour qui arriverait en retard. C’est-à-dire vous."
+    },
+    "supper": {
+      "en": "{House} will now tell a whole day, hour by hour. I will count along. Do not be offended.",
+      "fr": "{House} va raconter une journée entière, heure par heure. Je compterai en même temps. Ne le prenez pas mal."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "The hour goes into this garden and does not come out. Somewhere under the sand there is a pipe that knows.",
+        "fr": "L’heure entre dans ce jardin et n’en ressort pas. Quelque part sous le sable, une conduite sait pourquoi."
+      },
+      "caravan": {
+        "en": "The register says: all delivered, in one day. Nobody believes it. Do the round, then we shall know.",
+        "fr": "Le registre dit : tout livré, en une journée. Personne n’y croit. Faites la tournée, on verra bien."
+      },
+      "watch": {
+        "en": "The hour disappears at night, somewhere near the pass. So tonight we sit in the pass.",
+        "fr": "L’heure disparaît la nuit, quelque part vers le défilé. Alors cette nuit, on s’assoit dans le défilé."
+      },
+      "aqueduct": {
+        "en": "The register says the aqueduct was checked. It does not say what was found. So it is checked again.",
+        "fr": "Le registre dit que l’aqueduc a été contrôlé. Il ne dit pas ce qu’on a trouvé. Alors on recommence."
+      },
+      "treaty": {
+        "en": "Each camp says the other one has the hour. They have been saying it politely for thirty years.",
+        "fr": "Chaque campement dit que l’heure est chez l’autre. On se le dit poliment depuis trente ans."
+      },
+      "storm": {
+        "en": "An hour can also leak. Tonight we shall see where, and everywhere at once.",
+        "fr": "Une heure, cela peut aussi fuir. Cette nuit, on verra par où, et partout à la fois."
+      },
+      "heliograph": {
+        "en": "The towers were awake at that hour, every day. Work an evening with them. They may remember.",
+        "fr": "Les tours veillaient à cette heure-là, chaque jour. Travaillez un soir avec elles. Elles s’en souviendront peut-être."
+      },
+      "mast": {
+        "en": "The clock that measured this hour ran on wind. No mast, no clock. No clock, no hour.",
+        "fr": "L’horloge qui mesurait cette heure marchait au vent. Pas de mât, pas d’horloge. Pas d’horloge, pas d’heure."
+      },
+      "canyon": {
+        "en": "The clerk before me followed the hour into the canyon. Came back tanned, and without the hour.",
+        "fr": "La personne d’avant a suivi l’heure jusque dans le canyon. Elle est revenue bronzée, et sans l’heure."
+      },
+      "oasis": {
+        "en": "One hour up here makes four seasons down there. To see who received it, take the wheel yourself.",
+        "fr": "Une heure ici, en haut, cela fait quatre saisons en bas. Pour voir qui l’a reçue, prenez la roue."
+      },
+      "herald": {
+        "en": "Five people were on the road that night. Two others need to know about it before morning.",
+        "fr": "Cinq personnes étaient sur la route cette nuit-là. Deux autres doivent être au courant avant le matin."
+      },
+      "crossing": {
+        "en": "According to the register the hour went across here. It does not say how. The bridge is gone.",
+        "fr": "D’après le registre, l’heure est passée par ici. Il ne dit pas comment. Le pont n’existe plus."
+      },
+      "tales": {
+        "en": "Some things are in no register. People tell them here, in the evening, if there is a place by the fire.",
+        "fr": "Certaines choses ne sont dans aucun registre. On les raconte ici, le soir, s’il reste une place près du feu."
+      },
+      "spans": {
+        "en": "The last page was kept at the top, where it is dry. The way up has holes in it.",
+        "fr": "La dernière page était gardée tout en haut, au sec. Le chemin qui y monte a des trous."
+      }
+    }
+  },
+  "long-table": {
+    "call": [
+      {
+        "en": "There is a table under the desert. A water table, they call it. I would like to have it upstairs.",
+        "fr": "Il y a une nappe sous le désert. D’eau, à ce qu’on dit. J’aimerais la remettre sur la table."
+      },
+      {
+        "en": "{House} has opened a site at the end of the road. The job: {role}. They have a basin, and no one to eat with.",
+        "fr": "{House} a ouvert un chantier au bout de la route. Le poste : {role}. Il y a un bassin, et personne avec qui manger."
+      },
+      {
+        "en": "We need planks, benches, people and water. I already have the salt.",
+        "fr": "Il nous faut des planches, des bancs, des gens et de l’eau. J’ai déjà le sel."
+      }
+    ],
+    "road": [
+      {
+        "en": "Twelve places. Or thirteen. I always lay one too many.",
+        "fr": "Douze couverts. Ou treize. J’en mets toujours un de trop."
+      },
+      {
+        "en": "A table is a bridge for food.",
+        "fr": "Une table, c’est un pont pour les plats."
+      },
+      {
+        "en": "You carry that plank as if it were a relative.",
+        "fr": "Vous portez cette planche comme quelqu’un de la famille."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "Someone is not coming. We do not take the chair away. People change their minds, chairs do not.",
+          "fr": "Quelqu’un ne viendra pas. On n’enlève pas la chaise. Les gens changent d’avis, les chaises, non."
+        },
+        {
+          "en": "Where do we put it, the empty one?",
+          "fr": "On la met où, la chaise vide ?"
+        }
+      ],
+      "choice": [
+        {
+          "id": "end",
+          "say": {
+            "en": "At the end, facing the road.",
+            "fr": "Au bout, face à la route."
+          }
+        },
+        {
+          "id": "middle",
+          "say": {
+            "en": "In the middle, among the others.",
+            "fr": "Au milieu, entre les autres."
+          }
+        }
+      ],
+      "answer": {
+        "en": "There, then. I will lay a plate all the same.",
+        "fr": "Là, donc. Je mets quand même une assiette."
+      }
+    },
+    "release": {
+      "en": "Do not reach. It is coming to you.",
+      "fr": "Ne tendez pas le bras. Cela vient à vous."
+    },
+    "supper": {
+      "en": "{House} pays for the soup, so {house} gets to speak. An ordinary day. Start with the morning.",
+      "fr": "{House} offre la soupe, alors {house} a la parole. Une journée ordinaire. Commencez par le matin."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "No water, no soup. The garden below has water, and nobody knows which gate gives it.",
+        "fr": "Pas d’eau, pas de soupe. En bas, le jardin a de l’eau, et personne ne sait quelle vanne la donne."
+      },
+      "caravan": {
+        "en": "Everybody is bringing something. Nobody is bringing it here. It has to be fetched, in one day.",
+        "fr": "Chacun apporte quelque chose. Personne ne l’apporte ici. Il faut aller le chercher, en une journée."
+      },
+      "watch": {
+        "en": "The guests are coming through the pass tonight, with their loads. So is everyone else.",
+        "fr": "Cette nuit, les invités passent le défilé, avec leurs charges. Tous les autres aussi."
+      },
+      "aqueduct": {
+        "en": "We are putting the table under the aqueduct, in the shade. First we would like to be sure that it stays up.",
+        "fr": "On met la table sous l’aqueduc, à l’ombre. Avant, on aimerait être sûrs qu’il reste en haut."
+      },
+      "treaty": {
+        "en": "Two camps are invited. For years they have not shared a gate, let alone a table.",
+        "fr": "Deux campements sont invités. Depuis des années, ils ne partagent plus une vanne, alors une table."
+      },
+      "storm": {
+        "en": "The kitchen is in the old pump house. The old pump house has chosen tonight to leak.",
+        "fr": "La cuisine est dans la vieille station de pompage. La vieille station a choisi cette nuit pour fuir."
+      },
+      "heliograph": {
+        "en": "The guests from the far side travel in convoy, and they are late. The towers bring them in.",
+        "fr": "Les invités d’en face voyagent en convoi, et ils ont du retard. Ce sont les tours qui les ramènent."
+      },
+      "mast": {
+        "en": "For bread you need flour, for flour a mill, for a mill the wind, for the wind a mast.",
+        "fr": "Pour le pain, il faut la farine, pour la farine, le moulin, pour le moulin, le vent, pour le vent, un mât."
+      },
+      "canyon": {
+        "en": "Wild thyme grows in the canyon. We can do without. You may not want to.",
+        "fr": "Le thym sauvage pousse dans le canyon. On peut s’en passer. Vous, peut-être pas."
+      },
+      "oasis": {
+        "en": "A table this long needs a harvest. A harvest needs water at the right step, for four seasons.",
+        "fr": "Une table pareille demande une récolte. Une récolte demande de l’eau à la bonne marche, pendant quatre saisons."
+      },
+      "herald": {
+        "en": "The storm caught our guests. Five people saw them. Somebody has to send help, and somebody has to make beds.",
+        "fr": "La tempête a surpris nos invités. Cinq personnes les ont vus. Il faut envoyer de l’aide, et préparer des lits."
+      },
+      "crossing": {
+        "en": "The kitchen is on the other side. So are the pots.",
+        "fr": "La cuisine est de l’autre côté. Les marmites aussi."
+      },
+      "tales": {
+        "en": "Half of the guests are already here, around a fire. They would like to know who is inviting them.",
+        "fr": "La moitié des invités est déjà là, autour d’un feu. On aimerait savoir qui invite."
+      },
+      "spans": {
+        "en": "The last bench is up there, by the spring. They say the view makes people eat slowly.",
+        "fr": "Le dernier banc est là-haut, près de la source. Il paraît que la vue fait manger lentement."
+      }
+    }
+  },
+  "before-wind": {
+    "call": [
+      {
+        "en": "The wind is two days away. It is polite, it always sends a little dust ahead.",
+        "fr": "Le vent est à deux jours. Il est poli, il envoie toujours un peu de poussière avant."
+      },
+      {
+        "en": "{House} has opened a site at the end of the road. The job: {role}. We would like it to be there afterwards.",
+        "fr": "{House} a ouvert un chantier au bout de la route. Le poste : {role}. On aimerait qu’il soit encore là après."
+      },
+      {
+        "en": "You have time. So does the wind. That is what worries me.",
+        "fr": "Vous avez le temps. Le vent aussi. C’est ce qui m’inquiète."
+      }
+    ],
+    "road": [
+      {
+        "en": "I close things. It is a small talent, but it is always welcome.",
+        "fr": "Je ferme des choses. C’est un petit talent, mais il est toujours le bienvenu."
+      },
+      {
+        "en": "That cloud over there is not a cloud.",
+        "fr": "Ce nuage, là-bas, ce n’est pas un nuage."
+      },
+      {
+        "en": "I leave one window open every time. Otherwise the wind gets offended.",
+        "fr": "Je laisse toujours une fenêtre ouverte. Sinon, le vent se vexe."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "Somebody may still be out there. We leave one lamp on. There is oil for one.",
+          "fr": "Il y a peut-être encore quelqu’un dehors. On laisse une lampe. Il y a de l’huile pour une."
+        },
+        {
+          "en": "At the door, or on the roof?",
+          "fr": "À la porte, ou sur le toit ?"
+        }
+      ],
+      "choice": [
+        {
+          "id": "door",
+          "say": {
+            "en": "At the door.",
+            "fr": "À la porte."
+          }
+        },
+        {
+          "id": "roof",
+          "say": {
+            "en": "On the roof.",
+            "fr": "Sur le toit."
+          }
+        }
+      ],
+      "answer": {
+        "en": "Done. Now we are the lighthouse. Drink something.",
+        "fr": "C’est fait. Maintenant, c’est nous le phare. Buvez quelque chose."
+      }
+    },
+    "release": {
+      "en": "It took the road and left us a door.",
+      "fr": "Il a pris la route et il nous a laissé une porte."
+    },
+    "supper": {
+      "en": "Everything is standing. So we can sit. {House}, tell us about a normal day. One without wind.",
+      "fr": "Tout est debout. Alors on peut s’asseoir. {House}, racontez-nous une journée normale. Sans vent."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "If these pools stand right when the sand comes, the valley can drink. Nobody remembers which gate does what.",
+        "fr": "Si ces bassins sont au bon niveau quand le sable arrive, la vallée boira. Plus personne ne sait quelle vanne fait quoi."
+      },
+      "caravan": {
+        "en": "There are doors to knock on, one skiff, one day. After that, the sand does the knocking.",
+        "fr": "Il y a des portes où frapper, un skiff, une journée. Après, c’est le sable qui frappe."
+      },
+      "watch": {
+        "en": "Before the wind everyone hurries through the pass, with everything they can carry. Somebody has to look at the loads.",
+        "fr": "Avant le vent, tout le monde passe le défilé, avec tout ce qu’on peut porter. Il faut quelqu’un pour regarder les charges."
+      },
+      "aqueduct": {
+        "en": "A loose joint survives a breeze. What is coming is not a breeze.",
+        "fr": "Un joint qui bâille supporte une brise. Ce qui arrive n’est pas une brise."
+      },
+      "treaty": {
+        "en": "One shelter, two camps. They would like to settle the matter of the gate first. They have chosen their moment.",
+        "fr": "Un abri, deux campements. On voudrait d’abord régler l’affaire de la vanne. Le moment est bien choisi."
+      },
+      "storm": {
+        "en": "Too late to close anything here. It has arrived. Now we hold what we can.",
+        "fr": "Ici, trop tard pour fermer. Il est là. Maintenant, on tient ce qu’on peut."
+      },
+      "heliograph": {
+        "en": "One last convoy is still on the road. The towers have it in sight, each from its own side.",
+        "fr": "Un dernier convoi est encore sur la route. Les tours l’ont en vue, chacune de son côté."
+      },
+      "mast": {
+        "en": "If the mast is up in time, the wind will pump for us. If not, it will only blow.",
+        "fr": "Si le mât est debout à temps, le vent pompera pour nous. Sinon, il ne fera que souffler."
+      },
+      "canyon": {
+        "en": "The canyon is the one place the wind does not find. Nor do most people.",
+        "fr": "Le canyon est le seul endroit que le vent ne trouve pas. La plupart des gens non plus."
+      },
+      "oasis": {
+        "en": "The sand will close the upper channels for a long time. The steps have to live on what is sent down now.",
+        "fr": "Le sable fermera les canaux d’en haut pour longtemps. Les marches vivront de ce qu’on envoie maintenant."
+      },
+      "herald": {
+        "en": "The first sand has cut the pass. Five people saw it. The two who decide were not there.",
+        "fr": "Le premier sable a coupé le col. Cinq personnes l’ont vu. Les deux qui décident n’y étaient pas."
+      },
+      "crossing": {
+        "en": "These people have to be on the other side before the wind. The wind does not mind how.",
+        "fr": "Ces gens doivent être de l’autre côté avant le vent. Au vent, la manière est égale."
+      },
+      "tales": {
+        "en": "Tonight the wind keeps everyone by the fire. So people talk.",
+        "fr": "Ce soir, le vent garde tout le monde près du feu. Alors on parle."
+      },
+      "spans": {
+        "en": "Up there the wind arrives first. What is mended today will be standing tomorrow. Perhaps.",
+        "fr": "Là-haut, le vent arrive en premier. Ce qu’on répare aujourd’hui tiendra demain. Peut-être."
+      }
+    }
+  },
+  "handover": {
+    "call": [
+      {
+        "en": "Forty years I have been sending the water off. I have never seen it arrive.",
+        "fr": "Quarante ans que je la fais partir. Je ne l’ai jamais vue arriver."
+      },
+      {
+        "en": "{House} takes over the end of the round. The job: {role}. Candle takes over the rest. I take over a chair.",
+        "fr": "{House} reprend le bout de la tournée. Le poste : {role}. Bougie reprend le reste. Moi, je reprends une chaise."
+      },
+      {
+        "en": "One last round, then. Come along, that makes three opinions on the way.",
+        "fr": "Un dernier tour, donc. Venez, cela fera trois avis sur le chemin."
+      }
+    ],
+    "road": [
+      {
+        "en": "He says it is this way. It is always this way when he says it.",
+        "fr": "D’après Loquet, c’est par là. Quand Loquet le dit, c’est toujours par là."
+      },
+      {
+        "en": "I am not giving advice. I am only breathing loudly.",
+        "fr": "Je ne donne pas de conseils. Je respire fort, c’est tout."
+      },
+      {
+        "en": "That stone was not there. No. It was. I was not there.",
+        "fr": "Cette pierre n’était pas là. Si. C’est moi qui n’étais pas là."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "He thinks I am not listening. I am. I will keep one of his habits. Only one.",
+          "fr": "Loquet croit que je n’écoute pas. J’écoute. Je vais garder une de ses habitudes. Une seule."
+        },
+        {
+          "en": "He greets every gate. And he always takes the long way round. Which one?",
+          "fr": "Il y a le bonjour à chaque vanne. Et il y a le détour, toujours. Laquelle ?"
+        }
+      ],
+      "choice": [
+        {
+          "id": "greeting",
+          "say": {
+            "en": "The greeting.",
+            "fr": "Le bonjour."
+          }
+        },
+        {
+          "id": "detour",
+          "say": {
+            "en": "The long way round.",
+            "fr": "Le détour."
+          }
+        }
+      ],
+      "answer": {
+        "en": "I thought so too. Do not tell him.",
+        "fr": "C’est aussi mon avis. Ne le lui dites pas."
+      }
+    },
+    "release": {
+      "en": "So this is where you go.",
+      "fr": "C’est donc là que tu vas."
+    },
+    "supper": {
+      "en": "Now {house} tells a day at the site. I will not comment. I am retired.",
+      "fr": "Maintenant, {house} raconte une journée au chantier. Je ne dirai rien. Je suis à la retraite."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "I have kept these gates in good order by never touching them. Candle asks what they are for. Fair question.",
+        "fr": "J’ai gardé ces vannes en bon état en n’y touchant jamais. Bougie demande à quoi elles servent. Bonne question."
+      },
+      "caravan": {
+        "en": "This round takes one day. I did it from memory, and my memory is staying at home.",
+        "fr": "Cette tournée prend une journée. Je la faisais de mémoire, et ma mémoire reste à la maison."
+      },
+      "watch": {
+        "en": "The last night watch before I hand over. I would like to sleep through one. Would you?",
+        "fr": "La dernière garde de nuit avant la relève. J’aimerais en dormir une. Vous la prendriez ?"
+      },
+      "aqueduct": {
+        "en": "I sign that it is in good order, and then it is no longer mine. I would like to sign something true.",
+        "fr": "Je signe qu’il est en bon état, et il n’est plus à moi. J’aimerais signer quelque chose de vrai."
+      },
+      "treaty": {
+        "en": "These two camps agreed with me because I was old. Candle will need a better reason.",
+        "fr": "Ces deux campements étaient d’accord avec moi parce que j’étais vieux. Bougie aura besoin d’une meilleure raison."
+      },
+      "storm": {
+        "en": "Everything I have patched in forty years is opening tonight. It is almost a family gathering.",
+        "fr": "Tout ce que j’ai rafistolé en quarante ans s’ouvre cette nuit. On dirait une fête de famille."
+      },
+      "heliograph": {
+        "en": "The towers know my way of signalling. They have a convoy out there, and now they have you.",
+        "fr": "Les tours connaissent ma façon de signaler. Il y a un convoi dehors, et maintenant, elles vous ont, vous."
+      },
+      "mast": {
+        "en": "I always raised it with the same four people. They have retired too. These four are new, and so are you.",
+        "fr": "Je l’ai toujours dressé avec les quatre mêmes. Eux aussi sont à la retraite. Ces quatre-là sont nouveaux, et vous aussi."
+      },
+      "canyon": {
+        "en": "This is where I went when the round was done. It is on no list. I am only telling you.",
+        "fr": "C’est ici que j’allais, la tournée finie. Ce n’est sur aucune liste. Je vous le dis, c’est tout."
+      },
+      "oasis": {
+        "en": "What I open in one year, others harvest in the next. This time it really is others.",
+        "fr": "Ce que j’ouvre une année, d’autres le récoltent la suivante. Cette fois, ce sont vraiment d’autres."
+      },
+      "herald": {
+        "en": "The pass comes down, and it is my last day. Five people want to tell me about it. Say that I have left.",
+        "fr": "Le col s’effondre, et c’est mon dernier jour. Cinq personnes veulent me raconter. Dites-leur que je suis parti."
+      },
+      "crossing": {
+        "en": "I always took the bridge. The bridge has retired before me.",
+        "fr": "Je prenais toujours le pont. Le pont est parti à la retraite avant moi."
+      },
+      "tales": {
+        "en": "Every round ended here, by this fire. It is the part of the work that nobody wrote down.",
+        "fr": "Toutes les tournées finissaient ici, près de ce feu. C’est la partie du travail que personne n’a écrite."
+      },
+      "spans": {
+        "en": "At fifty I stopped going up there. The spring has not noticed.",
+        "fr": "À cinquante ans, j’ai cessé de monter là-haut. La source ne s’en est pas aperçue."
+      }
+    }
+  },
+  "barge": {
+    "call": [
+      {
+        "en": "We are pulling a boat to the sea. There is no sea any more. We are aware of it.",
+        "fr": "On tire un bateau jusqu’à la mer. Il n’y a plus de mer. On est au courant."
+      },
+      {
+        "en": "{House} has opened a site at the last mooring. The job: {role}. It is on our way. At this speed, everything is.",
+        "fr": "{House} a ouvert un chantier au dernier quai. Le poste : {role}. C’est sur notre route. À cette vitesse, tout est sur notre route."
+      },
+      {
+        "en": "Take the rope if you like. It is not an obligation. It is a rope.",
+        "fr": "Prenez la corde, si le cœur vous en dit. Ce n’est pas une obligation. C’est une corde."
+      }
+    ],
+    "road": [
+      {
+        "en": "My grandfather pulled this rope. It is not the same rope. It is not the same boat either.",
+        "fr": "Mon grand-père tirait déjà cette corde. Ce n’est plus la même corde. Ni le même bateau, d’ailleurs."
+      },
+      {
+        "en": "On board: one stove, one anchor, one piano. No pianist yet.",
+        "fr": "À bord : un poêle, une ancre, un piano. Pas encore de pianiste."
+      },
+      {
+        "en": "Three metres since this morning. We are ahead.",
+        "fr": "Trois mètres depuis ce matin. On est en avance."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "One thing has to stay behind. We have been discussing it since my father.",
+          "fr": "Il faut laisser une chose. On en discute depuis mon père."
+        },
+        {
+          "en": "The anchor or the piano. You are new here, you have no memories of either.",
+          "fr": "L’ancre ou le piano. Vous arrivez, vous n’avez de souvenirs avec aucun des deux."
+        }
+      ],
+      "choice": [
+        {
+          "id": "anchor",
+          "say": {
+            "en": "The anchor stays here.",
+            "fr": "L’ancre reste ici."
+          }
+        },
+        {
+          "id": "piano",
+          "say": {
+            "en": "The piano stays here.",
+            "fr": "Le piano reste ici."
+          }
+        }
+      ],
+      "answer": {
+        "en": "There. It took sixty years, and then a minute.",
+        "fr": "Voilà. Cela a pris soixante ans, et puis une minute."
+      }
+    },
+    "release": {
+      "en": "Nobody is pulling. Look. Nobody.",
+      "fr": "Personne ne tire. Regardez. Personne."
+    },
+    "supper": {
+      "en": "We eat on board. It moves a little, one gets used to it. {House}, tell us what a day looks like at your place.",
+      "fr": "On mange à bord. Cela bouge un peu, on s’habitue. {House}, racontez-nous à quoi ressemble une journée chez vous."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "There is a flight of locks here. A lock is a pool that moves boats. It used to have a manual.",
+        "fr": "Ici, un escalier d’écluses. Une écluse, c’est un bassin qui déplace des bateaux. Il y avait un mode d’emploi."
+      },
+      "caravan": {
+        "en": "What is on board has to reach its owners before we go on. One skiff, one day.",
+        "fr": "Ce qui est à bord doit rejoindre ses propriétaires avant qu’on reparte. Un skiff, une journée."
+      },
+      "watch": {
+        "en": "Tonight we moor in the pass. Things disappear from boats. Boats too, now and then.",
+        "fr": "Cette nuit, on s’amarre dans le défilé. Des choses disparaissent des bateaux. Des bateaux aussi, à l’occasion."
+      },
+      "aqueduct": {
+        "en": "Here the canal crosses the valley on arches. A barge is heavy. We would like some news of the joints.",
+        "fr": "Ici, le canal traverse la vallée sur des arches. Une barque, c’est lourd. On aimerait des nouvelles des joints."
+      },
+      "treaty": {
+        "en": "The canal runs between two camps. Each owns half of the water, and a barge needs both halves.",
+        "fr": "Le canal passe entre deux campements. Chacun a la moitié de l’eau, et une barque a besoin des deux moitiés."
+      },
+      "storm": {
+        "en": "The dock is leaking on all sides. We are in favour of water, but under the boat.",
+        "fr": "Le bassin fuit de tous les côtés. On est pour l’eau, en général, mais sous le bateau."
+      },
+      "heliograph": {
+        "en": "A convoy crosses the towpath at dusk. Until the towers have brought it in, nobody pulls anything.",
+        "fr": "Un convoi traverse le halage au crépuscule. Tant que les tours ne l’ont pas ramené, personne ne tire rien."
+      },
+      "mast": {
+        "en": "With a mast we could sail. We have been saying so for three generations. Today there are four of us.",
+        "fr": "Avec un mât, on irait à la voile. On le dit depuis trois générations. Aujourd’hui, on est quatre."
+      },
+      "canyon": {
+        "en": "The barge is waiting for the wind. You do not have to. The canyon is just there.",
+        "fr": "La barque attend le vent. Vous, rien ne vous y oblige. Le canyon est juste là."
+      },
+      "oasis": {
+        "en": "The canal fills from these steps, and takes its time. What is let through now lifts the boat next year.",
+        "fr": "Le canal se remplit par ces marches, et prend son temps. Ce qui passe maintenant soulèvera le bateau l’an prochain."
+      },
+      "herald": {
+        "en": "The canal has broken upstream. Five people come from there. Two crews are waiting for word.",
+        "fr": "Le canal s’est rompu en amont. Cinq personnes en arrivent. Deux équipes attendent des nouvelles."
+      },
+      "crossing": {
+        "en": "The towpath stops at a gap. The boat can wait on its rollers. The people who pull it cannot.",
+        "fr": "Le halage s’arrête devant un vide. Le bateau peut attendre sur ses rouleaux. Les gens qui le tirent, non."
+      },
+      "tales": {
+        "en": "At the evening halt people tell what has happened along the rope. It is a long rope.",
+        "fr": "À la halte du soir, on raconte ce qui est arrivé le long de la corde. C’est une longue corde."
+      },
+      "spans": {
+        "en": "The towline has to pass up there. The posts are standing. Between them there is mostly air.",
+        "fr": "La corde doit passer là-haut. Les poteaux sont debout. Entre eux, il y a surtout de l’air."
+      }
+    }
+  },
+  "blank-map": {
+    "call": [
+      {
+        "en": "My map has a hole in the middle. I have spent my life folding it round the hole.",
+        "fr": "Ma carte a un trou au milieu. J’ai passé ma vie à la plier autour."
+      },
+      {
+        "en": "{House} has opened a site right at the edge of it. The job: {role}.",
+        "fr": "{House} a ouvert un chantier juste au bord. Le poste : {role}."
+      },
+      {
+        "en": "I know the way as far as the edge. After that you know as much as I do.",
+        "fr": "Je connais le chemin jusqu’au bord. Ensuite, vous en savez autant que moi."
+      }
+    ],
+    "road": [
+      {
+        "en": "We are not lost. We are between two folds.",
+        "fr": "On n’est pas perdus. On est entre deux plis."
+      },
+      {
+        "en": "On old maps they drew monsters here. I would have liked a monster. It is company.",
+        "fr": "Sur les vieilles cartes, on dessinait des monstres. J’aurais aimé un monstre. Cela tient compagnie."
+      },
+      {
+        "en": "White is not empty. White is polite.",
+        "fr": "Blanc, ce n’est pas vide. C’est poli."
+      }
+    ],
+    "turn": {
+      "lines": [
+        {
+          "en": "We go in tomorrow. I would like to draw something in the corner first. So that it is not completely white.",
+          "fr": "Demain, on entre. J’aimerais d’abord dessiner quelque chose dans le coin. Pour que ce ne soit pas tout blanc."
+        },
+        {
+          "en": "A fish or a chair. I can only draw those two.",
+          "fr": "Un poisson ou une chaise. Je ne sais dessiner que ça."
+        }
+      ],
+      "choice": [
+        {
+          "id": "fish",
+          "say": {
+            "en": "A fish.",
+            "fr": "Un poisson."
+          }
+        },
+        {
+          "id": "chair",
+          "say": {
+            "en": "A chair.",
+            "fr": "Une chaise."
+          }
+        }
+      ],
+      "answer": {
+        "en": "It looks like both. Good, that covers everything.",
+        "fr": "On dirait les deux. Bien, on a tout prévu."
+      }
+    },
+    "release": {
+      "en": "It needs a name. Something short, I have no room.",
+      "fr": "Il lui faut un nom. Quelque chose de court, je n’ai pas de place."
+    },
+    "supper": {
+      "en": "{House} knows the place already. An ordinary day here, please. I will draw it in.",
+      "fr": "{House} connaît déjà l’endroit. Une journée ordinaire ici, s’il vous plaît. Je la dessine."
+    },
+    "reasons": {
+      "cistern": {
+        "en": "The map shows a garden here, and not a single pipe. Whoever drew it did not dig.",
+        "fr": "La carte montre un jardin, et pas une seule conduite. On l’a dessinée sans creuser."
+      },
+      "caravan": {
+        "en": "The distances on this map are guesses. After a day of deliveries we shall know more.",
+        "fr": "Sur cette carte, les distances sont des suppositions. Après une journée de livraisons, on en saura plus."
+      },
+      "watch": {
+        "en": "Here the map says: narrow, do not sleep. It is the only advice on the whole sheet.",
+        "fr": "Ici, la carte dit : étroit, ne pas dormir. C’est le seul conseil de toute la feuille."
+      },
+      "aqueduct": {
+        "en": "On the map the aqueduct is one straight line. We are here to ask the stones.",
+        "fr": "Sur la carte, l’aqueduc est un trait bien droit. On vient demander aux pierres."
+      },
+      "treaty": {
+        "en": "The border is drawn twice, in two colours. Each camp has kept its pencil.",
+        "fr": "La frontière est dessinée deux fois, en deux couleurs. Chaque campement a gardé son crayon."
+      },
+      "storm": {
+        "en": "The map says: pump house, in good condition. The map is from before tonight.",
+        "fr": "La carte dit : station de pompage, en bon état. La carte date d’avant cette nuit."
+      },
+      "heliograph": {
+        "en": "From each tower one sees a corner of the white patch. There is a convoy in it.",
+        "fr": "De chaque tour, on voit un coin du blanc. Il y a un convoi dedans."
+      },
+      "mast": {
+        "en": "One sees further from a mast. This one is lying down.",
+        "fr": "D’un mât, on voit plus loin. Celui-ci est couché."
+      },
+      "canyon": {
+        "en": "Here there is only a beautiful blue line that leads nowhere. Follow it, if you like.",
+        "fr": "Ici, il n’y a qu’un beau trait bleu qui ne mène nulle part. Suivez-le, si le cœur vous en dit."
+      },
+      "oasis": {
+        "en": "On the map the steps are green. They were. It takes four seasons before the map is right again.",
+        "fr": "Sur la carte, les marches sont vertes. Elles l’étaient. Il faut quatre saisons pour que la carte ait raison."
+      },
+      "herald": {
+        "en": "The storm has changed the map again. Five people saw it. Two others are leaving tonight, with the old one.",
+        "fr": "La tempête a encore changé la carte. Cinq personnes l’ont vu. Deux autres partent ce soir, avec l’ancienne."
+      },
+      "crossing": {
+        "en": "On the map the road goes on. The ground does not.",
+        "fr": "Sur la carte, la route continue. Le sol, non."
+      },
+      "tales": {
+        "en": "This fire is on every map, and never in the same place. Sit down, they will tell you where you are.",
+        "fr": "Ce feu est sur toutes les cartes, jamais au même endroit. Asseyez-vous, on vous dira où vous êtes."
+      },
+      "spans": {
+        "en": "The map ends up there, at the spring. The path ends a little earlier.",
+        "fr": "La carte s’arrête là-haut, à la source. Le chemin, un peu avant."
+      }
+    }
+  }
+}

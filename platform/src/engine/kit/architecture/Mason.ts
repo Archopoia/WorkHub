@@ -148,7 +148,7 @@ export class Mason {
   }
 
   /** Blocks an upright box, given by half extents. */
-  crate(x: number, z: number, half: readonly [number, number], top: number, extra: Pick<LocalSolid, 'bottom' | 'walkable' | 'yaw'> = {}): void {
+  crate(x: number, z: number, half: readonly [number, number], top: number, extra: Pick<LocalSolid, 'bottom' | 'walkable' | 'yaw' | 'relief'> = {}): void {
     this.solids.push({ x, z, half, top, ...extra })
   }
 

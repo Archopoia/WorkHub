@@ -8,6 +8,9 @@ import { Glider, Mount, type MountLook } from './Mount'
 import { Mover, wrap, type MoveIntent } from './Mover'
 import { freeHands, goesBackwards, PLAYER, stepInto, type HandsOn, type Stance, type Worker } from './stance'
 
+/** How deep a loaded skiff lies in the water, metres. */
+const DRAUGHT = 0.16
+
 export interface PlayerLook {
   figure: FigureLook
   mount: MountLook
@@ -29,12 +32,18 @@ export class Player implements Worker {
   busy: HandsOn | null = null
   /** What idle hands do: reach towards something that could be used. */
   cue: HandsOn | null = null
+  /** They sit on something this high, metres; the next step makes them get up. */
+  seated: number | null = null
+  /** Depth of the water at a point, metres. The skiff floats on it; feet stand on the ground below. */
+  water: (x: number, z: number) => number = () => 0
   private glider: Glider
   private readonly before = new THREE.Vector3()
   private yawBefore = 0
   private yawRate = 0
   private landed = 0
   private rideHeight = 0
+  /** How far water lifts the skiff. */
+  private afloat = 0
   /** Height still to be climbed by the drawn body after a step. */
   private stair = 0
   private time = 0
@@ -94,8 +103,10 @@ export class Player implements Worker {
     this.before.copy(m.position)
     this.yawBefore = m.yaw
     const wasOnFoot = m.mode === 'foot' && m.grounded
+    if (this.hold || !wasOnFoot || intent.jump || Math.hypot(intent.x, intent.z) > 0.2) this.seated = null
     if (this.hold) this.workAt(this.hold, dt)
-    else m.step(intent, dt)
+    else if (this.seated === null) m.step(intent, dt)
+    else m.velocity.set(0, 0, 0)
     // A step up or down is climbed over a moment instead of in one frame.
     const rise = m.position.y - this.before.y
     if (wasOnFoot && m.mode === 'foot' && m.grounded && Math.abs(rise) > 0.09 && Math.abs(rise) < 0.7) {
@@ -122,13 +133,16 @@ export class Player implements Worker {
     const skiffing = m.mode === 'skiff'
     this.shown.lerpVectors(this.before, m.position, alpha)
     this.stair *= Math.exp(-13 * dt)
-    this.shown.y += this.stair
+    const lifted = skiffing ? Math.max(0, this.water(this.shown.x, this.shown.z) - DRAUGHT) : 0
+    this.afloat += (lifted - this.afloat) * (1 - Math.exp(-5 * dt))
+    this.shown.y += this.stair + this.afloat
     this.shownYaw = wrap(this.yawBefore + wrap(m.yaw - this.yawBefore) * alpha)
     if (skiffing) this.normal.lerp(m.normal, 1 - Math.exp(-12 * dt)).normalize()
     else this.normal.set(0, 1, 0)
     this.rideHeight = lerp(this.rideHeight, skiffing ? this.mount.deck : 0, 1 - Math.exp(-14 * dt))
     const f = this.figure
-    f.motion.mode = skiffing ? 'skiff' : m.mode === 'foot' ? 'ground' : m.mode
+    f.motion.mode = skiffing ? 'skiff' : m.mode !== 'foot' ? m.mode : this.seated === null ? 'ground' : 'sit'
+    f.motion.seat = this.seated ?? 0
     f.motion.speed = m.speed
     f.motion.velocity.copy(m.velocity)
     f.motion.back = goesBackwards(m.velocity, m.yaw)

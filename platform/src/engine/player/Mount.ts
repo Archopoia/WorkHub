@@ -24,6 +24,8 @@ export class Mount {
   readonly object = new THREE.Group()
   /** Height of the deck above the sand. */
   deck = 0.42
+  /** Where somebody who comes along sits: at the very back, legs over the edge, looking at the land that is left behind. */
+  readonly seat = new THREE.Object3D()
   private readonly body = new THREE.Group()
   private readonly wings: THREE.Object3D[] = []
   private sail: THREE.Object3D | null = null
@@ -39,6 +41,9 @@ export class Mount {
     else if (look.style === 'board') this.buildBoard()
     else this.buildSkiff()
     shadows(this.object)
+    this.seat.position.set(0, this.deck - 0.36, 1.02)
+    this.seat.rotation.y = Math.PI
+    this.body.add(this.seat)
   }
 
   /** `present` unfolds or folds the mount; the rest only bends its pose. */

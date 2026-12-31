@@ -8,6 +8,7 @@ export { hourglass, scales, spyglass, tokenPile, type Hourglass, type Scales, ty
 export { birdcage, letterCase, lostBag, plantPot, waterskin, wreckedSkiff } from './keepsakes'
 export { stall, type StallOptions } from './stall'
 export { banner, bunting, kite, type BannerOptions, type BuntingOptions } from './standards'
+export { pennant, threshold, type PennantOptions, type Threshold } from './threshold'
 export { awning, tent, type AwningOptions, type TentOptions, type TentStyle } from './tents'
 export { pick, spade, toolRack } from './tools'
 export { cart, wagon, type CartLoad, type CartOptions } from './wheels'
