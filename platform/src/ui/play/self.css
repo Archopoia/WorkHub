@@ -1,0 +1,138 @@
+/* One's own skills: the compass on a wash of thinned white, like everything that is written in the world. */
+.self {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  background: radial-gradient(ellipse at center, rgb(255 253 248 / 0.95) 45%, rgb(255 253 248 / 0.7) 72%, rgb(255 253 248 / 0) 100%);
+  color: var(--ink);
+  outline: none;
+  animation: bleed 0.55s ease-out both;
+}
+
+.self::backdrop {
+  background: none;
+}
+
+.self-in {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3) var(--space-5);
+  max-width: 78rem;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--space-6) var(--margin) var(--space-5);
+  align-content: center;
+}
+
+.self .k-compass {
+  width: 100%;
+}
+
+.self .k-compass > svg,
+.self .k-compass > svg[data-roomy='true'] {
+  max-height: 60vh;
+}
+
+.self-in > p {
+  max-width: 44rem;
+  margin: 0;
+  text-align: center;
+}
+
+.self-in > button {
+  order: 1;
+  padding: 8px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.self-in > button:focus-visible {
+  border-radius: 14px;
+  outline: none;
+  box-shadow: 0 0 12px 6px rgb(255 214 120 / 0.8);
+}
+
+.self .key {
+  border: 0;
+  background: #fffdf8;
+  box-shadow: 0 0 5px 3px rgb(255 253 248 / 0.8), 0 2px 7px 3px rgb(29 24 38 / 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .self {
+    animation: none;
+  }
+}
+
+/* Here the wheel speaks for itself; its key and its table stand on the page outside the world. */
+.self .k-compass-words > ul,
+.self .k-compass > details {
+  display: none;
+}
+
+.self .k-compass-words {
+  display: block;
+  text-align: center;
+}
+
+.self-last {
+  max-width: 56rem;
+  text-align: center;
+}
+
+.self-last h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--type-lead);
+}
+
+.self-last dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.self-last div {
+  flex: 1 1 15rem;
+  max-width: 24rem;
+}
+
+.self-last dt {
+  font-weight: 700;
+}
+
+.self-last dd {
+  margin: 0;
+}
+
+@media (min-width: 60rem) {
+  .self-in {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+  }
+
+  .self-in > button {
+    grid-column: 1 / -1;
+  }
+
+  .self-last {
+    text-align: left;
+  }
+
+  .self-last dl {
+    flex-direction: column;
+  }
+
+  .self-last div {
+    flex: none;
+  }
+}

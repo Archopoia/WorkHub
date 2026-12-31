@@ -25,6 +25,8 @@ export interface RealmOptions {
   sound?: GameSound
   /** Somebody who waits for a House has been beckoned: its job is to be shown. */
   onJob?: OnJob
+  /** Somebody bends over the pool in the middle of the square, to see themselves. */
+  onPool?(): void
   /** The job somebody came for; whoever offers it stands in front. */
   sought?: string | null
   /** Keeps the last picture readable, for screenshots. */
@@ -62,11 +64,13 @@ export class Realm {
   private readonly quiet = new Set<Quiet>()
   private readonly camps = new Map<string, Camp>()
   private readonly onJob: OnJob
+  private readonly onPool: () => void
   private readonly sought: string | null
 
-  constructor({ canvas, baked, chart, look, sound, onJob = () => {}, sought = null, keepPicture = false }: RealmOptions) {
+  constructor({ canvas, baked, chart, look, sound, onJob = () => {}, onPool = () => {}, sought = null, keepPicture = false }: RealmOptions) {
     this.chart = chart
     this.onJob = onJob
+    this.onPool = onPool
     this.sought = sought
     this.islands = ['hub', ...chart.places.keys(), ...chart.camps.keys()].map((id) => {
       const { x, z, room } = spot(id)
@@ -122,7 +126,7 @@ export class Realm {
       for (const arm of arms.values()) this.quiet.add({ ...onBridge(id, crossing(id, arm), arm === arrival ? POSTS + 1 : REACH + 1), ring: arm === arrival ? 6 : 4.5 })
       nearby.add({ x, z, near: SMALL, build: () => new Island(game, id, site, [...arms.values()], arrival).scene })
     }
-    nearby.add({ x: 0, z: 0, near: HOUSE, build: () => openHub(game, chart, this.onJob, this.sought) })
+    nearby.add({ x: 0, z: 0, near: HOUSE, build: () => openHub(game, chart, { onJob: this.onJob, onPool: this.onPool }, this.sought) })
     for (const id of chart.camps.keys()) nearby.add({ ...spot(id), near: HOUSE, build: () => this.camp(id).scene, gone: () => this.camps.delete(id) })
   }
 

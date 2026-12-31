@@ -254,7 +254,8 @@ export class Input {
     if (had === this.locked) return
     this.mouseHeld.clear()
     this.drag = this.pull = null
-    if (had && this.open) this.fire('back')
+    // A picture that has been taken off the page loses the mouse as well; nobody has pressed Escape then.
+    if (had && this.open && this.surface.isConnected) this.fire('back')
   }
 
   /** Tells people who cannot see it what has the keyboard then, and has their keys passed on to it. */

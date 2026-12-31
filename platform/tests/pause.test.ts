@@ -26,7 +26,7 @@ const read = (page: string): string =>
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
 const paused = (props: Partial<PausePageProps> = {}): string =>
-  renderToStaticMarkup(createElement(PausePage, { station: cistern, family: 0, counted: false, onResume: nothing, onPlain: nothing, onLeave: nothing, ...props }))
+  renderToStaticMarkup(createElement(PausePage, { station: cistern, family: 0, counted: false, onResume: nothing, onPlain: nothing, onLeave: nothing, onMirror: nothing, ...props }))
 const table = (device: InputDevice): string => renderToStaticMarkup(createElement(HandsTable, { device }))
 /** True if a text stands on the page in the way it is shown there. */
 const says = (page: string, text: { en: string; fr: string }, lang: Lang = 'en'): boolean => read(page).includes(spaced(lang, text[lang]).replace(/\s+/g, ' '))

@@ -82,7 +82,7 @@ function Over(): React.ReactElement {
   return (
     <>
       <PlayHud game={game} chart={null} onPause={pause} />
-      {cover === 'pause' && <PausePage station={q.has('open') ? null : place} family={deal.family} counted={!deal.free} onResume={open} onPlain={plain} onLeave={() => location.reload()} />}
+      {cover === 'pause' && <PausePage station={q.has('open') ? null : place} family={deal.family} counted={!deal.free} onResume={open} onPlain={plain} onLeave={() => location.reload()} onMirror={open} />}
       {cover === 'waiting' && <Waiting progress={num('progress', 0.4)} />}
       {(cover === 'gone' || cover === 'none') && <Lost loss={cover} onRetry={open} onPlain={plain} />}
     </>

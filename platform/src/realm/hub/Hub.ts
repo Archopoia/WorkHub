@@ -28,6 +28,9 @@ export function headOf(road: Road, out = HEAD, aside = 0): { x: number; z: numbe
   return { x: Math.sin(a) * out + Math.cos(a) * aside, z: -Math.cos(a) * out + Math.sin(a) * aside }
 }
 
+/** Radius of the pool, metres. */
+const RIM = 5
+
 /** Half way between two channels, as far as can be from every bearing in the list; the table stands at 22.5 degrees. */
 function quietest(bearings: readonly number[]): number {
   const gap = (at: number): number => Math.min(180, ...bearings.map((b) => Math.abs((((b - at) % 360) + 540) % 360 - 180)))
@@ -39,17 +42,37 @@ function quietest(bearings: readonly number[]): number {
  * how much water stands in each direction, a table with the land in small, tea, and the envoys of
  * the Houses, each at the head of the channel that leads to them.
  */
-export function openHub(game: Game, chart: Chart, onJob: OnJob, first: string | null = null): Scene {
+export function openHub(game: Game, chart: Chart, { onJob, onPool }: { onJob: OnJob; onPool(): void }, first: string | null = null): Scene {
   return game.open('hub', { x: 0, z: 0, yaw: 0 }, (ctx) => {
     const { rng } = ctx
     const colors = DOMAINS.map((d) => d.color)
     const floor = compassPlaza({ basin: false, colors })
     ctx.put(floor, 0, 0)
-    const pool = starPool({ radius: 5, colors })
+    const pool = starPool({ radius: RIM, colors })
     ctx.put(pool, 0, 0, 0, floor.level)
     // Water stands in every direction in which somebody is looking for people.
     const jobs = colors.map((_, k) => chart.roads.filter((r) => r.open && Math.round(((bearingOf(r) / Math.PI) * 4 + 16) % 8) % 8 === k).length)
     pool.setValues(jobs.map((n) => (n === 0 ? 0 : Math.min(1, 0.4 + n * 0.15))))
+
+    // The pool is the compass of skills in water. Whoever bends over it sees their own.
+    const { player } = game
+    const away = game.hands.offer({
+      id: 'pool',
+      touch: 'lead',
+      says: { en: 'See yourself in the water', fr: 'Vous voir dans l’eau' },
+      reach: 2.4,
+      at: (out) => {
+        const { x, z } = player.position
+        const l = Math.max(0.1, Math.hypot(x, z))
+        return out.set((x / l) * RIM, player.position.y + 0.9, (z / l) * RIM)
+      },
+      open: () => true,
+      begin: () => {
+        onPool()
+        return null
+      },
+    })
+    ctx.signal.addEventListener('abort', away, { once: true })
 
     const lay = (bearing: number, out: number): [number, number] => {
       const a = (bearing * Math.PI) / 180

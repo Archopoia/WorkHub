@@ -33,6 +33,7 @@ export const PAUSE = {
   plainTitle: { en: 'This place as a plain page', fr: 'Ce lieu en page simple' },
   plain: { en: 'The same tasks with text, tables and buttons, without the game. They count the same, and no House is told.', fr: 'Les mêmes tâches avec du texte, des tableaux et des boutons, sans le jeu. Elles comptent autant, et aucune Maison n’en sait rien.' },
   toPlain: { en: 'Change to the plain page', fr: 'Passer à la page simple' },
+  mirror: { en: 'What I can do', fr: 'Ce que je sais faire' },
   stop: { en: 'Stop here', fr: 'S’arrêter là' },
   stopping: { en: 'Stop here?', fr: 'S’arrêter là ?' },
   yes: { en: 'Yes, stop here', fr: 'Oui, m’arrêter' },
@@ -64,6 +65,8 @@ export interface PausePageProps {
   /** Goes on with this place on the page without a world; null where there is no such page. */
   onPlain: (() => void) | null
   onLeave(): void
+  /** Shows the person their own skills. */
+  onMirror(): void
 }
 
 /**
@@ -71,7 +74,7 @@ export interface PausePageProps {
  * paper. It says what is noted, has the task in writing, what was said, what the hands can do and
  * every setting; whoever opened it finds the way on at the lower right, always at the same spot.
  */
-export function PausePage({ station, family, counted, notice = null, onResume, onPlain, onLeave }: PausePageProps): React.ReactElement {
+export function PausePage({ station, family, counted, notice = null, onResume, onPlain, onLeave, onMirror }: PausePageProps): React.ReactElement {
   const words = useWords()
   const id = useId()
   const box = useRef<HTMLDialogElement>(null)
@@ -170,6 +173,7 @@ export function PausePage({ station, family, counted, notice = null, onResume, o
             </section>
           )}
           <Actions main={<Button main label={PAUSE.resume} onClick={close} />} {...(device === 'keyboard' ? { note: PAUSE.key } : {})}>
+            <Button label={PAUSE.mirror} onClick={onMirror} />
             <span ref={stop}>
               <Button label={PAUSE.stop} onClick={() => setLeaving(true)} />
             </span>

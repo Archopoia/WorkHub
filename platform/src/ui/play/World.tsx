@@ -20,8 +20,10 @@ import { Realm } from '@/realm/Realm'
 import { boardStore } from '@/store/board'
 import { journeyStore } from '@/store/journey'
 import { mailbox } from '@/store/mailbox'
-import { sendApplication, startApplication } from '@/store/post'
+import { sendApplication, startApplication, takeBack } from '@/store/post'
 import { sought } from '@/store/sought'
+import { station } from '@/stations'
+import { isBuilt } from '@/stations/common'
 import { useShared } from '@/ui/player/useShared'
 import { atmosphereOf } from '@/world/atmosphere'
 import { bakeWorld, type BakedWorld } from '@/world/bake'
@@ -31,6 +33,7 @@ import { useStill } from './hooks'
 import { Lost, type Loss } from './Lost'
 import { PausePage } from './Pause'
 import { PlayHud } from './PlayHud'
+import { SelfSheet } from './SelfSheet'
 import { Waiting } from './Waiting'
 
 /** The bare land, which is the same for everybody and every visit; it is made once for as long as the page is open. */
@@ -55,6 +58,18 @@ function bakeOnce(heard: (done: number) => void): { baked: Promise<BakedWorld>; 
 }
 
 const canDraw = (): boolean => document.createElement('canvas').getContext('webgl2') !== null
+
+/**
+ * Takes back applications whose road still leads to a place that has no landscape: they were begun
+ * when such places were offered, and nobody could ever finish them. What was done stays the
+ * person's own, and they may begin again for the same job.
+ */
+async function endBroken(): Promise<void> {
+  const broken = (journeyStore.getState().journey?.candidacies ?? []).filter(
+    ({ sentOn, state, visits, job }) => sentOn === null && state !== 'withdrawn' && job.quest.stops.some((stop, i) => visits[i] === null && !isBuilt(station(stop.station))),
+  )
+  for (const { id } of broken) await takeBack(id)
+}
 
 /** The world while it is open. */
 interface Opened {
@@ -92,6 +107,8 @@ export default function World(): React.ReactElement {
   const [loss, setLoss] = useState<Loss | null>(() => (canDraw() ? null : 'none'))
   const [paused, setPaused] = useState(false)
   const [round, setRound] = useState(0)
+  /** The person looks at their own skills: at the pool, from the pause page, and once a quest is over. */
+  const [mirror, setMirror] = useState(false)
 
   useEffect(() => {
     if (loss) return
@@ -106,6 +123,8 @@ export default function World(): React.ReactElement {
     void (async () => {
       const [baked] = await Promise.all([baking.baked, journeyStore.load(), boardStore.load()])
       if (left) return
+      await endBroken()
+      if (left) return
       const candidacies = journeyStore.getState().journey?.candidacies ?? []
       const { open } = boardStore.getState()
       const sound = new SoundBoard()
@@ -114,6 +133,7 @@ export default function World(): React.ReactElement {
         canvas: place, baked, sound, chart: chart(candidacies, open, atlasFor(candidacies, open)), look: { figure: outfitLook(journeyStore.getState().journey?.outfit ?? FIRST_OUTFIT), mount: FIRST_MOUNT },
         sought: sought.get(),
         onJob: (id, who) => void offered(id, who),
+        onPool: () => setMirror(true),
       })
       const { game } = realm
       /** Somebody tells of their job; whoever takes it finds the land drawn anew, with their road in it. */
@@ -150,7 +170,11 @@ export default function World(): React.ReactElement {
           },
           {
             send: async (application) => (await sendApplication(application)).say,
-            onSent: () => !left && setRound((n) => n + 1),
+            onSent: () => {
+              if (left) return
+              setMirror(true)
+              setRound((n) => n + 1)
+            },
           },
         )
       fit()
@@ -184,7 +208,7 @@ export default function World(): React.ReactElement {
   return (
     <div className="play">
       <canvas ref={canvas} key={round} tabIndex={0} />
-      {opened && !loss && <Over key={round} opened={opened} paused={paused} onPause={setPaused} onPages={pages} onLeave={() => go(application ? href('/apply/:application', { application }) : href('/'))} hasPages={application !== undefined} />}
+      {opened && !loss && <Over key={`over-${round}`} opened={opened} paused={paused} mirror={mirror} onMirror={setMirror} onPause={setPaused} onPages={pages} onLeave={() => go(application ? href('/apply/:application', { application }) : href('/'))} hasPages={application !== undefined} />}
       {!opened && !loss && <Waiting progress={progress} />}
       {loss && (
         <Lost
@@ -202,15 +226,16 @@ export default function World(): React.ReactElement {
 }
 
 /** What is drawn while somebody plays, and the pause page while the world stands still. */
-function Over({ opened: { realm, quest }, paused, onPause, onPages, onLeave, hasPages }: { opened: Opened; paused: boolean; onPause(on: boolean): void; onPages(): void; onLeave(): void; hasPages: boolean }): React.ReactElement {
+function Over({ opened: { realm, quest }, paused, mirror, onMirror, onPause, onPages, onLeave, hasPages }: { opened: Opened; paused: boolean; mirror: boolean; onMirror(on: boolean): void; onPause(on: boolean): void; onPages(): void; onLeave(): void; hasPages: boolean }): React.ReactElement {
   const { game, chart } = realm
-  useStill(game, paused)
+  useStill(game, paused || mirror)
   const runner = quest?.playing ? quest.runner : null
   const { travelled } = chart
   return (
     <>
-      <PlayHud game={game} chart={chart} onPause={() => onPause(true)} />
-      {paused && (
+      <PlayHud game={game} chart={chart} onPause={() => !mirror && onPause(true)} />
+      {mirror && <SelfSheet onClose={() => onMirror(false)} />}
+      {paused && !mirror && (
         <PausePage
           station={runner?.station ?? null}
           family={runner?.deal.family ?? 0}
@@ -219,6 +244,10 @@ function Over({ opened: { realm, quest }, paused, onPause, onPages, onLeave, has
           onResume={() => onPause(false)}
           onPlain={hasPages ? onPages : null}
           onLeave={onLeave}
+          onMirror={() => {
+            onPause(false)
+            onMirror(true)
+          }}
         />
       )}
     </>

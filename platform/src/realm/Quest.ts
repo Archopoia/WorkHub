@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Waypoint } from '@/engine/player/Guide'
 import type { Scene, StageRunner } from '@/game/StageRunner'
 import { isSceneLeft } from '@/game/Clockwork'
+import { setHud } from '@/game/hud'
 import type { SceneContext, Tale } from '@/game/stage'
 import { said } from '@/core/schema'
 import { choose, reusable, reuse, settlePlot, settleStop, takeUp, write, type NextStop } from '@/journey/candidacy'
@@ -121,7 +122,10 @@ export class Quest {
     try {
       await this.travel()
     } catch (e) {
-      if (!isSceneLeft(e)) throw e
+      if (isSceneLeft(e)) return
+      // Whatever has gone wrong, nobody is left standing in the dark.
+      setHud({ curtain: 0 })
+      throw e
     }
   }
 

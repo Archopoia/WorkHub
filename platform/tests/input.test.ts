@@ -431,7 +431,8 @@ describe('a mouse that belongs to the world', () => {
     const page = Object.assign(new EventTarget(), { pointerLockElement: null as unknown, exitPointerLock: () => {} })
     vi.stubGlobal('document', page)
     const { pointer, input, verbs, frames } = controls()
-    const surface = (input as unknown as { surface: { requestPointerLock?: () => void } }).surface
+    const surface = (input as unknown as { surface: { requestPointerLock?: () => void; isConnected?: boolean } }).surface
+    surface.isConnected = true
     surface.requestPointerLock = () => {
       page.pointerLockElement = surface
       page.dispatchEvent(new Event('pointerlockchange'))
@@ -447,6 +448,12 @@ describe('a mouse that belongs to the world', () => {
     expect([verbs, input.isHeld('use')]).toEqual([['use'], true])
     pointer('up', 400, 200, mouse(0))
     expect(input.isHeld('use')).toBe(false)
+    page.pointerLockElement = null
+    page.dispatchEvent(new Event('pointerlockchange'))
+    expect([verbs, input.captured]).toEqual([['use', 'back'], false])
+    // A picture that is taken off the page loses the mouse too, and nobody has asked for anything.
+    pointer('down', 400, 200, mouse(1))
+    surface.isConnected = false
     page.pointerLockElement = null
     page.dispatchEvent(new Event('pointerlockchange'))
     expect([verbs, input.captured]).toEqual([['use', 'back'], false])

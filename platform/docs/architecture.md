@@ -56,7 +56,8 @@ Nothing is written on the picture: no list of keys, no task, no distance, no nam
 - **the key E**, beside whatever is within reach, while it is within reach (`Hint` in `ui/play/PlayHud.tsx`);
 - **a mark** over the next thing to do, without words (`Game.goal`, `ctx.lead`);
 - **what people say**, among it the offer, the consent, the questions of the House at supper and the sending (`game/Talk.ts`, `realm/company/hiring.ts`). Where there is a choice, the two answers the player could give stand beside E and Q. Anything typed is typed as an answer to somebody;
-- **the map**, on M, without names.
+- **the map**, on M, without names;
+- **the person's own skills** (`SelfSheet.tsx`): the compass and what the newest visit showed. They appear once an application is sent, in the pool in the middle of the square (E), and from the pause page.
 
 What the key does and what comes next exist in words for screen readers only. Walking, looking, Shift, Space, M and Esc are listed on the pause page. A telephone has round buttons, since it has no keys.
 
