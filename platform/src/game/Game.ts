@@ -177,7 +177,7 @@ export class Game {
     }
   }
 
-  conditions(): VisitConditions {
+  conditions(): Omit<VisitConditions, 'away'> {
     return { frameTime: Math.round(this.loop.frameTime * 1e4) / 1e4, device: this.input.device, lang: lang() }
   }
 

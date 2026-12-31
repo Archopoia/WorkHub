@@ -1,0 +1,4 @@
+{
+  "note": "One entry per edition of a place. A rung is raised by a named person, on the day its criteria in src/science/registry are met, with the study that shows it.",
+  "places": [{ "station": "cistern", "edition": 2, "rung": "E1", "on": "2026-12-31", "by": "simulation", "study": "Synthetic people play it to the end; their known skill is recovered. Nobody has played it yet." }]
+}

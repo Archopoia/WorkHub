@@ -32,7 +32,7 @@ export function PlainVisit({ station, deal, tale, familiar, counts, onDone }: { 
   const [leaving, setLeaving] = useState(false)
   const now = useRef(state)
   const record = useRef<Timed<unknown>[]>([])
-  const time = useRef({ at: new Date().toISOString(), spent: 0, since: performance.now() })
+  const time = useRef({ at: new Date().toISOString(), spent: 0, since: performance.now(), began: performance.now() })
   const finished = useRef(false)
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export function PlainVisit({ station, deal, tale, familiar, counts, onDone }: { 
         finished: rules.over(form, now.current),
         dose: rules.progress(form, now.current),
         actions: record.current,
-        conditions: { frameTime: 0, device: 'keyboard', lang: lang() },
+        conditions: { frameTime: 0, device: 'keyboard', lang: lang(), away: Math.max(0, Math.round((performance.now() - time.current.began) / 1000 - clock())) },
       },
       rules.read(form, record.current),
     )

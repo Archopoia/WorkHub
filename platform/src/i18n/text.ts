@@ -38,7 +38,24 @@ export function lang(): Lang {
 
 /** The sentence in the current language, with {placeholders} filled in. */
 export function tr(text: Text, values?: Record<string, string | number | Text>): string {
-  return fill(text[lang()], values)
+  return trIn(lang(), text, values)
+}
+
+/** The sentence in a given language, ready to be shown. */
+export function trIn(language: Lang, text: Text, values?: Record<string, string | number | Text>): string {
+  return spaced(language, values ? fillFor(language, text[language], values) : text[language])
+}
+
+/**
+ * French puts a space before ; : ! ? % and inside guillemets, and a line must never break there.
+ * Authors type ordinary spaces; this makes them the right ones.
+ */
+export function spaced(language: Lang, sentence: string): string {
+  if (language !== 'fr') return sentence
+  return sentence
+    .replace(/[ \u00a0\u202f]([;!?»%€])/g, '\u202f$1')
+    .replace(/[ \u00a0\u202f]:/g, '\u00a0:')
+    .replace(/«[ \u00a0\u202f]?/g, '«\u202f')
 }
 
 /** Same sentence, same values, both languages. */
@@ -51,13 +68,9 @@ export function same(value: string): Text {
   return { en: value, fr: value }
 }
 
-/** Picks a word by number, for sentences built around counts. */
-export function plural(n: number, one: string, many: string): string {
-  return n === 1 ? one : many
-}
-
-function fill(sentence: string, values?: Record<string, string | number | Text>): string {
-  return values ? fillFor(lang(), sentence, values) : sentence
+/** Picks a word by number. English says "0 places", French says « 0 lieu ». */
+export function plural(n: number, one: string, many: string, language: Lang = 'en'): string {
+  return n === 1 || (language === 'fr' && Math.abs(n) < 2) ? one : many
 }
 
 function fillFor(language: Lang, sentence: string, values: Record<string, string | number | Text>): string {

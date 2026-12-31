@@ -28,8 +28,8 @@ function texts(value: unknown, path = ''): Array<{ path: string; text: Text }> {
 function checkText({ path, text }: { path: string; text: Text }): void {
   expect(text.en.trim(), path).not.toBe('')
   expect(text.fr.trim(), path).not.toBe('')
-  // French spacing before double signs uses a narrow or normal no-break space; ordinary spaces break lines badly.
-  expect(text.fr, `${path}: plain space before ; : ! ?`).not.toMatch(/ [;!?»]|« (?=\S)|\w :/)
+  // Any space will do in the source, `spaced` makes it one that never breaks; but there must be one.
+  expect(text.fr, `${path}: no space before ; ! ?`).not.toMatch(/[\p{L}\d)][;!?]/u)
   for (const s of [text.en, text.fr]) {
     expect(s, `${path}: typewriter apostrophe`).not.toContain("'")
     expect(s, `${path}: unfilled blank`).not.toMatch(/undefined|NaN|\[object/)

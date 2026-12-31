@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { Both, Day, idOf, Instant, Phrase } from '@/core/schema'
 import { DealSchema, Quest } from '@/quests/model'
 import { STATION_IDS } from '@/science/evidence'
+import { RUNGS } from '@/science/rungs'
 import { FACET_IDS } from '@/science/taxonomy'
 
 /**
@@ -118,13 +119,6 @@ export const Job = z.object({
 })
 export type Job = z.infer<typeof Job>
 
-/**
- * How much is known about what a place shows, from a drawing-board idea (E0) to a proven link
- * with work in one family of jobs (E5) that is still being watched (E6). Everything starts low.
- */
-export const RUNGS = ['E0', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6'] as const
-export type Rung = (typeof RUNGS)[number]
-
 /** A counted sentence on a card, with how far luck alone could carry the same person in that place, that day. */
 export const CardLine = z.object({
   text: Both,
@@ -176,6 +170,8 @@ export const Dossier = z.object({
   proof: z.array(Proof),
   /** Which text was read before the first counted step, when and in which language. */
   notice: z.object({ edition: z.int().min(1), on: Instant, lang: z.enum(['en', 'fr']) }),
+  /** Public key replies are sealed to, base64url. Null: the reply goes to the contact above. */
+  replyKey: z.string().nullable(),
   sentOn: Instant,
 })
 export type Dossier = z.infer<typeof Dossier>

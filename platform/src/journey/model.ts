@@ -63,6 +63,8 @@ export const Candidacy = z.object({
   answers: z.array(z.object({ question: z.string(), text: z.string().max(3000) })),
   dayOne: z.array(z.object({ answer: z.enum(['yes', 'talk']), words: z.string().max(400) })),
   person: z.object({ name: z.string(), contact: z.string() }),
+  /** The applicant's own pair of keys for this application: replies are sealed to it. */
+  keys: z.object({ publicKey: z.string(), privateKey: z.record(z.string(), z.unknown()) }).nullable(),
   /** Remarks on cards, by skill. */
   remarks: z.record(z.string(), z.string().max(600)),
   sentOn: Instant.nullable(),

@@ -38,6 +38,7 @@ export const ConditionsSchema = z.object({
   frameTime: z.number().min(0),
   device: z.enum(['keyboard', 'gamepad', 'touch']),
   lang: z.enum(['en', 'fr']),
+  away: z.number().min(0),
 }) satisfies z.ZodType<VisitConditions>
 
 export const StationSchema = z.enum(STATION_IDS)

@@ -67,7 +67,7 @@ export interface StageServices {
   recorder: Recorder
   sound: StageSound
   storyHost: StoryHost
-  conditions(): VisitConditions
+  conditions(): Omit<VisitConditions, 'away'>
   pigment(x: number, y: number, z: number): void
 }
 
@@ -94,6 +94,8 @@ export class StageRunner<F, S, A> {
   private startedAt = 0
   private endedAt: number | null = null
   private beganAt = new Date().toISOString()
+  private beganWall = performance.now()
+  private endedWall: number | null = null
   private terms = { familiar: 0, counts: false }
   private running = false
   /** What matters next, for somebody who seems lost. */
@@ -120,14 +122,16 @@ export class StageRunner<F, S, A> {
   /** What there is to say about the visit so far, also after it was broken off. */
   report(): { record: StationRecord; reading: Reading } {
     const { rules, id, edition } = this.station
+    const seconds = (this.endedAt ?? this.services.clock.time) - this.startedAt
+    const away = Math.max(0, ((this.endedWall ?? performance.now()) - this.beganWall) / 1000 - seconds)
     return {
       record: {
         station: id, edition, deal: this.deal, familiar: this.terms.familiar, counts: this.terms.counts, way: 'world', at: this.beganAt,
-        seconds: Math.round((this.endedAt ?? this.services.clock.time) * 10 - this.startedAt * 10) / 10,
+        seconds: Math.round(seconds * 10) / 10,
         finished: rules.over(this.form, this.current),
         dose: rules.progress(this.form, this.current),
         actions: this.record,
-        conditions: this.services.conditions(),
+        conditions: { ...this.services.conditions(), away: Math.round(away) },
       },
       reading: rules.read(this.form, this.record),
     }
@@ -145,6 +149,7 @@ export class StageRunner<F, S, A> {
     this.terms = terms
     this.startedAt = clock.time
     this.beganAt = new Date().toISOString()
+    this.beganWall = performance.now()
     this.running = true
     plume.tear()
     recorder.event('station', { id: this.station.id, deal: this.deal, ...terms })
@@ -156,6 +161,7 @@ export class StageRunner<F, S, A> {
       this.next = null
       plume.come()
       this.endedAt = clock.time
+      this.endedWall = performance.now()
       recorder.event('station-end', { id: this.station.id, finished: this.station.rules.over(this.form, this.current) })
     }
     return this.report()

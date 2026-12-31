@@ -105,6 +105,8 @@ export interface VisitConditions {
   frameTime: number
   device: 'keyboard' | 'gamepad' | 'touch'
   lang: 'en' | 'fr'
+  /** Seconds the place stood still while the clock on the wall went on: paused, out of sight, or a machine that could not keep up. */
+  away: number
 }
 
 /** One finished visit to one station, as the model sees it. */

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lang, type Lang, type Text } from '@/i18n/text'
+import { lang, spaced, trIn, type Lang, type Text } from '@/i18n/text'
 
 // The page's security policy forbids turning strings into code; zod checks as well without it.
 z.config({ jitless: true })
@@ -19,7 +19,7 @@ export type Phrase = z.infer<typeof Phrase>
 
 /** What a person wrote, in the reader's language where it exists. */
 export function said(phrase: Phrase, language: Lang = lang()): string {
-  return typeof phrase === 'string' ? phrase : phrase[language]
+  return typeof phrase === 'string' ? spaced(language, phrase) : trIn(language, phrase)
 }
 
 const PREFIX = { house: 'h', job: 'j', application: 'a', visit: 'v', person: 'p' } as const
